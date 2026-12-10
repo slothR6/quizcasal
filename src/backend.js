@@ -1,3 +1,4 @@
+// Linhas especiais em quiz_respostas (passo negativo) guardam o "pronto", os avanços do jogo e o pedido de recomeçar.
 // Duas formas de guardar a partida:
 // - Supabase (tempo real entre dois celulares) quando as variáveis de ambiente existem
 // - Local (duas abas do mesmo navegador) para testar sem configurar nada
@@ -50,7 +51,7 @@ function backendSupabase() {
     async carregar(codigo) {
       const [s, r] = await Promise.all([
         sb.from('quiz_salas').select('*').eq('codigo', codigo).maybeSingle(),
-        sb.from('quiz_respostas').select('passo, jogador, valor').eq('sala', codigo),
+        sb.from('quiz_respostas').select('passo, jogador, valor, criada_em').eq('sala', codigo),
       ])
       if (s.error) throw new Error(s.error.message)
       if (r.error) throw new Error(r.error.message)
@@ -64,6 +65,16 @@ function backendSupabase() {
       if (error) throw new Error(error.message)
     },
 
+    // insere uma linha só se ainda não existir (serve de "trava": só um dos dois consegue)
+    async inserir(codigo, passo, jogador, valor) {
+      const { data, error } = await sb.from('quiz_respostas').insert({ sala: codigo, passo, jogador, valor }).select('criada_em').single()
+      if (error) {
+        if (error.code === '23505') return { ok: false }
+        throw new Error(error.message)
+      }
+      return { ok: true, criada_em: data.criada_em }
+    },
+
     assinar(codigo, aoMudar) {
       const canal = sb
         .channel('sala-' + codigo)
@@ -71,7 +82,7 @@ function backendSupabase() {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'quiz_salas', filter: 'codigo=eq.' + codigo }, aoMudar)
         .subscribe()
       // rede de segurança: se o tempo real cair (celular bloqueado etc.), confere a cada 4s
-      const timer = setInterval(aoMudar, 4000)
+      const timer = setInterval(aoMudar, 2500)
       return () => { clearInterval(timer); sb.removeChannel(canal) }
     },
   }
@@ -103,8 +114,16 @@ function backendLocal() {
     async responder(codigo, passo, jogador, valor) {
       const d = ler(codigo)
       d.respostas = d.respostas.filter((r) => !(r.passo === passo && r.jogador === jogador))
-      d.respostas.push({ passo, jogador, valor })
+      d.respostas.push({ passo, jogador, valor, criada_em: new Date().toISOString() })
       gravar(codigo, d)
+    },
+    async inserir(codigo, passo, jogador, valor) {
+      const d = ler(codigo)
+      if (d.respostas.some((r) => r.passo === passo && r.jogador === jogador)) return { ok: false }
+      const criada_em = new Date().toISOString()
+      d.respostas.push({ passo, jogador, valor, criada_em })
+      gravar(codigo, d)
+      return { ok: true, criada_em }
     },
     assinar(codigo, aoMudar) {
       const f = (e) => { if (!e.data || e.data === codigo) aoMudar() }

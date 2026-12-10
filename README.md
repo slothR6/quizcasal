@@ -6,6 +6,9 @@ Jogo para casal, cada um no seu celular. Três rodadas:
 2. **Eu ou você?**: os dois votam em quem tem mais a ver com a frase. Se baterem, ponto de sintonia do casal.
 3. **Memórias**: os dois escrevem o que lembram e um dá nota pra resposta do outro (acertou 1, quase 0,5, errou 0).
 
+O jogo é ao vivo: os dois clicam em "Tô pronto", tem contagem 3, 2, 1 e as perguntas aparecem juntas nos dois celulares, com o mesmo tempo (30s; 60s pra escrever as memórias). Passa sozinho quando os dois respondem ou o tempo acaba. Dá pra encerrar e recomeçar (ou pedir revanche no final) se os dois toparem.
+Tempos: `TEMPO` no topo de `src/main.js`.
+
 No final: "Vocês se conhecem X%" e quem conhece mais.
 
 Sem login: um cria a sala e recebe um código de 4 letras, o outro entra com o código e um apelido.
