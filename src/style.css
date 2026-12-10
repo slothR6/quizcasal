@@ -299,3 +299,13 @@ input::placeholder, textarea::placeholder { color: #b0a493; font-style: italic; 
 
 .final .nome-vencedor { font-size: clamp(64px, 20vw, 120px); font-style: italic; letter-spacing: -0.03em; margin-bottom: 24px; }
 .stop .contexto { margin: 10px 0 0; text-align: center; font-size: 13px; }
+
+/* ---------- termômetro do ciúme */
+.termos { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin: 26px 0 8px; }
+.termos small { display: block; margin-top: 6px; font-size: 12px; color: var(--cinza); font-variant-numeric: tabular-nums; }
+.termo { display: flex; gap: 3px; }
+.termo i { flex: 1; height: 14px; border: 1px solid var(--linha); background: transparent; transition: background 0.4s; }
+.termo i.on { background: var(--vinho); border-color: var(--vinho); }
+.reacoes .letra { min-width: 26px; font-size: 15px; }
+.opcao.explode { color: var(--vinho); font-style: italic; }
+.final .contexto { margin: 10px 0 4px; }

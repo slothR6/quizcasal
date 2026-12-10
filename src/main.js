@@ -1,10 +1,10 @@
 import './style.css'
 import { backend, modoLocal } from './backend.js'
 import { conhece, euVoce, memorias, POR_PARTIDA } from './perguntas.js'
-import { JOGOS, gerarConteudo, normalizar } from './jogos.js'
+import { JOGOS, gerarConteudo, normalizar, CIUME, REACOES } from './jogos.js'
 
 // Tempo de cada parte, em segundos
-const TEMPO = { contagem: 4, intro: 8, introjogo: 9, conhece: 30, euvoce: 30, memoria: 60, nota: 25, revela: 9, stop: 90, parou: 3, stopnota: 40, anagrama: 30, reflexo: 4, curta: 5 }
+const TEMPO = { ciume: 25, contagem: 4, intro: 8, introjogo: 9, conhece: 30, euvoce: 30, memoria: 60, nota: 25, revela: 9, stop: 90, parou: 3, stopnota: 40, anagrama: 30, reflexo: 4, curta: 5 }
 if (new URLSearchParams(location.search).has('teste-rapido')) for (const k in TEMPO) TEMPO[k] = Math.max(2, TEMPO[k] / 5)
 
 // Linhas especiais em quiz_respostas (passo negativo)
@@ -106,6 +106,13 @@ function montarFases(jogo) {
       add({ tipo: 'revela', ref: i, titulo: 'Mão rápida', n: n + 1, de: a.length, dur: TEMPO.curta })
     })
   }
+  if (jogo.tipo === 'ciume') {
+    add({ tipo: 'introjogo', dur: TEMPO.introjogo + 3 })
+    c.cartas.forEach((s, n, a) => {
+      const i = add({ tipo: 'ciume', titulo: 'Ciúme', n: n + 1, de: a.length, s })
+      add({ tipo: 'revela', ref: i, titulo: 'Ciúme', n: n + 1, de: a.length, dur: TEMPO.revela - 2 })
+    })
+  }
   if (jogo.tipo === 'anagrama') {
     add({ tipo: 'introjogo' })
     c.palavras.forEach((w, n, a) => {
@@ -117,7 +124,7 @@ function montarFases(jogo) {
   l.jogo = jogo
   return l
 }
-const ehPergunta = (f) => ['conhece', 'euvoce', 'memoria', 'nota', 'stop', 'stopnota', 'anagrama'].includes(f.tipo)
+const ehPergunta = (f) => ['conhece', 'euvoce', 'memoria', 'nota', 'stop', 'stopnota', 'anagrama', 'ciume'].includes(f.tipo)
 
 // ------------------------------------------------------------ leitura do estado
 const eu = () => sessao.jogador
@@ -294,7 +301,11 @@ function tique() {
   if (f.tipo === 'final') return
   const a = st.resp[st.ev.i] || {}
   const acabou = resta <= 0 || acabouCedo(f, a)
-  if (acabou) tentarEvento(st.ev.k + 1, st.ev.i + 1)
+  if (acabou) {
+    // ciúme: se alguém estourou o termômetro, pula direto pro final
+    const estourou = f.tipo === 'revela' && fases[f.ref]?.tipo === 'ciume' && Math.max(...Object.values(termometro(st.resp, f.ref))) >= CIUME.limite
+    tentarEvento(st.ev.k + 1, estourou ? fases.length - 1 : st.ev.i + 1)
+  }
 }
 setInterval(tique, 250)
 
@@ -336,6 +347,26 @@ function vencedorAnagrama(a) {
   return a[1]._em <= a[2]._em ? 1 : 2
 }
 
+// soma das reações de cada um até a fase "ate" (inclusive)
+function termometro(resp, ate) {
+  const t = { 1: 0, 2: 0 }
+  fases.forEach((f, i) => {
+    if (f.tipo !== 'ciume' || i > ate) return
+    for (const j of [1, 2]) t[j] = Math.min(CIUME.limite, t[j] + (resp[i]?.[j]?.v || 0))
+  })
+  return t
+}
+// quem estourou primeiro (e em qual carta)
+function quemEstourou(resp) {
+  for (let i = 0; i < fases.length; i++) {
+    if (fases[i].tipo !== 'ciume') continue
+    const t = termometro(resp, i)
+    const q = [1, 2].filter((j) => t[j] >= CIUME.limite)
+    if (q.length) return { quem: q, i }
+  }
+  return null
+}
+
 function placar(resp) {
   const tipo = fases.jogo?.tipo
   if (tipo === 'quiz') return placarQuiz(resp)
@@ -345,6 +376,7 @@ function placar(resp) {
     if (f.tipo === 'stopnota') { const r = avaliarStop(i, resp); pts[1] += r.tot[1]; pts[2] += r.tot[2] }
     if (f.tipo === 'reflexo') { const v = vencedorReflexo(a); if (v) pts[v]++ }
     if (f.tipo === 'anagrama') { const v = vencedorAnagrama(a); if (v) pts[v]++ }
+    if (f.tipo === 'ciume') for (const j of [1, 2]) pts[j] = Math.min(CIUME.limite, pts[j] + (a[j]?.v || 0))
   })
   return { pts }
 }
@@ -492,6 +524,7 @@ function telaIntro(f) {
 const REGRAS = {
   stop: (f) => `Sai uma letra e ${f.cats.length} categorias. Quem preencher tudo primeiro aperta STOP e o outro para na hora. Depois um confere as respostas do outro: resposta única vale 10, igual vale 5.`,
   reflexo: () => 'A tela fica cinza. Em algum momento ela fica vermelha: toque o mais rápido que puder. Se tocar antes, queimou a largada.',
+  ciume: () => `Aparece uma situação sobre a outra pessoa. Cada um marca, em segredo, como se sentiria. "Reparei" enche um pouco o termômetro, "Fiquei de cara" enche mais e "Senti ciúme" estoura na hora. Quem chegar a ${CIUME.limite} primeiro perde. Vale ser honesto.`,
   anagrama: () => 'Aparecem letras embaralhadas. Descubra a palavra e mande antes do outro. Pode errar à vontade.',
 }
 function telaIntroJogo(f) {
@@ -607,6 +640,39 @@ function revelaReflexo(f, a) {
       <div class="card"><p class="quem">${esc(nome(1))}</p><p class="citacao">${t(1)}</p></div>
       <div class="card"><p class="quem">${esc(nome(2))}</p><p class="citacao">${t(2)}</p></div>
     </div>`
+}
+
+// ---------- Termômetro do ciúme
+function barraTermo(v) {
+  const n = Math.min(CIUME.limite, v)
+  return `<span class="termo">${Array.from({ length: CIUME.limite }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`
+}
+function termometros(t) {
+  return `<div class="termos">${[1, 2].map((j) => `<div><p class="quem">${esc(nome(j))}${j === eu() ? ' (você)' : ''}</p>${barraTermo(t[j])}<small>${t[j]}/${CIUME.limite}</small></div>`).join('')}</div>`
+}
+function formCiume(f, i, st) {
+  const t = termometro(st.resp, i - 1)
+  return `
+    <section class="tela">
+      <p class="sobretitulo">Carta ${f.n} · só você vê o que marcar</p>
+      <h1 class="pergunta">E se ${esc(nome(outro()))} ${esc(f.s)}</h1>
+      <ol class="opcoes reacoes">${REACOES.map((r) => `<li><button type="button" class="opcao ${r.v === 10 ? 'explode' : ''}" data-escolha="ciume" data-valor="${r.v}"><span class="letra">${r.v === 10 ? '!' : '+' + r.v}</span>${r.t}</button></li>`).join('')}</ol>
+      ${termometros(t)}
+    </section>`
+}
+function revelaCiume(f, i, st) {
+  const a = st.resp[i] || {}
+  const t = termometro(st.resp, i)
+  const rot = (j) => (a[j] ? REACOES.find((r) => r.v === a[j].v)?.t : 'não respondeu')
+  const estourou = [1, 2].filter((j) => t[j] >= CIUME.limite)
+  return `
+    <p class="contexto">E se... ${esc(f.s)}</p>
+    <div class="lado-a-lado">
+      <div class="card"><p class="quem">${esc(nome(1))}</p><p class="citacao">${rot(1)}</p></div>
+      <div class="card"><p class="quem">${esc(nome(2))}</p><p class="citacao">${rot(2)}</p></div>
+    </div>
+    ${termometros(t)}
+    ${estourou.length ? `<p class="veredito-grande ok">${estourou.length === 2 ? 'Os dois estouraram.' : `${esc(nome(estourou[0]))} estourou.`}</p>` : ''}`
 }
 
 // ---------- Desembaralha
@@ -782,6 +848,7 @@ function telaRevela(f, st) {
     : base.tipo === 'nota' ? revelaNota(base, a)
     : base.tipo === 'stopnota' ? revelaStop(f.ref, st)
     : base.tipo === 'reflexo' ? revelaReflexo(base, a)
+    : base.tipo === 'ciume' ? revelaCiume(base, f.ref, st)
     : revelaAnagrama(base, a, st.inicio[f.ref])
   return `
     <section class="tela revela">
@@ -793,6 +860,7 @@ function telaRevela(f, st) {
 
 function telaFinal(st) {
   if (fases.jogo.tipo === 'quiz') return telaFinalQuiz(st)
+  if (fases.jogo.tipo === 'ciume') return telaFinalCiume(st)
   const { pts } = placar(st.resp)
   const v = pts[1] === pts[2] ? null : pts[1] > pts[2] ? 1 : 2
   const nomeJogo = JOGOS[fases.jogo.tipo].nome
@@ -809,6 +877,27 @@ function telaFinal(st) {
         </tbody>
       </table>
       <p class="resultado">${v ? `${esc(nome(v === 1 ? 2 : 1))}, a revanche tá logo ali embaixo.` : 'Ninguém pode se gabar. Ainda.'}</p>
+    </section>`
+}
+
+function telaFinalCiume(st) {
+  const e = quemEstourou(st.resp)
+  const t = termometro(st.resp, fases.length)
+  const perdeu = e?.quem.length === 1 ? e.quem[0] : null
+  const titulo = !e ? 'Ninguém estourou' : perdeu ? `${esc(nome(perdeu))} sentiu ciúme primeiro` : 'Os dois estouraram juntos'
+  const texto = !e
+    ? 'Vinte situações e ninguém se abalou. Ou vocês são muito seguros, ou muito bons de mentira.'
+    : perdeu
+      ? `${esc(nome(perdeu === 1 ? 2 : 1))} venceu na frieza. ${esc(nome(perdeu))}, pelo menos agora a gente sabe que você se importa.`
+      : 'Empate no ciúme. Combina mais com vocês do que admitem.'
+  const sobre = perdeu ? (perdeu === 1 ? 2 : 1) : null
+  return `
+    <section class="tela final">
+      <p class="sobretitulo">Termômetro do ciúme · resultado</p>
+      <h1 class="frase">${titulo}</h1>
+      ${e ? `<p class="contexto">A gota d'água: “E se ${sobre ? esc(nome(sobre)) : 'o outro'} ${esc(fases[e.i].s)}”</p>` : ''}
+      ${termometros(t)}
+      <p class="resultado">${texto}</p>
     </section>`
 }
 
@@ -869,6 +958,7 @@ function decidirTela() {
   if (f.tipo === 'revela') return [`r${i}`, f, () => telaRevela(f, st)]
   if (f.tipo === 'parou') return [`p${i}`, f, () => telaParou(f, st)]
   if (f.tipo === 'reflexo') return [`x${i}:${!!st.resp[i]?.[eu()]}`, f, () => telaReflexo(f, i, st)]
+  if (f.tipo === 'ciume' && !st.resp[i]?.[eu()]) return [`f${i}`, f, () => formCiume(f, i, st)]
   if (f.tipo === 'anagrama') return [`g${i}:${!!st.resp[i]?.[eu()]?.ok}:${!!st.resp[i]?.[outro()]?.ok}`, f, () => formAnagrama(f, i, st)]
   if (f.tipo === 'stop') return [`s${i}`, f, () => formStop(f, i)]
   const minha = st.resp[i]?.[eu()]
@@ -988,6 +1078,7 @@ app.addEventListener('click', async (ev) => {
     if (campo === 'palpite') return enviar({ eu: estado().resp[estado().ev.i]?.[eu()]?.eu, palpite: v })
     if (campo === 'voto') return enviar({ voto: v })
     if (campo === 'nota') return enviar({ nota: v })
+    if (campo === 'ciume') return enviar({ v })
   }
   if (acao === 'pronto') {
     el.disabled = true
