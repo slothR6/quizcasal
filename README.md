@@ -1,5 +1,7 @@
 # Quem conhece quem?
 
+Na sala, os dois escolhem o jogo no menu: **Quem conhece quem** (o quiz abaixo), **Stop**, **Mão rápida** (reflexo) ou **Desembaralha** (anagrama). Conteúdo dos minigames em `src/jogos.js`.
+
 Jogo para casal, cada um no seu celular. Três rodadas:
 
 1. **Quem me conhece mais**: cada um responde sobre si e tenta adivinhar a resposta do outro. 1 ponto por acerto.
