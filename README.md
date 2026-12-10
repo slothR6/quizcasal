@@ -28,11 +28,14 @@ Sem as chaves do Supabase o jogo roda em "modo de teste" (só entre abas do mesm
 2. Menu **SQL Editor** > New query > cole todo o arquivo `supabase.sql` > **Run**.
 3. Menu **Project Settings > API Keys** (ou "Data API"): copie a **Project URL** e a **Publishable key** (ou a "anon public"). Nunca use a `service_role`/secret.
 
+> Já está feito: as tabelas foram criadas no mesmo Supabase do estoque (migration 018 do repo gestaogyhj).
+
 ### 2. Vercel
 1. Suba esta pasta para um repositório no GitHub e importe em https://vercel.com/new (ele reconhece que é Vite sozinho).
 2. Antes de clicar em Deploy, em **Environment Variables** adicione:
-   - `VITE_SUPABASE_URL` = a Project URL
-   - `VITE_SUPABASE_ANON_KEY` = a Publishable key
+   - `NEXT_PUBLIC_SUPABASE_URL` = a Project URL
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = a Publishable key
+   (os mesmos dois valores do projeto do estoque na Vercel; os nomes `VITE_...` também funcionam)
 3. Deploy. Se adicionar as variáveis depois, faça um **Redeploy** (elas entram no momento do build).
 
 ## Mudar as perguntas

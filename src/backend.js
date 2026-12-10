@@ -3,8 +3,9 @@
 // - Local (duas abas do mesmo navegador) para testar sem configurar nada
 import { createClient } from '@supabase/supabase-js'
 
-const URL = import.meta.env.VITE_SUPABASE_URL
-const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+const env = import.meta.env
+const URL = env.VITE_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL
+const KEY = env.VITE_SUPABASE_ANON_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
 export const modoLocal = !URL || !KEY
 
