@@ -103,7 +103,7 @@ option:hover, option:focus-visible { background: var(--campo); outline: 0; }
 
 .conta .marca .logo { width: 44px; height: 44px; }
 .marca { display: flex; align-items: center; gap: 10px; }
-.logo { width: 30px; height: 30px; flex: none; filter: drop-shadow(0 0 0.7px #fff) drop-shadow(0 0 0.7px #fff); }
+.logo { width: 30px; height: 30px; flex: none; }
 .com-arroba, .com-olho { position: relative; display: block; }
 .com-arroba::before { content: '@'; position: absolute; left: 14px; top: 50%; translate: 0 -50%; }
 .com-arroba input { padding-left: 32px !important; }
@@ -180,16 +180,26 @@ body:has(.sala) #toast { bottom: 108px; }
 @keyframes boiar { from { transform: translateY(-9px); } to { transform: translateY(9px); } }
 .bolha svg { display: block; }
 .olhos { transform-box: fill-box; transform-origin: center; animation: olhar 4.6s infinite; }
-.orelha-d { transform-origin: 275px 150px; animation: orelha 5.3s infinite; }
+.orelha-d { transform-box: fill-box; transform-origin: 30% 100%; animation: orelha 5.3s infinite; }
 @keyframes orelha { 0%, 88%, 96%, 100% { transform: none; } 91% { transform: rotate(9deg); } 93.5% { transform: rotate(-4deg); } }
 .b2 .olhos { animation-delay: -1.7s; }
 @keyframes olhar { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.08); } }
-.som, .ondinha { display: flex; align-items: center; gap: 6px; height: 64px; }
-.som i, .ondinha i { width: 6px; height: 100%; border-radius: 9px; background: #fff; transform: scaleY(0.2); animation: vibrar 0.9s ease-in-out infinite alternate; }
+.som { display: flex; align-items: center; gap: 6px; height: 64px; }
+.som i { width: 6px; height: 100%; border-radius: 9px; background: #fff; transform: scaleY(0.2); animation: vibrar 0.9s ease-in-out infinite alternate; }
 @keyframes vibrar { to { transform: scaleY(0.95); } }
-.som i:nth-child(3n + 1), .ondinha i:nth-child(3n + 1) { animation-duration: 0.7s; animation-delay: -0.3s; }
-.som i:nth-child(3n + 2), .ondinha i:nth-child(3n + 2) { animation-duration: 1.1s; animation-delay: -0.8s; }
-.som i:nth-child(4n), .ondinha i:nth-child(4n) { animation-duration: 0.8s; animation-delay: -0.5s; }
+.som i:nth-child(3n + 1) { animation-duration: 0.7s; animation-delay: -0.3s; }
+.som i:nth-child(3n + 2) { animation-duration: 1.1s; animation-delay: -0.8s; }
+.som i:nth-child(4n) { animation-duration: 0.8s; animation-delay: -0.5s; }
+
+/* O Cisco deitado: em cima do cartão vazio e, nos temas dele, em cima do próprio nome */
+.deitado { display: block; pointer-events: none; }
+.deitado svg { display: block; width: 100%; }
+.rabo { transform-box: fill-box; transform-origin: 10% 100%; animation: rabo 2.6s ease-in-out infinite alternate; }
+@keyframes rabo { from { transform: rotate(-7deg); } to { transform: rotate(11deg); } }
+aside .deitado { display: none; width: 132px; margin: 0 26px -11px auto; position: relative; z-index: 1; }
+:is([data-base='cisco'], [data-base='ciscoDia']) aside .deitado { display: block; }
+.sozinho { position: relative; margin-top: 90px; }
+.sozinho .deitado { position: absolute; bottom: calc(100% - 3px); width: 210px; }
 
 /* ---------------------------------------------------------------- casa */
 .casa { position: relative; height: 100%; display: grid; grid-template-columns: 286px minmax(0, 1fr); gap: 10px; padding: 10px; animation: surgir 0.4s; }
@@ -250,8 +260,6 @@ dt { font-size: 0.87em; color: var(--fraco); }
 dd { font-weight: 600; }
 .sozinho { place-self: center; display: grid; gap: 14px; justify-items: center; text-align: center; max-width: 520px; padding: 44px; background: var(--painel); border-radius: var(--raio); }
 .sozinho p { color: var(--fraco); }
-.ondinha { margin-bottom: 6px; }
-.ondinha i { background: var(--destaque); animation-duration: 1.2s; }
 .sozinho .botoes { justify-content: center; margin-top: 10px; }
 .meu-arroba { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-radius: 99px; background: var(--campo); font-size: 1.1em; transition: background 0.18s; }
 .meu-arroba:hover { background: var(--toque); }
@@ -275,6 +283,7 @@ dd { font-weight: 600; }
 .avatar .coroa { left: 22%; top: -34%; color: var(--c2); }
 .avatar .orelhas { left: 0; right: 0; top: -20%; z-index: -1; }
 .mold-orelhas { isolation: isolate; }
+.avatar .abraco { inset: -20%; }
 
 /* ---------------------------------------------------------------- cartão de perfil */
 .cartao { position: relative; overflow: hidden; background: var(--painel); border-radius: var(--raio); }

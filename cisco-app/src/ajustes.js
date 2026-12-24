@@ -175,7 +175,7 @@ export function abrirAjustes(abaInicial, ctx) {
 
   // ------------------------------------------------------------------ tema
   function tema(el) {
-    const salvo = normalizarTema(ler('tema', { base: 'noite' }))
+    const salvo = normalizarTema(ler('tema', { base: 'cisco' }))
     let t = { ...salvo }
     const desenhar = () => {
       const rolagem = el.scrollTop

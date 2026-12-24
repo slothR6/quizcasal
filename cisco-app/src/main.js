@@ -2,6 +2,7 @@ import '@fontsource-variable/nunito'
 import '@fontsource/pacifico'
 import '@fontsource/press-start-2p'
 import './style.css'
+import deitado from './gato/deitado.svg?raw'
 import * as nuvem from './nuvem.js'
 import { $, $$, esc, ler, gravar, svg, toast, logo } from './util.js'
 import { aplicarTema, cartaoPerfil, avatar, efeito, estiloCapa, normalizarVisual, nomeEnfeitado } from './visual.js'
@@ -14,7 +15,7 @@ import { bip } from './toque.js'
 import { noApp, minimizar, maximizar, fecharJanela, aoResponderAviso, atalhosGlobais, mostrarJanela, procurarAtualizacao } from './nativo.js'
 
 const app = $('#app')
-aplicarTema(ler('tema', { base: 'noite' }))
+aplicarTema(ler('tema', { base: 'cisco' }))
 
 semCaraDeNavegador()
 
@@ -54,6 +55,7 @@ async function telaPrincipal(meuId) {
         <header><h2>Amigos</h2><button class="ctl" id="btAdicionar" aria-label="Adicionar amigo" title="Adicionar amigo">${svg('mais')}</button></header>
         <nav id="pessoas" aria-label="Amigos"></nav>
         <div id="atualiza"></div>
+        <span class="deitado" aria-hidden="true">${deitado}</span>
         <div class="eu">
           <button id="btEu" title="Ver meu perfil"></button>
           <button class="ctl" id="btAjustes" aria-label="Configurações" title="Configurações">${svg('ajustes')}</button>
@@ -162,7 +164,7 @@ async function telaPrincipal(meuId) {
     const p = com('amigo').find((x) => x.id === escolhido) ?? com('amigo')[0]
     if (!p) {
       const espera = com('recebido').length ? 'Você tem um pedido de amizade esperando aqui do lado.' : com('enviado').length ? 'Pedido enviado. Quando a pessoa aceitar, ela aparece aqui para você ligar.' : 'Adicione alguém pelo nome de usuário, ou passe o seu para te adicionarem.'
-      if (!desenhar(el, `<div class="sozinho sobe"><span class="ondinha" aria-hidden="true">${'<i></i>'.repeat(9)}</span><h1>Chame alguém para conversar</h1>
+      if (!desenhar(el, `<div class="sozinho sobe"><span class="deitado" aria-hidden="true">${deitado}</span><h1>Chame alguém para conversar</h1>
         <p>${espera}</p>
         <button class="meu-arroba" title="Copiar meu usuário"><b>@${esc(eu().usuario)}</b>${svg('copiar')}</button>
         <div class="botoes"><button class="bt cheio" id="add2">${svg('mais')} Adicionar amigo</button><button class="bt" id="meuPerfil">Montar meu perfil</button></div></div>`)) return

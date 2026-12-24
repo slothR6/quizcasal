@@ -4,14 +4,14 @@ import { $, $$, ler, gravar, svg, logo } from './util.js'
 import { TEMAS, aplicarTema } from './visual.js'
 import { cena } from './arte.js'
 
-const VITRINE = ['noite', 'lacinho', 'gatinho', 'ceu', 'floresta', 'arcade']
+const VITRINE = ['cisco', 'ciscoDia', 'noite', 'lacinho', 'ceu', 'floresta', 'arcade']
 
 export function telaConta(app, aoEntrar, modo = ler('jaEntrou', false) ? 'entrar' : 'criar') {
   app.innerHTML = `<main class="conta">${cena}
     <section class="lado-form"><div id="cartaoConta"></div>
       <div class="escolhe-tema" role="group" aria-label="Tema do programa">${VITRINE.map((k) => `<button type="button" data-t="${k}" title="${TEMAS[k].nome}" aria-label="Tema ${TEMAS[k].nome}" style="--a:${TEMAS[k].fundo};--b:${TEMAS[k].destaque}"></button>`).join('')}</div>
     </section></main>`
-  const marcar = () => $$('[data-t]', app).forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === (ler('tema', null)?.base ?? 'noite')))
+  const marcar = () => $$('[data-t]', app).forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === (ler('tema', null)?.base ?? 'cisco')))
   $$('[data-t]', app).forEach((b) => (b.onclick = () => {
     gravar('tema', { base: b.dataset.t })
     aplicarTema({ base: b.dataset.t })
@@ -67,7 +67,7 @@ export function telaConta(app, aoEntrar, modo = ler('jaEntrou', false) ? 'entrar
         const dados = { email: v('email'), senha: f.elements.senha.value, nome: v('nome'), usuario }
         const u = criar ? await nuvem.criarConta(dados) : await nuvem.entrar(dados.email, dados.senha)
         gravar('jaEntrou', true)
-        if (criar) await nuvem.salvarTema(u.id, ler('tema', { base: 'noite' })).catch(() => {})
+        if (criar) await nuvem.salvarTema(u.id, ler('tema', { base: 'cisco' })).catch(() => {})
         await aoEntrar(u.id)
       } catch (err) {
         if ($('#erro')) erro(err.message)
