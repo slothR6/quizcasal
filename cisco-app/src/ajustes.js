@@ -333,14 +333,20 @@ export function abrirAjustes(abaInicial, ctx) {
         <label class="chave"><input type="checkbox" id="auto" ${auto ? 'checked' : ''} ${noApp ? '' : 'disabled'}><span>Abrir junto com o Windows, escondido perto do relógio</span></label>
         <p class="dica">Deixe ligado para o toque chegar sempre. Fechar no X não encerra o programa: para sair de verdade, use o ícone perto do relógio.</p>
       </fieldset>
+      <fieldset><legend>Mensagens</legend>
+        <label class="chave"><input type="checkbox" id="recados" ${ler('recados', true) ? 'checked' : ''}><span>Mostrar no canto da tela a mensagem que chega quando estou em outro programa</span></label>
+      </fieldset>
       <fieldset><legend>Atalhos que funcionam dentro do jogo</legend>
         ${Object.entries(linhas).map(([k, n]) => `<label class="atalho">${n}<input readonly data-atalho="${k}" value="${esc(a[k])}"></label>`).join('')}
         <p class="dica">Clique no campo e aperte a combinação. Backspace deixa sem atalho.</p>
       </fieldset>`}
-      <fieldset><legend>Senha</legend>
-        <form id="fs" class="linha"><label>Nova senha<input type="password" id="senha" autocomplete="new-password"></label><button class="bt">Trocar senha</button></form>
+      <fieldset><legend>Segurança da conta</legend>
+        <form id="fs" class="linha"><label>Senha atual<input type="password" id="atual" autocomplete="current-password"></label><label>Nova senha<input type="password" id="senha" autocomplete="new-password"></label><button class="bt">Trocar senha</button></form>
+        <p class="dica">Trocar a senha também tira a sua conta dos outros aparelhos.</p>
+        <button class="bt" id="outros" type="button">Sair dos outros aparelhos</button>
       </fieldset>
       <p class="dica">${naWeb ? 'Cisco Voice no navegador. Ele se atualiza sozinho quando a página abre.' : `Cisco Voice ${esc(versao)}. Quando sair uma versão nova, aparece um aviso para atualizar.`}</p></div>`
+    if (!naWeb) $('#recados', el).onchange = (e) => gravar('recados', e.target.checked)
     if (!naWeb) $('#auto', el).onchange = async (e) => {
       try {
         await setAbreComWindows(e.target.checked)
@@ -365,13 +371,17 @@ export function abrirAjustes(abaInicial, ctx) {
       gravar('atalhos', a)
       ctx.ligarAtalhos()
     }))
+    $('#outros', el).onclick = (e) => salvando(e.currentTarget, async () => {
+      await nuvem.sairDosOutros()
+      toast('Pronto. Os outros aparelhos saem da conta em até uma hora.')
+    })
     $('#fs', el).onsubmit = (e) => {
       e.preventDefault()
       const s = $('#senha', el).value
-      if (s.length < 6) return toast('A senha precisa de pelo menos 6 caracteres.')
+      if (s.length < nuvem.SENHA_MIN) return toast(`A nova senha precisa de pelo menos ${nuvem.SENHA_MIN} caracteres.`)
       salvando($('button', e.target), async () => {
-        await nuvem.trocarSenha(s)
-        $('#senha', el).value = ''
+        await nuvem.trocarSenha($('#atual', el).value, s)
+        $('#senha', el).value = $('#atual', el).value = ''
         toast('Senha trocada.')
       })
     }

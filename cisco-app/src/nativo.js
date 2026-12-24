@@ -7,12 +7,27 @@ import { check } from '@tauri-apps/plugin-updater'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { getVersion } from '@tauri-apps/api/app'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { ler } from './util.js'
 
 export const noApp = isTauri()
 export const naWeb = import.meta.env.MODE.startsWith('web') // versão do celular e do navegador, ver web.js
 
 export const mostrarAviso = (nome, cor) => noApp && invoke('mostrar_aviso', { nome, cor }).catch(() => {})
 export const fecharAviso = () => noApp && invoke('fechar_aviso').catch(() => {})
+// Mensagem nova com o programa fora da frente: some sozinha depois de alguns segundos
+let some = null
+export async function mostrarRecado(nome, cor, texto) {
+  if (!noApp || !ler('recados', true)) return
+  clearTimeout(some)
+  some = setTimeout(fecharRecado, 6000)
+  const recado = { nome, cor, texto: texto.slice(0, 140) }
+  if (await invoke('mostrar_recado', recado).catch(() => false)) emitTo('recado', 'recado', recado) // já estava aberta
+}
+export const fecharRecado = () => {
+  clearTimeout(some)
+  if (some) noApp && invoke('fechar_recado').catch(() => {})
+  some = null
+}
 export const mostrarJanela = () => noApp && invoke('mostrar_janela').catch(() => {})
 export const aoResponderAviso = (f) => noApp && listen('resposta-aviso', ({ payload }) => f(payload))
 
@@ -76,7 +91,7 @@ export async function atalhosGlobais(mapa) {
 export const versaoAtual = () => (noApp ? getVersion() : Promise.resolve('de teste'))
 export const procurarAtualizacao = () => (noApp ? check() : Promise.resolve(null))
 
-// Só abre os endereços liberados em capabilities/principal.json
+// No navegador padrão. Só http e https (capabilities/principal.json)
 export const abrirSite = (url) => (noApp ? openUrl(url).catch(() => {}) : window.open(url, '_blank', 'noopener'))
 
 // Barra de título própria. O X esconde: quem decide é o main.rs.

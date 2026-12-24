@@ -3,7 +3,15 @@
 // quem protege os dados são as regras do banco (supabase/*.sql). Nada além dela pode entrar aqui.
 import './style.css' // antes, para o web.css valer por cima
 import './ferramentas.css'
+import './conversa.css'
 import './web.css'
 
 if (!navigator.mediaDevices?.getDisplayMedia) document.documentElement.classList.add('sem-tela')
+// O teclado do iPhone cobre a página em vez de encolher: o programa sobe junto com ele
+const vv = window.visualViewport
+const teclado = () => {
+  document.documentElement.style.setProperty('--teclado', Math.max(0, Math.round(innerHeight - vv.height)) + 'px')
+  if (vv.scale === 1) scrollTo(0, 0)
+}
+vv?.addEventListener('resize', teclado)
 import('./main.js')

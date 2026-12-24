@@ -1,7 +1,7 @@
 // Quem liga para quem: chamar, tocar, atender, recusar. Depois de atender, entra a call (sala.js).
 // O "ligar" é repetido a cada 3 s com o mesmo id, então toca mesmo se o app do outro acabou de abrir.
 import { tocar, parar, bip } from './toque.js'
-import { mostrarAviso, fecharAviso } from './nativo.js'
+import { mostrarAviso, fecharAviso, fecharRecado } from './nativo.js'
 
 const TEMPO_MAX = 45000
 
@@ -81,6 +81,7 @@ export function criarLigacao({ eu, enviar, mudou, avisar, corDe, nomeDe }) {
       // Se o outro app fechou no meio, os toques param de chegar
       repete = setInterval(() => Date.now() - ultimoToque > 12000 && trocar(null), 2000)
       tocar('recebendo')
+      fecharRecado()
       if (!document.hasFocus()) mostrarAviso(nomeDe(m.de), corDe(m.de))
       return
     }

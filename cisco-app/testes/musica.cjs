@@ -62,7 +62,7 @@ const YT = `window.YT = { Player: function (id, o) {
   const [a, c] = await Promise.all([abrir('Pedro', 'pedro' + s), abrir('Bia', 'bia' + s)])
   await a.click('#btAdicionar'); await a.fill('.adicionar [name=quem]', 'bia' + s); await a.click('.adicionar .cheio')
   await c.click('[data-aceita]')
-  await a.click('#pessoas [data-id]'); await a.waitForSelector('.presenca.on'); await a.click('#ligar'); await c.click('#sim')
+  await a.click('#pessoas [data-id]'); await a.waitForSelector('.msg-topo .ponto.on'); await a.click('#ligar'); await c.click('#sim')
   await Promise.all([a, c].map((p) => p.waitForSelector('.status[data-s=conectado]', { timeout: 15000 })))
   await espera(600)
 

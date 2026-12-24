@@ -58,7 +58,8 @@ export function telaConta(app, aoEntrar, modo = ler('jaEntrou', false) ? 'entrar
       const usuario = v('usuario').toLowerCase().replace(/^@/, '')
       if (criar && !/^[a-z0-9_.]{2,20}$/.test(usuario)) return erro('Use de 2 a 20 letras sem acento, números, ponto ou _.', 'usuario')
       if (!/^\S+@\S+\.\S+$/.test(v('email'))) return erro('Confira o e-mail.', 'email')
-      if (f.elements.senha.value.length < 6) return erro('A senha precisa de pelo menos 6 caracteres.', 'senha')
+      if (!f.elements.senha.value) return erro('Escreva a senha.', 'senha')
+      if (criar && f.elements.senha.value.length < nuvem.SENHA_MIN) return erro(`A senha precisa de pelo menos ${nuvem.SENHA_MIN} caracteres. Três palavras juntas já servem.`, 'senha')
       const bt = $('.cheio', f)
       bt.disabled = true
       bt.classList.add('carregando')

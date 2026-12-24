@@ -12,6 +12,7 @@ export const ler = (k, padrao) => {
   }
 }
 export const gravar = (k, v) => localStorage.setItem('cv-' + k, JSON.stringify(v))
+export const apagarSalvos = (quais) => Object.keys(localStorage).forEach((k) => k.startsWith('cv-') && quais.test(k.slice(3)) && localStorage.removeItem(k))
 
 export const corOk = (c, padrao) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : padrao)
 export const entre = (v, min, max, padrao) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(min, +v)) : padrao)
@@ -44,6 +45,12 @@ export function toast(texto, ms = 4500) {
 }
 
 const ic = {
+  papo: '<path d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v9.5a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 5 4.5ZM8 9h8M8 12.5h5"/>',
+  responder: '<path d="M9.5 6 4 11.5 9.5 17M4.5 11.5H14a6 6 0 0 1 6 6V19"/>',
+  arquivo: '<path d="M6 3.5h8l4.5 4.5v12a.8.8 0 0 1-.8.8H6a.8.8 0 0 1-.8-.8V4.3A.8.8 0 0 1 6 3.5ZM13.5 3.5V8.5h5"/>',
+  mandar: '<path d="M4 12 20 4l-5 16-3.5-6.5ZM11.5 13.5 20 4"/>',
+  esquerda: '<path d="m14.5 5-7 7 7 7"/>',
+  abaixo: '<path d="m5 9.5 7 7 7-7"/>',
   casa: '<path d="M4 11 12 4l8 7v8.5a1 1 0 0 1-1 1h-4.5V15h-5v5.5H5a1 1 0 0 1-1-1Z"/>',
   caneta: '<path d="M4 20c3 .5 5-.5 5-3 0-1.7-1.3-3-3-3-2.5 0-2 3-2 6ZM9 14.5 18.5 5a2 2 0 0 1 2.8 2.8L11.5 17.3"/>',
   borracha: '<path d="m8 19-4.5-4.5a1.5 1.5 0 0 1 0-2L12 4a1.5 1.5 0 0 1 2 0l6 6a1.5 1.5 0 0 1 0 2L13 19ZM8.5 7.5l8 8M7 19h13"/>',

@@ -16,7 +16,7 @@ const TEXTOS = {
   'erro-sinal': 'Sem internet, tentando de novo',
 }
 
-export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSumir }) {
+export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSumir, abrirPapo, fecharPapo }) {
   let presetAtual = ler('preset', 'filme')
   if (!PRESETS[presetAtual]) presetAtual = 'filme'
   let mic = null
@@ -26,6 +26,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
   let fechada = false
   let remoto = { mudo: false, tela: false }
   let musica = null
+  let papo = false
   let conectou = 0 // quando a voz conectou, e o tempo de tela transmitida: viram estatística da dupla
   let telaDesde = 0
   let telaMs = 0
@@ -55,6 +56,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
       </div>
       <div class="tiles">${pessoa(outro, 'tOutro')}${pessoa(eu, 'tEu')}</div>
       <section class="musica" id="musica" aria-label="Música juntos" hidden></section>
+      <div class="papo" id="papo" hidden></div>
       <div class="rapida" id="rapida" hidden></div>
       <div class="controles">
         <button class="ctl" id="bMic"></button>
@@ -67,7 +69,8 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
             .map(([k, p]) => `<option value="${k}" ${k === presetAtual ? 'selected' : ''}>${p.nome}</option>`)
             .join('')}</select>
         </div>
-        <button class="ctl largo" id="bMusica">${svg('nota')}<span>Música</span></button>
+        <button class="ctl largo" id="bMusica" aria-label="Música" title="Música">${svg('nota')}<span>Música</span></button>
+        <button class="ctl largo" id="bPapo" aria-label="Conversa" title="Conversa">${svg('papo')}<span>Conversa</span><b class="novas-n" hidden></b></button>
         <label class="vol" title="Volume da voz">${svg('som')}<span>Voz</span><input type="range" id="volVoz" min="0" max="1" step="0.01" value="${ler('volVoz', 1)}"></label>
         <label class="vol" id="lVolTela" hidden title="Volume do som da tela">${svg('tela')}<span>Tela</span><input type="range" id="volTela" min="0" max="1" step="0.01" value="${ler('volTela', 1)}"></label>
         <button class="ctl desligar" id="bSair" aria-label="Desligar" title="Desligar">${svg('desligar')}</button>
@@ -120,11 +123,27 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     outroTem: () => remoto.v >= 2,
     prioridade: call.tenhoPrioridade,
     aoMudar: () => {
+      if (papo && musica.aberta) return musica.alternar() // a música começa a tocar sem tirar a conversa da frente
       $('.sala', el).classList.toggle('com-musica', musica.aberta)
       $('#bMusica', el).classList.toggle('ligado', musica.tocando)
     },
   })
-  $('#bMusica', el).onclick = musica.alternar
+  $('#bMusica', el).onclick = () => {
+    mostrarPapo(false)
+    musica.alternar()
+  }
+  // a conversa usa o mesmo lugar da música: abre uma, a outra sai da frente (e continua tocando)
+  function mostrarPapo(v) {
+    if (fechada || v === papo) return
+    if (v && musica.aberta) musica.alternar()
+    papo = v
+    $('#papo', el).hidden = !v
+    $('.sala', el).classList.toggle('com-papo', v)
+    $('#bPapo', el).classList.toggle('ligado', v)
+    if (v) abrirPapo($('#papo', el), () => mostrarPapo(false))
+    else fecharPapo()
+  }
+  $('#bPapo', el).onclick = () => mostrarPapo(!papo)
 
   // ---- desenhar em cima da tela. Quem assiste desenha no palco; quem transmite, na camada por cima do Windows.
   const lousaEl = $('#lousa', el)
@@ -410,6 +429,13 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     alternarSom,
     trocarMic: abrirMic,
     usarSaida,
+    transmitindo: () => !!tela,
+    abrirPapo: () => mostrarPapo(true),
+    papoNovo(n) {
+      const b = $('#bPapo .novas-n', el)
+      b.hidden = !n
+      b.textContent = n
+    },
     numeros: () => conectou && { segundos: Math.round((Date.now() - conectou) / 1000), tela: Math.round((telaMs + (tela ? Date.now() - telaDesde : 0)) / 1000), musicas: musica.tocadas },
     fechar() {
       fechada = true

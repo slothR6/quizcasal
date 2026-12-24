@@ -35,6 +35,7 @@ export function parar() {
   clearInterval(timer)
   timer = null
 }
+export const plim = () => tocarNotas([[880, 0, 0.09], [1175, 0.07, 0.22]], 0.1) // mensagem nova
 export function bip(entrou) {
   tocarNotas(entrou ? [[587, 0, 0.12], [880, 0.1, 0.2]] : [[587, 0, 0.12], [392, 0.1, 0.2]], 0.14)
 }
