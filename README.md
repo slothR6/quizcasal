@@ -1,6 +1,6 @@
 # Quem conhece quem?
 
-Jogos ao vivo pra duas pessoas, cada uma no seu celular. Quem cria a sala escolhe o modo **casal** ou **amigos**; cada modo tem 15 jogos e o próprio conteúdo.
+Jogos ao vivo pra duas pessoas, cada uma no seu celular. Quem cria a sala escolhe o modo **casal** ou **amigos**; cada modo tem 22 jogos e o próprio conteúdo.
 
 Fluxo: os dois votam na galeria (voto dos dois entra, sem voto sai), combinam os jogos que só um escolheu, tocam em "Começar" e jogam na ordem. No fim de cada jogo dá pra seguir pro próximo, jogar de novo, repetir a sequência ou escolher outros, sempre com o ok dos dois. A conversa continua entre um jogo e outro.
 
@@ -10,6 +10,8 @@ Cores: azul é sempre você; o outro é vinho no modo casal (papel creme) e lara
 - `src/conteudo.js`: todas as perguntas, palavras e cartas. `c|` no começo é só do modo casal, `a|` só do modo amigos, sem marca vale pros dois.
 - `src/jogos.js`: lista de jogos e sorteio. Cada celular lembra o que já saiu e só repete quando acabar o que é novo.
 - `src/main.js`: sala, sincronia, relógio e os jogos mais antigos. `src/novos.js` e `src/mais.js`: os outros jogos.
+- `src/disputa.js`: jogos de disputa. Nas mesas (Quatro em linha, Batalha naval, Pontinhos, Velha, Memória) cada jogador guarda só os próprios lances e a partida é refeita a partir deles; Cor enganosa, Sequência e Cabo de guerra são ao mesmo tempo, com placar ao vivo.
+- `src/festa.js`: papel picado do resultado final.
 - `src/entrada.js`: tela inicial e os dois modos. `src/presenca.js`: aviso de quem saiu, trocou de app ou ficou sem sinal.
 - `src/votacao.js`: votação, com os jogos separados por tipo (`TIPOS` em `src/jogos.js`). `src/chat.js`: conversa. `src/tela.js`: tamanho da tela e teclado do celular.
 - `src/som.js`: música, efeitos e os controles de volume. As músicas são próprias, feitas em `ferramentas/compor.js`.

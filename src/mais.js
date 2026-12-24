@@ -1,15 +1,16 @@
-// Jogos: Sintonia fina, Só emoji, Lista relâmpago, Verdade ou desafio, Quatro em linha.
+// Jogos: Sintonia fina, Só emoji, Lista relâmpago, Verdade ou desafio. Os de disputa ficam em disputa.js.
 // Mesma ideia de novos.js: cada tipo de fase tem tela, resultado, regra de fim e o que mandar quando o tempo acaba.
-import { som } from './som.js'
 import { mesma } from './jogos.js'
+import { TEMPO_DISPUTA, REGRAS_DISPUTA, fasesDisputa, pontosDisputa, completoDisputa, acabouDisputa, criarDisputa } from './disputa.js'
 
-export const TEMPO_MAIS = { dica: 50, mira: 35, emoji: 70, adivinha: 60, lista: 40, corta: 25, vdescolhe: 20, vdfaz: 120, ligue: 240 }
+export const TEMPO_MAIS = { dica: 50, mira: 35, emoji: 70, adivinha: 60, lista: 40, corta: 25, vdescolhe: 20, vdfaz: 120, ...TEMPO_DISPUTA }
+const ehDisputa = (f) => f.tipo in TEMPO_DISPUTA
 export const REGRAS_MAIS = {
   escala: ['Cada um recebe uma escala, como de "frio" a "quente", com um ponto secreto marcado.', 'Escreva uma dica que combine com aquele ponto.', 'Depois veja a dica do outro e arraste até onde acha que está o ponto dele. Quanto mais perto, mais pontos: até 3.'],
   emoji: ['Cada um recebe um filme, uma expressão ou uma cena.', 'Explique usando só emoji, sem letra nem número.', 'Depois adivinhe o do outro. Acertou, 2 pontos pra você (3 antes da dica) e 1 pra quem escreveu.'],
   lista: ['Aparece um tema. Escreva o máximo de coisas que conseguir em 40 segundos.', 'O que os dois escreveram não vale nada.', 'Cada coisa que só você pensou vale 1 ponto.'],
   vd: ['Vocês se revezam. Na sua vez, escolha verdade ou desafio.', 'O outro acompanha e diz se você cumpriu.', 'Verdade vale 1 ponto, desafio vale 2.'],
-  linha: ['Na sua vez, toque numa coluna pra soltar uma peça.', 'Ganha quem juntar quatro seguidas: deitadas, em pé ou na diagonal.', 'São três partidas.'],
+  ...REGRAS_DISPUTA,
 }
 const contra = (j) => (j === 1 ? 2 : 1)
 
@@ -39,11 +40,7 @@ export function fasesMais(jogo, add, revela) {
     const f = add({ tipo: 'vdfaz', ref: e, ...base })
     add({ tipo: 'revela', ref: f, ...base, dur: 4 })
   })
-  if (jogo.tipo === 'linha') for (let n = 0; n < c.rodadas; n++) {
-    const base = { titulo: 'Partida', n: n + 1, de: c.rodadas, comeca: n % 2 ? contra(c.comeca) : c.comeca }
-    const e = add({ tipo: 'ligue', ...base })
-    add({ tipo: 'revela', ref: e, ...base, dur: revela - 2 })
-  }
+  fasesDisputa(jogo, add, revela)
 }
 
 // ---------- regras
@@ -53,31 +50,8 @@ export function valemLista(f, i, resp, j) {
   const cortes = resp[i]?.[contra(j)]?.x || {}
   return minhas.map((p, k) => (cortes[k] ? 'cortada' : dele.some((q) => mesma(p, q)) ? 'repetida' : 'ok'))
 }
-const COL = 7, LIN = 6
-export function tabuleiro(f, a) {
-  const g = Array.from({ length: COL }, () => []) // g[coluna] = quem está em cada altura
-  const m = { 1: a?.[1]?.m || [], 2: a?.[2]?.m || [] }
-  let vez = f.comeca, total = 0, ultima = null, linha = null
-  for (const k = { 1: 0, 2: 0 }; k[vez] < m[vez].length && !linha; vez = contra(vez)) {
-    const c = m[vez][k[vez]++]
-    if (!g[c] || g[c].length >= LIN) break
-    g[c].push(vez)
-    total++
-    ultima = [c, g[c].length - 1]
-    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
-      const l = [ultima]
-      for (const s of [1, -1]) for (let n = 1; n < 4; n++) {
-        const x = ultima[0] + dx * n * s, y = ultima[1] + dy * n * s
-        if (g[x]?.[y] !== vez) break
-        l.push([x, y])
-      }
-      if (l.length >= 4) linha = l
-    }
-  }
-  return { g, vez, ultima, linha, venceu: linha ? contra(vez) : null, fim: !!linha || total === COL * LIN, total }
-}
-
 export function pontosMais(f, i, resp) {
+  if (ehDisputa(f)) return pontosDisputa(f, resp[i] || {})
   const a = resp[i] || {}, p = { 1: 0, 2: 0 }
   if (f.tipo === 'mira') for (const j of [1, 2]) p[j] = pontosMira(f.r[contra(j)].alvo, a[j]?.v)
   if (f.tipo === 'adivinha') for (const j of [1, 2]) {
@@ -86,14 +60,13 @@ export function pontosMais(f, i, resp) {
   }
   if (f.tipo === 'corta') for (const j of [1, 2]) p[j] = valemLista(f, i, resp, j).filter((x) => x === 'ok').length
   if (f.tipo === 'vdfaz' && a[contra(f.vez)]?.ok) p[f.vez] = resp[f.ref]?.[f.vez]?.k === 'd' ? 2 : 1
-  if (f.tipo === 'ligue') { const v = tabuleiro(f, a).venceu; if (v) p[v] = 1 }
   return p
 }
-export const completoMais = (f, a) => (f.tipo === 'adivinha' || f.tipo === 'lista' ? !!a?.fim : f.tipo === 'ligue' ? false : !!a)
+export const completoMais = (f, a) => (ehDisputa(f) ? completoDisputa(f, a) : f.tipo === 'adivinha' || f.tipo === 'lista' ? !!a?.fim : !!a)
 export function acabouMais(f, a) {
   if (f.tipo === 'vdescolhe') return !!a[f.vez]
   if (f.tipo === 'vdfaz') return !!a[contra(f.vez)] || !!a[f.vez]?.fugiu
-  if (f.tipo === 'ligue') return tabuleiro(f, a).fim
+  if (ehDisputa(f)) return acabouDisputa(f, a)
   return completoMais(f, a[1]) && completoMais(f, a[2])
 }
 
@@ -101,12 +74,6 @@ export function criarMais({ app, esc, nome, eu, outro, gravar, faixa, rascunho, 
   const regua = (r, marcas) => `
     <div class="regua"><div class="trilho">${marcas.map((m) => `<i class="${m.c}" style="left:${m.v}%"><b>${m.t || ''}</b></i>`).join('')}</div>
     <p><span>${esc(r.a)}</span><span>${esc(r.b)}</span></p></div>`
-
-  function desenhoTabuleiro(t, clicavel, i) {
-    const vence = new Set((t.linha || []).map((x) => x.join()))
-    return `<div class="tabuleiro">${t.g.map((c, x) => `<button ${clicavel && c.length < LIN ? '' : 'disabled'} data-acao="soltar" data-i="${i}" data-k="${x}" aria-label="Coluna ${x + 1}">${
-      Array.from({ length: LIN }, (_, n) => { const y = LIN - 1 - n; return `<i class="${!c[y] ? '' : c[y] === eu() ? 'meu' : 'dele'} ${vence.has(x + ',' + y) ? 'vence' : ''} ${t.ultima?.join() === x + ',' + y ? 'ultima' : ''}"></i>` }).join('')}</button>`).join('')}</div>`
-  }
 
   const telas = {
     dica(f, i) {
@@ -189,13 +156,6 @@ export function criarMais({ app, esc, nome, eu, outro, gravar, faixa, rascunho, 
           ? `<div class="pe"><p class="espera"><span class="pulso"></span> ${esc(nome(outro()))} diz se você cumpriu</p><button class="btn fantasma largo" data-acao="fugir" data-i="${i}">Não vou fazer</button></div>`
           : `<div class="pe"><p class="contexto">${esc(nome(outro()))} cumpriu?</p><div class="par"><button class="btn" data-acao="julgar" data-i="${i}" data-v="1">Cumpriu</button><button class="btn fantasma" data-acao="julgar" data-i="${i}" data-v="0">Fugiu</button></div></div>`}</section>`
     },
-    ligue(f, i, st) {
-      const t = tabuleiro(f, st.resp[i])
-      const minha = t.vez === eu() && !t.fim
-      return `<section class="tela">${faixa(minha ? 'eu' : 'outro', minha ? 'Toque numa coluna' : 'Espere a jogada', minha ? 'Sua vez' : `Vez de ${esc(nome(outro()))}`)}
-        ${desenhoTabuleiro(t, minha, i)}
-        <p class="legenda"><span><i class="meu"></i>Você</span><span><i class="dele"></i>${esc(nome(outro()))}</span></p></section>`
-    },
   }
 
   const revelas = {
@@ -226,24 +186,26 @@ export function criarMais({ app, esc, nome, eu, outro, gravar, faixa, rascunho, 
       const a = st.resp[i] || {}, ok = a[contra(f.vez)]?.ok
       return `<p class="veredito-grande ${ok ? 'ok' : 'nao'}">${ok ? 'Cumpriu!' : 'Fugiu.'}</p><p class="resultado">${esc(nome(f.vez))} ${ok ? `ganhou ${st.resp[f.ref]?.[f.vez]?.k === 'd' ? '2 pontos' : '1 ponto'}.` : 'ficou sem ponto.'}</p>`
     },
-    ligue(f, i, st) {
-      const t = tabuleiro(f, st.resp[i])
-      return `<h1 class="pergunta menor">${t.venceu ? `<em>${esc(nome(t.venceu))}</em> fechou quatro.` : 'Ninguém fechou quatro.'}</h1>${desenhoTabuleiro(t, false, i)}`
-    },
   }
 
   const mandarCortes = (i) => umaVez(i, { x: Object.fromEntries(Object.entries(meu(i) || {}).filter(([, v]) => v)) })
 
+  const disputa = criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunho, meu, umaVez })
+  Object.assign(telas, disputa.telas)
+  Object.assign(revelas, disputa.revelas)
+
   return {
     telas, revelas,
+    depois: disputa.depois,
     chave(f, i, st) {
       const a = st.resp[i] || {}
       if (f.tipo === 'vdescolhe') return [`f${i}:${!!a[f.vez]}`, a[eu()] ? null : undefined]
       if (f.tipo === 'vdfaz') return [`f${i}:${st.resp[f.ref]?.[f.vez]?.k}`, undefined]
-      if (f.tipo === 'ligue') return [`f${i}|${tabuleiro(f, a).total}`, undefined]
+      if (ehDisputa(f)) return disputa.chave(f, i, a)
       return null
     },
     auto(f, i, st, resta) {
+      if (ehDisputa(f)) return disputa.auto(f, i, st, resta)
       const minha = st.resp[i]?.[eu()], e = meu(i), acabando = resta < 1.2
       if (f.tipo === 'dica' && !minha && acabando) umaVez(i, { d: (e?.p || '').trim() })
       if (f.tipo === 'emoji' && !minha && acabando) umaVez(i, { e: soEmoji(e?.p) ? e.p.trim() : '' })
@@ -267,12 +229,7 @@ export function criarMais({ app, esc, nome, eu, outro, gravar, faixa, rascunho, 
       if (acao === 'vd') { umaVez(i, { k: el.dataset.v }); return true }
       if (acao === 'julgar') { umaVez(i, { ok: el.dataset.v === '1' }); return true }
       if (acao === 'fugir') { umaVez(i, { fugiu: true }); return true }
-      if (acao === 'soltar') {
-        const f = st.f, t = tabuleiro(f, st.resp[i])
-        if (t.vez === eu() && !t.fim && t.g[k].length < LIN) { gravar(i, { m: [...(st.resp[i]?.[eu()]?.m || []), k] }); navigator.vibrate?.(15); som('peca') }
-        return true
-      }
-      return false
+      return disputa.clique(acao, el, st)
     },
     submeter(form, texto) {
       const i = Number(form.dataset.i), tipo = form.dataset.form, inp = form.querySelector('input')

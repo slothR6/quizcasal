@@ -5,6 +5,8 @@ import { medir, vigiarTela, celular } from './tela.js'
 import { TERMO } from './conteudo.js'
 import { JOGOS, jogosDoModo, gerarConteudo, anotarUsados, normalizar } from './jogos.js'
 import { TEMPO_NOVOS, TIPOS_NOVOS, REGRAS_NOVOS, fasesNovas, pontosNovos, completoNovo, acabouNovo, criarNovos } from './novos.js'
+import { PAUSA_NO_FIM } from './disputa.js'
+import { festejar } from './festa.js'
 import { apurar, telaVotacao, limparVotacao, filtrar } from './votacao.js'
 import { MODOS, arteModo, telaEntrada } from './entrada.js'
 import { criarPresenca } from './presenca.js'
@@ -207,7 +209,7 @@ function completo(f, a) {
 }
 // a fase pode acabar antes do tempo?
 function acabouCedo(f, a) {
-  if (ehNovo(f)) return acabouNovo(f, a)
+  if (ehNovo(f)) return acabouNovo(f, a) && agora() - Math.max(a[1]?._v || 0, a[2]?._v || 0) >= (PAUSA_NO_FIM[f.tipo] || 0)
   if (f.tipo === 'stop') return !!(a[1]?.stop || a[2]?.stop)
   if (ehPergunta(f) || f.tipo === 'reflexo') return completo(f, a[1]) && completo(f, a[2])
   return false
@@ -479,7 +481,7 @@ function tique() {
   const c = app.querySelector('.contagem-num')
   if (c) {
     const s = resta > 1 ? String(Math.ceil(resta - 1)) : 'Vai'
-    if (c.textContent !== s || !c.dataset.tocou) { c.dataset.tocou = '1'; c.textContent = s; som(s === 'Vai' ? 'vai' : 'conta') }
+    if (c.textContent !== s || !c.dataset.tocou) { c.dataset.tocou = '1'; c.textContent = s; c.classList.remove('bate'); void c.offsetWidth; c.classList.add('bate'); som(s === 'Vai' ? 'vai' : 'conta') }
   }
 
   // memória: se o tempo acabar com texto digitado, manda o que tiver
@@ -1254,7 +1256,7 @@ function soarTela(chave, antes, f, st) {
   if (era === 'saiu' || (era === 'espera' && chave.startsWith('pronto'))) return som('entrou')
   if (!f || !era) return
   if (f.tipo === 'contagem') { pontosAntes = 0; soou = -1; return }
-  if (f.tipo === 'final') { const v = vencedorDaPartida(st); return som(v ? (v === eu() ? 'vitoria' : 'derrota') : fases.jogo.tipo === 'sintonia' || fases.jogo.tipo === 'quiz' ? 'vitoria' : 'empate') }
+  if (f.tipo === 'final') { festejar(vencedorDaPartida(st), eu()); const v = vencedorDaPartida(st); return som(v ? (v === eu() ? 'vitoria' : 'derrota') : fases.jogo.tipo === 'sintonia' || fases.jogo.tipo === 'quiz' ? 'vitoria' : 'empate') }
   if (f.tipo === 'parou') return som('stop')
   if (f.tipo === 'revela') {
     const p = ehTermo(fases.jogo.tipo) ? 0 : placar(st.resp, st.ev.i).pts[eu()]
@@ -1431,7 +1433,7 @@ app.addEventListener('click', async (ev) => {
     enviados.add(st.ev.i)
     return enviar({ validas: validasAtuais(fases[st.ev.i], st) })
   }
-  if (el.dataset.i != null && novos.clique(acao, el, estado())) return
+  if ((el.dataset.i != null || acao === 'lance') && novos.clique(acao, el, estado())) return
   if (acao === 'recomecar-sim') return votar(true, el.dataset.modo)
   if (acao === 'recomecar-nao') return votar(false)
   if (acao === 'sair') return sair()

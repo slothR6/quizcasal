@@ -67,6 +67,8 @@ const EFEITOS = {
   entrou: [[64, 0, 0.15, 0.16, 'triangle'], [69, 0.1, 0.15, 0.16, 'triangle'], [76, 0.2, 0.4, 0.16, 'triangle']],
   saiu: [[76, 0, 0.16, 0.16, 'triangle'], [69, 0.12, 0.16, 0.16, 'triangle'], [64, 0.24, 0.4, 0.16, 'triangle']],
   peca: [[52, 0, 0.1, 0.3, 'sine'], [64, 0, 0.05, 0.1, 'triangle']],
+  agua: [[50, 0, 0.12, 0.2, 'sine'], [43, 0.05, 0.25, 0.22, 'sine'], [86, 0.02, 0.05, 0.05, 'triangle']],
+  fogo: [[38, 0, 0.35, 0.4, 'triangle'], [31, 0.03, 0.5, 0.4, 'sine'], [45, 0, 0.12, 0.25, 'square']],
   stop: [[57, 0, 0.7, 0.24, 'triangle'], [64, 0, 0.7, 0.16, 'triangle'], [69, 0, 0.9, 0.16, 'sine']],
   vitoria: [[72, 0, 0.2, 0.2, 'triangle'], [76, 0.13, 0.2, 0.2, 'triangle'], [79, 0.26, 0.2, 0.2, 'triangle'], [84, 0.39, 0.9, 0.22, 'triangle'], [76, 0.39, 0.9, 0.12, 'sine']],
   derrota: [[72, 0, 0.25, 0.15, 'triangle'], [69, 0.18, 0.25, 0.15, 'triangle'], [65, 0.36, 0.7, 0.16, 'triangle']],
@@ -78,7 +80,16 @@ export function som(nome) {
   // acertar toca na hora; o resultado que vem logo depois não repete
   if (nome === 'certo' && ctx.currentTime - (quando.certo ?? -9) < 3) return
   quando[nome] = ctx.currentTime
-  for (const [n, em, dur, vol, tipo] of EFEITOS[nome]) {
+  soar(EFEITOS[nome])
+  ultimos.push(nome)
+  if (ultimos.length > 60) ultimos.shift()
+}
+// uma nota solta, com a altura e a duração pedidas
+export function nota(altura, dur) {
+  if (ctx?.state === 'running' && ajuste.efeitosLigados && ajuste.efeitos) soar([[altura, 0, dur, 0.22, 'triangle']])
+}
+function soar(notas) {
+  for (const [n, em, dur, vol, tipo] of notas) {
     const t = ctx.currentTime + 0.005 + em, osc = ctx.createOscillator(), g = ctx.createGain()
     osc.type = tipo; osc.frequency.value = hz(n)
     g.gain.setValueAtTime(0.0001, t)
@@ -87,8 +98,6 @@ export function som(nome) {
     osc.connect(g).connect(volEfeitos)
     osc.start(t); osc.stop(t + dur + 0.02)
   }
-  ultimos.push(nome)
-  if (ultimos.length > 60) ultimos.shift()
 }
 const ultimos = []
 
@@ -156,7 +165,7 @@ export function ligarControles(janela) {
 // todo botão responde ao toque
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest?.('button, a')
-  if (!b || b.disabled || b.dataset.acao === 'soltar') return
+  if (!b || b.disabled || 'mudo' in b.dataset) return
   if (b.classList.contains('card') && b.dataset.jogo) return som(b.getAttribute('aria-pressed') === 'true' ? 'desmarca' : 'marca')
   som(b.classList.contains('opcao') ? 'marca' : 'toque')
 }, true)

@@ -6,6 +6,13 @@ export const JOGOS = {
   cinco: { tipo: 'conhecer', nome: 'Cinco coisas', curta: 'Adivinhe as cinco coisas que o outro escreveu sobre você.' },
   desenho: { tipo: 'dupla', nome: 'Desenha aí', curta: 'Um desenha, o outro vê ao vivo e chuta.' },
   linha: { tipo: 'disputa', nome: 'Quatro em linha', curta: 'Junte quatro peças antes do outro.' },
+  batalha: { tipo: 'disputa', nome: 'Batalha naval', curta: 'Esconda seus navios e afunde os do outro.' },
+  pontinhos: { tipo: 'disputa', nome: 'Pontinhos', curta: 'Ligue os pontos e feche mais quadrados.' },
+  velha: { tipo: 'disputa', nome: 'Velha que some', curta: 'Jogo da velha em que a peça antiga desaparece.' },
+  pares: { tipo: 'disputa', nome: 'Jogo da memória', curta: 'Vire as cartas e ache mais pares.' },
+  puxa: { tipo: 'disputa', nome: 'Cabo de guerra', curta: 'Quem toca mais rápido puxa a corda.' },
+  cores: { tipo: 'disputa', nome: 'Cor enganosa', curta: 'Está escrito azul, mas a tinta é verde.' },
+  genius: { tipo: 'disputa', nome: 'Sequência', curta: 'Repita a ordem das cores sem errar.' },
   dilema: { tipo: 'conhecer', nome: 'Isso ou aquilo', curta: 'Escolha o seu e adivinhe o do outro.' },
   escala: { tipo: 'dupla', nome: 'Sintonia fina', curta: 'Uma dica, um ponto na escala. Acerte a posição.' },
   emoji: { tipo: 'dupla', nome: 'Só emoji', curta: 'Explique usando só emoji. O outro adivinha.' },
@@ -25,6 +32,7 @@ export const TIPOS = {
   disputa: { nome: 'Disputa', frase: 'Um contra o outro: rapidez, vocabulário e estratégia.' },
   dupla: { nome: 'Em dupla', frase: 'Um dá a pista e o outro entende. Vale a sintonia.' },
 }
+const FIGURAS_PARES = ['sol', 'lua', 'coracao', 'peixe', 'folha', 'barco', 'chave', 'chuva', 'xicara', 'estrela']
 export const jogosDoModo = (modo) => Object.keys(JOGOS).filter((id) => !JOGOS[id].modos || JOGOS[id].modos.includes(modo))
 
 // ---------- utilidades
@@ -69,7 +77,7 @@ function bagunca(p) {
   return letras.reverse().join('')
 }
 
-export const RODADAS = { cinco: 2, desenho: 6, mentira: 2, sintonia: 8, stop: 3, reflexo: 7, anagrama: 8, dilema: 8, escala: 3, emoji: 3, lista: 3, vd: 8, linha: 3 }
+export const RODADAS = { cinco: 2, desenho: 6, mentira: 2, sintonia: 8, stop: 3, reflexo: 7, anagrama: 8, dilema: 8, escala: 3, emoji: 3, lista: 3, vd: 8, linha: 3, batalha: 1, pontinhos: 1, velha: 5, pares: 1, puxa: 3, cores: 2, genius: 2 }
 export const POR_PARTIDA = { conhece: 6, euVoce: 6, memorias: 4 }
 
 export function gerarConteudo(tipo, modo) {
@@ -118,7 +126,18 @@ export function gerarConteudo(tipo, modo) {
       const v = tirar('verdade', C.VERDADES, n), d = tirar('desafio', C.DESAFIOS, n)
       return { comeca: um(), rodadas: v.map((x, k) => ({ v: x, d: d[k] })) }
     },
-    linha: () => ({ rodadas: n, comeca: um() }),
+    ...Object.fromEntries(['linha', 'batalha', 'pontinhos', 'velha', 'puxa'].map((t) => [t, () => ({ rodadas: n, comeca: um() })])),
+    pares: () => ({ rodadas: n, comeca: um(), cartas: embaralhar([...FIGURAS_PARES, ...FIGURAS_PARES]) }),
+    // cada item: [cor escrita, cor da tinta], quase sempre diferentes e sem repetir o anterior
+    cores: () => ({ rodadas: n, comeca: um(), series: Array.from({ length: n }, () => {
+      const l = []
+      while (l.length < 90) {
+        const p = Math.floor(Math.random() * 4), t = Math.random() < 0.12 ? p : (p + 1 + Math.floor(Math.random() * 3)) % 4
+        if (l.at(-1)?.[0] !== p || l.at(-1)?.[1] !== t) l.push([p, t])
+      }
+      return l
+    }) }),
+    genius: () => ({ rodadas: n, comeca: um(), ordens: Array.from({ length: n }, () => Array.from({ length: 60 }, () => Math.floor(Math.random() * 4))) }),
   }[tipo]()
   return { ...c, usados }
 }

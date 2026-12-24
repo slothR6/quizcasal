@@ -423,6 +423,7 @@ export function criarNovos({ app, esc, nome, eu, outro, gravar, transmitir, faix
 
     // depois que a tela entra no ar
     depois(f, i, st) {
+      if (f.tipo === 'revela') mais.depois(f, st, fases()[f.ref])
       const meuQuadro = app.querySelector('[data-quadro=meu]')
       if (meuQuadro) pintar(meuQuadro, meu[i].tracos)
       app.querySelectorAll('[data-quadro=fim]').forEach((cv) => pintar(cv, tracosDe(Number(cv.dataset.j), Number(cv.dataset.ref), st)))
