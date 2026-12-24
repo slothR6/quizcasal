@@ -1,6 +1,6 @@
 // Ponte com o Windows (Tauri). No navegador comum, usado só para desenvolver, vira "não faz nada".
 import { invoke, isTauri } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
+import { listen, emitTo } from '@tauri-apps/api/event'
 import { register, unregisterAll } from '@tauri-apps/plugin-global-shortcut'
 import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart'
 import { check } from '@tauri-apps/plugin-updater'
@@ -17,6 +17,47 @@ export const aoResponderAviso = (f) => noApp && listen('resposta-aviso', ({ payl
 
 export const abreComWindows = () => (noApp ? isEnabled().catch(() => false) : Promise.resolve(false))
 export const setAbreComWindows = (sim) => (noApp ? (sim ? enable() : disable()) : Promise.resolve())
+
+// ---- transmissão de tela. Fora do programa, o teste põe a lista em window.janelasDeTeste.
+export const janelasAbertas = () => (noApp ? invoke('janelas_abertas').catch(() => []) : Promise.resolve(window.janelasDeTeste ?? []))
+// Responde à janelinha de escolha do WebView2 com o que a pessoa já escolheu no botão. Se não der, a janelinha fica aberta.
+export const escolherNoSeletor = (janela) => noApp && invoke('escolher_no_seletor', { janela }).catch(() => false)
+
+// Riscos em cima da tela de quem transmite. onde: rótulo da faixa de vídeo ("window:123:0", "screen:0:0")
+export function criarRisco({ aoRiscar, aoParar }) {
+  let aberto = null
+  let soltar = []
+  async function abrir(onde) {
+    const [, tipo, n] = /^(window|screen):(\d+)/.exec(onde) ?? []
+    if (!tipo) return false
+    let pronto
+    const chegou = new Promise((r) => (pronto = r))
+    soltar = await Promise.all([listen('risco-pronto', () => pronto()), listen('risco-saiu', ({ payload }) => aoRiscar(payload)), listen('risco-parar', aoParar)])
+    await invoke('abrir_risco', tipo === 'window' ? { janela: +n } : { tela: +n })
+    await Promise.race([chegou, new Promise((r) => setTimeout(r, 6000))])
+    return true
+  }
+  const garantir = (onde) => (aberto ??= noApp ? abrir(onde).catch(() => false) : Promise.resolve(false))
+  return {
+    // só abre a camada quando alguém risca: sem desenho, nada a mais na memória
+    async receber(onde, m) {
+      if (await garantir(onde)) emitTo('risco', 'risco-entrou', m)
+    },
+    async caneta(onde, ativo) {
+      if (!ativo && !aberto) return true
+      const ok = await garantir(onde)
+      if (ok) await invoke('riscar', { ativo })
+      return ok
+    },
+    async fechar() {
+      const havia = aberto
+      aberto = null
+      if (!(await havia)) return
+      soltar.forEach((f) => f())
+      invoke('fechar_risco')
+    },
+  }
+}
 
 // Atalhos que funcionam com o jogo na frente. Devolve os que o Windows não deixou registrar.
 export async function atalhosGlobais(mapa) {

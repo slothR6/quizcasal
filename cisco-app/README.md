@@ -2,7 +2,7 @@
 
 Aplicativo de Windows para falar com amigos: ligação a dois de voz e transmissão de tela direto de um PC para o outro, com perfil e tema personalizáveis.
 
-- `src/`: interface e call (Vite, sem framework). `call.js` é a conexão WebRTC, `ligacao.js` é chamar/tocar/atender, `sala.js` a tela da call, `visual.js` temas e enfeites, `musica.js` a música juntos, `inicio.js` o início e as estatísticas, `loja.js` a loja (os itens e as coleções ficam em `visual.js`, os desenhos em `enfeites.js`), `jogos.js` os minigames.
+- `src/`: interface e call (Vite, sem framework). `call.js` é a conexão WebRTC, `ligacao.js` é chamar/tocar/atender, `sala.js` a tela da call, `visual.js` temas e enfeites, `musica.js` a música juntos, `inicio.js` o início e as estatísticas, `loja.js` a loja (os itens e as coleções ficam em `visual.js`, os desenhos em `enfeites.js`), `jogos.js` os minigames, `transmitir.js` reconhece o que está aberto para transmitir com um clique, `lousa.js` o desenho em cima da tela transmitida (`risco.html` é a camada transparente no PC de quem transmite; o lado Windows está em `src-tauri/src/tela.rs`).
 - `../public/cisco/tocador.html` e `../api/musica.js`: tocador do YouTube e busca, servidos pela Vercel. A busca por nome precisa da variável `YOUTUBE_KEY` na Vercel; colar link funciona sem ela.
 - `src-tauri/`: casca do Windows (Tauri 2, usa o WebView2 que já vem no sistema).
 - `supabase/001_cisco_voice.sql`: contas, perfis, fotos e canais. Já aplicado. A trava de contas fica em `cv_config.max_contas`.
