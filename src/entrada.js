@@ -1,0 +1,57 @@
+// Tela inicial: uma decisão por vez. Primeiro com quem se joga (ou se já tem código), depois o apelido.
+import { jogosDoModo } from './jogos.js'
+
+export const MODOS = {
+  casal: { nome: 'Casal', com: 'em casal', frase: 'Memórias, manias e um pouco de ciúme.' },
+  amigos: { nome: 'Amigos', com: 'entre amigos', frase: 'Zoeira, disputa e um pouco de treta.' },
+}
+const ARTE = {
+  casal: '<circle cx="24" cy="32" r="17"/><circle cx="40" cy="32" r="17"/><path class="cheio" d="M32 17a17 17 0 0 1 0 30 17 17 0 0 1 0-30z"/>',
+  amigos: '<path d="M8 12h30v22H22l-8 8v-8H8z"/><path class="cheio" d="M44 24h12v22h-5v8l-8-8H28v-6h16z"/>',
+}
+export const arteModo = (m) => `<svg class="arte" viewBox="0 0 64 64" aria-hidden="true">${ARTE[m]}</svg>`
+
+// passo: '' | 'casal' | 'amigos' | 'entrar'
+export function telaEntrada(passo, { esc, cod, modoConvite, apelido, ultima, modoLocal }) {
+  const campoNome = `<label>Apelido<input name="nome" maxlength="30" autocomplete="nickname" value="${esc(apelido)}" required></label>`
+  const erro = '<p class="erro" role="alert"></p>'
+
+  if (MODOS[passo]) return `
+    <section class="tela inicio">
+      <div class="cartao-modo m-${passo}">${arteModo(passo)}<div><b>${MODOS[passo].nome}</b><small>${jogosDoModo(passo).length} jogos pra duas pessoas</small></div></div>
+      <h1>Qual é o seu apelido?</h1>
+      <form data-form="criar">
+        <input type="hidden" name="modo" value="${passo}">
+        ${campoNome}${erro}
+        <button class="btn largo">Criar sala</button>
+      </form>
+      <p class="contexto depois">Você recebe um código de 4 letras pra mandar pra outra pessoa.</p>
+    </section>`
+
+  if (passo === 'entrar') return `
+    <section class="tela inicio">
+      ${cod && modoConvite ? `<div class="cartao-modo m-${modoConvite}">${arteModo(modoConvite)}<div><b>${MODOS[modoConvite].nome}</b><small>Convite pra jogar ${MODOS[modoConvite].com}</small></div></div>` : ''}
+      <h1>${cod ? 'Chamaram você pra jogar' : 'Digite o código da sala'}</h1>
+      <form data-form="entrar">
+        <label>Código<input name="codigo" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="LUA7" value="${esc(cod)}" required class="codigo-input"></label>
+        ${campoNome}${erro}
+        <button class="btn largo">Entrar na sala</button>
+      </form>
+    </section>`
+
+  return `
+    <section class="tela inicio">
+      <h1>Quem conhece <em>quem</em>?</h1>
+      <p class="lead">Jogos ao vivo pra duas pessoas, cada uma no seu celular.</p>
+      ${ultima ? `<button class="volta-sala" data-acao="voltar-sala"><span><b>Voltar pra sala ${esc(ultima.codigo)}</b><small>Com ${esc(ultima.com)}, no modo ${esc(MODOS[ultima.modo]?.nome.toLowerCase() || '')}</small></span></button>` : ''}
+      <h2>Com quem você vai jogar?</h2>
+      <div class="cartoes">
+        ${Object.keys(MODOS).map((m) => `<button class="cartao-modo m-${m}" data-acao="ir" data-ir="${m}">${arteModo(m)}<div><b>${MODOS[m].nome}</b><small>${MODOS[m].frase}</small></div></button>`).join('')}
+      </div>
+      <button class="btn largo fantasma" data-acao="ir" data-ir="entrar">Já tenho um código</button>
+      ${erro}
+      <ol class="como"><li>Crie a sala</li><li>Mande o código</li><li>Votem nos jogos</li></ol>
+      <button class="link" data-acao="som">Música e sons</button>
+      ${modoLocal ? '<p class="aviso">Modo de teste: sem Supabase configurado, a partida só funciona entre abas deste navegador.</p>' : ''}
+    </section>`
+}

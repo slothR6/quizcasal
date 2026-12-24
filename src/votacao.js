@@ -1,21 +1,9 @@
 // Votação dos jogos, em três etapas:
-//   1 galeria:   os dois votam ao mesmo tempo e veem o voto do outro na hora
-//   2 desempate: jogo com um voto só vai pra quem não votou dizer se topa
-//   3 resultado: a sequência da noite, e os dois dão o pronto
-import { JOGOS } from './jogos.js'
+//   1 votar:    os dois marcam ao mesmo tempo e veem o voto do outro na hora
+//   2 combinar: jogo com um voto só vira uma pergunta pra quem não votou, uma por vez
+//   3 jogar:    a lista final, e os dois tocam em Começar
+import { JOGOS, TIPOS } from './jogos.js'
 
-const TODOS = Object.keys(JOGOS)
-const CURTAS = {
-  cinco: 'Adivinhe as cinco coisas que o outro escreveu.',
-  desenho: 'Um desenha, o outro vê ao vivo e chuta.',
-  mentira: 'Ache a mentira no meio das verdades.',
-  sintonia: 'Um tema, uma palavra. Tentem escrever igual.',
-  quiz: 'Perguntas sobre vocês em três rodadas.',
-  stop: 'Uma letra, seis categorias, um grito.',
-  reflexo: 'A tela muda de cor. Toque primeiro.',
-  anagrama: 'Letras bagunçadas, uma palavra escondida.',
-  ciume: 'Quem estourar o termômetro primeiro perde.',
-}
 const DESENHOS = {
   cinco: '<path d="M10 12h4M10 22h4M10 32h4M10 42h4M10 52h4M22 12h32M22 22h20M22 32h28M22 42h16"/><path class="cor" d="M22 52h24"/>',
   desenho: '<path d="M44 8l12 12-30 30-15 3 3-15z"/><path d="M38 14l12 12"/><path class="cor" d="M10 58c8-6 12 4 20-1s12 3 24-1"/>',
@@ -25,6 +13,13 @@ const DESENHOS = {
   stop: '<path d="M21 6h22l15 15v22L43 58H21L6 43V21z"/><path class="cor" d="M20 32h24"/>',
   reflexo: '<circle cx="32" cy="32" r="25"/><path class="cor cheio" d="M36 12L20 36h11l-3 16 16-24H33z"/>',
   anagrama: '<rect x="5" y="24" width="16" height="16" transform="rotate(-12 13 32)"/><rect class="cor cheio" x="24" y="16" width="16" height="16" transform="rotate(8 32 24)"/><rect x="43" y="28" width="16" height="16" transform="rotate(-6 51 36)"/>',
+  linha: '<rect x="6" y="10" width="52" height="44"/><circle class="cor cheio" cx="16" cy="44" r="5"/><circle class="cor cheio" cx="27" cy="35" r="5"/><circle class="cor cheio" cx="38" cy="26" r="5"/><circle class="cor cheio" cx="49" cy="18" r="5"/><circle cx="38" cy="44" r="5"/><circle cx="49" cy="44" r="5"/><circle cx="27" cy="46" r="3"/>',
+  dilema: '<path d="M32 58V8M32 14H10l-5 7 5 7h22"/><path class="cor cheio" d="M32 32h22l5 7-5 7H32z"/>',
+  escala: '<path d="M6 40h52M6 32v16M58 32v16M19 36v8M45 36v8"/><path class="cor cheio" d="M32 34l-7-14h14z"/>',
+  emoji: '<circle cx="32" cy="32" r="25"/><path d="M22 24v5M42 24v5"/><path class="cor" d="M20 38c5 10 19 10 24 0"/>',
+  lista: '<circle cx="32" cy="36" r="22"/><path d="M26 6h12M32 6v8"/><path class="cor" d="M32 36V22M32 36l9 6"/>',
+  vd: '<path d="M8 20h30v36H8z"/><path class="cor cheio" d="M28 8h28v36H38V20H28z"/>',
+  treta: '<path class="cor cheio" d="M32 6c4 12 18 16 18 32a18 18 0 0 1-36 0c0-8 5-11 7-18 5 3 6 6 6 9 5-6 6-14 5-23z"/>',
   ciume: '<path d="M26 38V12a6 6 0 0 1 12 0v26a11 11 0 1 1-12 0z"/><circle class="cor cheio" cx="32" cy="47" r="6"/><path class="cor" d="M32 41V20"/>',
 }
 const arte = (id) => `<svg class="arte" viewBox="0 0 64 64" aria-hidden="true">${DESENHOS[id]}</svg>`
@@ -37,7 +32,7 @@ function sorteado(lista, semente) {
 }
 
 // votos: { 1: { jogos, fechado }, 2: ... }   topa: { 1: { jogo: true|false }, 2: ... }
-export function apurar(votos, topa, semente) {
+export function apurar(votos, topa, semente, TODOS) {
   const tem = (j, t) => votos[j].jogos.includes(t)
   const comuns = TODOS.filter((t) => tem(1, t) && tem(2, t))
   const solo = TODOS.filter((t) => tem(1, t) !== tem(2, t)).map((id) => {
@@ -56,97 +51,108 @@ export function apurar(votos, topa, semente) {
   return { ...r, etapa: 3, lista: TODOS.filter((t) => entram.includes(t)) }
 }
 
+let filtro = 'todos' // tipo de jogo aberto na galeria deste celular
+export const filtrar = (t) => { filtro = t }
+
 let vistos = null // votos do outro que já apareceram, pra animar só o que chegou agora
 
-export function telaVotacao(st, { esc, nome, eu, outro, placar }) {
+// Em que passo da votação os dois estão. Fica sempre no alto, pra ninguém achar que o jogo já começou.
+const passos = (n) => `<ol class="passos" aria-label="Passo ${n} de 3">${['Votar', 'Combinar', 'Jogar'].map((t, k) => `<li class="${k + 1 === n ? 'agora' : k + 1 < n ? 'foi' : ''}">${t}</li>`).join('')}</ol>`
+
+export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos }) {
   const { etapa, comuns, solo, lista, sorteio } = st.votacao
   const E = eu(), O = outro()
   const n = (j) => esc(nome(j))
   const dele = st.escolhas[O].jogos
   const novos = vistos ? dele.filter((t) => !vistos.includes(t)) : []
   vistos = dele
+  const nomes = (l) => l.map((t) => JOGOS[t].nome).join(', ')
 
   if (etapa === 1) {
-    const fechei = st.escolhas[E].fechado, meus = st.escolhas[E].jogos
-    const selo = (j, id) => {
+    const fechei = st.escolhas[E].fechado, fechou = st.escolhas[O].fechado, meus = st.escolhas[E].jogos
+    const voto = (j, id) => {
       const votou = st.escolhas[j].jogos.includes(id)
-      return `<span class="voto s${j} ${votou ? 'on' : ''} ${j === O && novos.includes(id) ? 'novo' : ''}">${votou ? n(j) : ''}</span>`
+      return `<span class="voto ${j === E ? 'meu' : 'dele'} ${votou ? 'on' : ''} ${j === O && novos.includes(id) ? 'novo' : ''}">${votou ? (j === E ? 'Você' : n(j)) : ''}</span>`
     }
-    const cards = TODOS.map((id) => {
+    const card = (id) => {
       const meu = meus.includes(id), del = dele.includes(id)
       return `
       <li><button class="card ${meu ? 'on' : ''} ${meu && del ? 'match' : ''}" data-acao="escolher" data-jogo="${id}" aria-pressed="${meu}" ${fechei ? 'disabled' : ''}
-        aria-label="${esc(JOGOS[id].nome)}. ${esc(CURTAS[id])}${del ? ` ${n(O)} votou.` : ''}">
+        aria-label="${esc(JOGOS[id].nome)}. ${esc(JOGOS[id].curta)}${del ? ` ${n(O)} votou.` : ''}">
         ${arte(id)}
-        <b>${JOGOS[id].nome}</b><small>${CURTAS[id]}</small>
-        <span class="votos">${selo(1, id)}${selo(2, id)}</span>
+        <b>${JOGOS[id].nome}</b><small>${JOGOS[id].curta}</small>
+        <span class="votos">${voto(1, id)}${voto(2, id)}</span>
       </button></li>`
-    }).join('')
-    const status = (j) => {
-      const e = st.escolhas[j], q = e.jogos.length
-      return `<li><span>${n(j)}</span><span class="status ${e.fechado ? 'ok' : ''}">${e.fechado ? 'Fechou' : q ? `${q} ${q === 1 ? 'voto' : 'votos'}` : 'Votando'}</span></li>`
     }
+    // quantos votos cada tipo tem, pra ninguém perder o voto do outro numa aba fechada
+    const marcas = (l) => [[meus, 'meu'], [dele, 'dele']].map(([v, c]) => { const q = v.filter((t) => l.includes(t)).length; return q ? `<i class="${c}">${q}</i>` : '' }).join('')
+    const doTipo = (t) => jogos.filter((id) => t === 'todos' || JOGOS[id].tipo === t)
+    const abas = ['todos', ...Object.keys(TIPOS)].map((t) => `<button data-acao="filtrar" data-tipo="${t}" aria-pressed="${filtro === t}"><b>${TIPOS[t]?.nome || 'Todos'}</b><span>${marcas(doTipo(t))}</span></button>`).join('')
+    const grupos = Object.keys(TIPOS).filter((t) => filtro === 'todos' || filtro === t).map((t) => `
+      <h2 class="grupo">${TIPOS[t].nome}<small>${TIPOS[t].frase}</small></h2>
+      <ol class="galeria ${fechei ? 'fechada' : ''}">${doTipo(t).map(card).join('')}</ol>`).join('')
+    const situacao = fechei
+      ? `<b>Seu voto está guardado.</b> Falta ${n(O)} terminar de escolher.`
+      : fechou ? `<b>${n(O)} já terminou.</b> Falta só você.`
+      : dele.length ? `${n(O)} marcou ${dele.length} ${dele.length === 1 ? 'jogo' : 'jogos'} e ainda está escolhendo.` : `${n(O)} ainda está olhando os jogos.`
     return `
     <section class="tela lobby">
-      <h1>O que vai ser hoje<em>?</em></h1>
-      <p class="contexto">Toque nos jogos que você quer. Os votos de ${n(O)} aparecem aqui na hora.</p>
+      ${passos(1)}
+      <h1>${fechei ? `Esperando ${n(O)}` : 'Marque os jogos que você quer'}</h1>
+      <p class="contexto">${fechei ? 'Assim que os dois terminarem, vocês combinam a lista.' : `Pode marcar vários. ${n(O)} está marcando ao mesmo tempo.`}</p>
       ${placar}
-      <ol class="galeria">${cards}</ol>
-      <div class="rodape-pronto">
-        <ol class="indice prontos">${status(1)}${status(2)}</ol>
+      <div class="ancora"></div>
+      <div class="abas" role="group" aria-label="Tipo de jogo">${abas}</div>
+      ${grupos}
+      <div class="pe">
+        <p class="situacao">${situacao}</p>
         ${fechei
-          ? `<button class="btn largo vazado" data-acao="reabrir-voto">Mudar voto</button>`
-          : `<button class="btn largo" data-acao="fechar-voto" ${meus.length ? '' : 'disabled'}>Fechar voto</button>`}
+          ? '<button class="btn largo fantasma" data-acao="reabrir-voto">Mudar meus votos</button>'
+          : `<button class="btn largo" data-acao="fechar-voto" ${meus.length ? '' : 'disabled'}>${meus.length ? `Terminei: ${meus.length} ${meus.length === 1 ? 'jogo' : 'jogos'}` : 'Marque pelo menos um'}</button>`}
       </div>
     </section>`
   }
 
   if (etapa === 2) {
-    const faltaEu = solo.some((s) => s.decide === E && s.resposta === undefined)
-    const item = (s) => {
-      const meuCaso = s.decide === E
-      const fim = s.resposta === undefined ? '' : s.resposta ? 'Topou' : 'Ficou de fora'
-      return `
-      <li class="${s.resposta === false ? 'fora' : ''}">${arte(s.id)}
-        <div><b>${JOGOS[s.id].nome}</b><small>${meuCaso ? `${n(s.de)} quer jogar. Você topa?` : `Você pediu. ${n(s.decide)} decide.`}</small></div>
-        ${meuCaso
-          ? `<span class="topa">
-              <button class="mini ${s.resposta === true ? 'on' : ''}" data-acao="topar" data-jogo="${s.id}" data-v="1" aria-pressed="${s.resposta === true}">Topo</button>
-              <button class="mini ${s.resposta === false ? 'on' : ''}" data-acao="topar" data-jogo="${s.id}" data-v="0" aria-pressed="${s.resposta === false}">Hoje não</button>
-            </span>`
-          : `<span class="status ${s.resposta ? 'ok' : ''}">${fim || 'Pensando'}</span>`}
-      </li>`
-    }
+    // uma pergunta por vez: quem não votou no jogo diz se quer jogar também
+    const minhas = solo.filter((s) => s.decide === E)
+    const agora = minhas.find((s) => s.resposta === undefined)
+    const faltam = solo.filter((s) => s.decide === O && s.resposta === undefined)
+    const certos = comuns.length ? `<p class="garantidos"><b>Já estão na lista:</b> ${nomes(comuns)}</p>` : ''
+    if (agora) return `
+    <section class="tela lobby">
+      ${passos(2)}
+      <p class="contexto">Pergunta ${minhas.indexOf(agora) + 1} de ${minhas.length}. O jogo ainda não começou.</p>
+      <div class="proposta">${arte(agora.id)}<p>${n(agora.de)} escolheu</p><h1>${JOGOS[agora.id].nome}</h1><p>${JOGOS[agora.id].curta}</p></div>
+      ${certos}
+      <div class="pe">
+        <p class="situacao"><b>Você também quer jogar esse?</b></p>
+        <div class="par"><button class="btn" data-acao="topar" data-jogo="${agora.id}" data-v="1">Sim, pode entrar</button><button class="btn fantasma" data-acao="topar" data-jogo="${agora.id}" data-v="0">Não, tira da lista</button></div>
+      </div>
+    </section>`
     return `
-    <section class="tela lobby desempate">
-      <p class="sobretitulo">Desempate</p>
-      <h1>Só um votou<em>.</em></h1>
-      <p class="contexto">Quem não votou decide se entra na sequência.</p>
-      <ol class="disputa">${[...solo].sort((a, b) => (b.decide === E) - (a.decide === E)).map(item).join('')}</ol>
-      ${comuns.length ? `<p class="garantidos">Já garantidos, com voto dos dois: <b>${comuns.map((t) => JOGOS[t].nome).join(', ')}</b></p>` : ''}
-      ${faltaEu ? '' : `<p class="espera"><span class="pulso"></span> ${n(O)} ainda está decidindo</p>`}
-      <button class="link" data-acao="reabrir-voto">Voltar pra votação</button>
+    <section class="tela lobby">
+      ${passos(2)}
+      <h1>Agora é com ${n(O)}</h1>
+      <p class="contexto">Só você escolheu ${faltam.length === 1 ? 'este jogo' : 'estes jogos'}. ${n(O)} está dizendo se quer jogar também.</p>
+      <ol class="disputa">${faltam.map((s) => `<li>${arte(s.id)}<div><b>${JOGOS[s.id].nome}</b></div><span class="pulso"></span></li>`).join('')}</ol>
+      ${certos}
+      <div class="pe"><p class="situacao">Você não precisa fazer nada agora.</p><button class="btn largo fantasma" data-acao="reabrir-voto">Mudar meus votos</button></div>
     </section>`
   }
 
   const fora = solo.filter((s) => !lista.includes(s.id))
-  const linha = (j) => `<li><span>${n(j)}</span><span class="status ${st.prontos[j] ? 'ok' : ''}">${st.prontos[j] ? 'Pronto' : 'Falta o ok'}</span></li>`
   return `
     <section class="tela lobby">
-      <p class="sobretitulo">${sorteio ? 'Ninguém cedeu, a sorte escolheu' : 'Votação encerrada'}</p>
-      <h1>${lista.length === 1 ? 'Deu esse' : 'A sequência de hoje'}<em>.</em></h1>
-      <ol class="disputa sequencia">${lista.map((t, i) => {
-        const s = solo.find((x) => x.id === t)
-        return `<li><i>${i + 1}</i>${arte(t)}<div><b>${JOGOS[t].nome}</b><small>${!s ? 'Voto dos dois' : sorteio ? `Pedido de ${n(s.de)}, no sorteio` : `Pedido de ${n(s.de)}, ${n(s.decide)} topou`}</small></div></li>`
-      }).join('')}</ol>
-      ${fora.length ? `<p class="garantidos">Ficou pra outro dia: ${fora.map((s) => JOGOS[s.id].nome).join(', ')}</p>` : ''}
-      <button class="link" data-acao="reabrir-voto">Voltar pra votação</button>
-      <div class="rodape-pronto">
-        <ol class="indice prontos">${linha(1)}${linha(2)}</ol>
-        ${st.prontos[E]
-          ? `<p class="espera"><span class="pulso"></span> Esperando ${n(O)}</p>`
-          : '<button class="btn largo" data-acao="pronto">Tô pronto</button>'}
+      ${passos(3)}
+      <h1>${sorteio ? 'Ninguém cedeu, então a sorte escolheu' : lista.length === 1 ? 'Vocês vão jogar' : `Vocês vão jogar ${lista.length} jogos`}</h1>
+      <ol class="disputa sequencia">${lista.map((t, i) => `<li><i>${i + 1}</i>${arte(t)}<div><b>${JOGOS[t].nome}</b><small>${JOGOS[t].curta}</small></div></li>`).join('')}</ol>
+      ${fora.length ? `<p class="garantidos">Ficou pra outro dia: ${nomes(fora.map((s) => s.id))}</p>` : ''}
+      <button class="link" data-acao="reabrir-voto">Refazer a votação</button>
+      <div class="pe">
+        <p class="situacao">${st.prontos[E] ? `<b>Tudo certo do seu lado.</b> Começa quando ${n(O)} tocar em Começar.` : st.prontos[O] ? `<b>${n(O)} já tocou em Começar.</b> Falta você.` : 'Começa quando os dois tocarem em Começar.'}</p>
+        ${st.prontos[E] ? `<button class="btn largo" disabled><span class="pulso"></span> Esperando ${n(O)}</button>` : '<button class="btn largo" data-acao="pronto">Começar</button>'}
       </div>
     </section>`
 }
-export const limparVotacao = () => { vistos = null }
+export const limparVotacao = () => { vistos = null; filtro = 'todos' }

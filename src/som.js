@@ -1,0 +1,164 @@
+// Música de fundo (uma por modo) e efeitos. Os efeitos são feitos na hora pelo navegador, com Web Audio.
+const CHAVE = 'quiz-casal:som'
+const PADRAO = { musica: 0.6, efeitos: 0.7, musicaLigada: true, efeitosLigados: true }
+let ajuste = { ...PADRAO }
+try { ajuste = { ...PADRAO, ...JSON.parse(localStorage.getItem(CHAVE)) } } catch {}
+
+const Contexto = window.AudioContext || window.webkitAudioContext
+let ctx = null, volMusica = null, volEfeitos = null
+let querModo = null // 'casal' | 'amigos' | null (sem música)
+let tocando = null // { modo, fonte, vol }
+const trechos = {}
+
+const hz = (nota) => 440 * 2 ** ((nota - 69) / 12)
+
+// ------------------------------------------------------------ música
+// Compostas em ferramentas/compor.js. O arquivo traz 1 s a mais, igual ao começo: repetindo de INICIO até
+// INICIO + dura, a emenda some mesmo com o silêncio que o mp3 põe nas pontas.
+const INICIO = 0.4
+const MUSICAS = { casal: 54.857142, amigos: 44.651162 }
+async function baixar(modo) {
+  const r = await fetch(`/musica-${modo}.mp3`)
+  if (!r.ok) throw new Error('não achei a música')
+  const dados = await r.arrayBuffer()
+  return new Promise((ok, nao) => ctx.decodeAudioData(dados, ok, nao)) // o Safari antigo só aceita assim
+}
+
+async function acertarMusica() {
+  const quer = ajuste.musicaLigada && ajuste.musica > 0 ? querModo : null
+  if (!ctx || (tocando?.modo || null) === quer) return
+  if (tocando) {
+    const { fonte, vol } = tocando
+    vol.gain.setTargetAtTime(0, ctx.currentTime, 0.4)
+    fonte.stop(ctx.currentTime + 2)
+    tocando = null
+  }
+  if (!quer) return
+  let trecho
+  try { trecho = await (trechos[quer] ||= baixar(quer)) } catch (e) { trechos[quer] = null; console.warn('música', e); return }
+  const ainda = ajuste.musicaLigada && ajuste.musica > 0 ? querModo : null
+  if (ainda !== quer || tocando) return
+  const fonte = ctx.createBufferSource(), vol = ctx.createGain()
+  fonte.buffer = trecho; fonte.loop = true
+  fonte.loopStart = INICIO; fonte.loopEnd = INICIO + MUSICAS[quer]
+  vol.gain.value = 0
+  vol.gain.setTargetAtTime(1, ctx.currentTime, 1.2)
+  fonte.connect(vol).connect(volMusica)
+  fonte.start()
+  tocando = { modo: quer, fonte, vol }
+}
+export function musica(modo) { if (querModo !== modo) { querModo = modo; acertarMusica() } }
+
+// ------------------------------------------------------------ efeitos
+// cada nota: [altura, quando, duração, volume, timbre]
+const EFEITOS = {
+  toque: [[76, 0, 0.05, 0.1, 'triangle']],
+  marca: [[72, 0, 0.09, 0.16, 'triangle'], [79, 0.05, 0.14, 0.16, 'triangle']],
+  desmarca: [[74, 0, 0.08, 0.12, 'triangle'], [67, 0.05, 0.12, 0.12, 'triangle']],
+  passa: [[67, 0, 0.18, 0.1, 'sine'], [72, 0.08, 0.3, 0.12, 'sine']],
+  pergunta: [[79, 0, 0.35, 0.13, 'sine'], [84, 0.09, 0.45, 0.1, 'sine']],
+  virada: [[72, 0, 0.2, 0.12, 'sine'], [71, 0.12, 0.4, 0.12, 'sine']],
+  certo: [[76, 0, 0.16, 0.18, 'triangle'], [79, 0.08, 0.16, 0.18, 'triangle'], [84, 0.16, 0.45, 0.2, 'triangle']],
+  erro: [[58, 0, 0.12, 0.2, 'triangle'], [54, 0.09, 0.22, 0.2, 'triangle']],
+  tique: [[88, 0, 0.04, 0.12, 'sine']],
+  conta: [[69, 0, 0.16, 0.2, 'triangle']],
+  vai: [[81, 0, 0.5, 0.22, 'triangle'], [69, 0, 0.5, 0.12, 'sine']],
+  mensagem: [[84, 0, 0.09, 0.14, 'sine'], [88, 0.09, 0.22, 0.14, 'sine']],
+  entrou: [[64, 0, 0.15, 0.16, 'triangle'], [69, 0.1, 0.15, 0.16, 'triangle'], [76, 0.2, 0.4, 0.16, 'triangle']],
+  saiu: [[76, 0, 0.16, 0.16, 'triangle'], [69, 0.12, 0.16, 0.16, 'triangle'], [64, 0.24, 0.4, 0.16, 'triangle']],
+  peca: [[52, 0, 0.1, 0.3, 'sine'], [64, 0, 0.05, 0.1, 'triangle']],
+  stop: [[57, 0, 0.7, 0.24, 'triangle'], [64, 0, 0.7, 0.16, 'triangle'], [69, 0, 0.9, 0.16, 'sine']],
+  vitoria: [[72, 0, 0.2, 0.2, 'triangle'], [76, 0.13, 0.2, 0.2, 'triangle'], [79, 0.26, 0.2, 0.2, 'triangle'], [84, 0.39, 0.9, 0.22, 'triangle'], [76, 0.39, 0.9, 0.12, 'sine']],
+  derrota: [[72, 0, 0.25, 0.15, 'triangle'], [69, 0.18, 0.25, 0.15, 'triangle'], [65, 0.36, 0.7, 0.16, 'triangle']],
+  empate: [[72, 0, 0.25, 0.16, 'triangle'], [77, 0.16, 0.25, 0.16, 'triangle'], [72, 0.32, 0.6, 0.16, 'triangle']],
+}
+const quando = {}
+export function som(nome) {
+  if (!ctx || ctx.state !== 'running' || !ajuste.efeitosLigados || !ajuste.efeitos) return
+  // acertar toca na hora; o resultado que vem logo depois não repete
+  if (nome === 'certo' && ctx.currentTime - (quando.certo ?? -9) < 3) return
+  quando[nome] = ctx.currentTime
+  for (const [n, em, dur, vol, tipo] of EFEITOS[nome]) {
+    const t = ctx.currentTime + 0.005 + em, osc = ctx.createOscillator(), g = ctx.createGain()
+    osc.type = tipo; osc.frequency.value = hz(n)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime(vol, t + 0.006)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    osc.connect(g).connect(volEfeitos)
+    osc.start(t); osc.stop(t + dur + 0.02)
+  }
+  ultimos.push(nome)
+  if (ultimos.length > 60) ultimos.shift()
+}
+const ultimos = []
+
+// ------------------------------------------------------------ ligar e ajustar
+// o navegador só deixa tocar depois do primeiro toque na tela
+function acordar() {
+  if (!Contexto) return
+  if (!ctx) {
+    ctx = new Contexto()
+    volMusica = ctx.createGain(); volEfeitos = ctx.createGain()
+    const teto = ctx.createDynamicsCompressor()
+    volMusica.connect(teto); volEfeitos.connect(teto); teto.connect(ctx.destination)
+    volumes()
+    acertarMusica()
+  }
+  if (ctx.state !== 'running' && document.visibilityState === 'visible') ctx.resume().catch(() => {})
+}
+for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, acordar, { capture: true, passive: true })
+// fora da tela não toca nada
+document.addEventListener('visibilitychange', () => { if (ctx) document.visibilityState === 'visible' ? ctx.resume().catch(() => {}) : ctx.suspend() })
+
+function volumes() {
+  if (!ctx) return
+  // o ouvido não é linear: ao quadrado o meio do controle soa como metade
+  volMusica.gain.setTargetAtTime(0.7 * ajuste.musica ** 2, ctx.currentTime, 0.05)
+  volEfeitos.gain.setTargetAtTime(1.6 * ajuste.efeitos ** 2, ctx.currentTime, 0.02)
+}
+function ajustar(novo) {
+  ajuste = { ...ajuste, ...novo }
+  try { localStorage.setItem(CHAVE, JSON.stringify(ajuste)) } catch {}
+  volumes()
+  acertarMusica()
+}
+
+const LINHAS = { musica: ['Música', 'musicaLigada', 'Ligada', 'Desligada'], efeitos: ['Sons do jogo', 'efeitosLigados', 'Ligados', 'Desligados'] }
+export const controlesDeSom = () => `<div class="som">${Object.entries(LINHAS).map(([k, [nome, liga, sim, nao]]) => `
+  <div class="som-linha ${ajuste[liga] ? '' : 'mudo'}" data-som="${k}">
+    <b>${nome}</b><button type="button" class="som-liga" aria-pressed="${ajuste[liga]}" aria-label="${nome}">${ajuste[liga] ? sim : nao}</button>
+    <input type="range" min="0" max="100" step="5" value="${Math.round(ajuste[k] * 100)}" aria-label="Volume: ${nome}">
+  </div>`).join('')}</div>`
+
+// os controles aparecem dentro de uma janela; o elemento pai cuida dos eventos
+export function ligarControles(janela) {
+  const pintar = (l) => {
+    const [, liga, sim, nao] = LINHAS[l.dataset.som], b = l.querySelector('.som-liga')
+    l.classList.toggle('mudo', !ajuste[liga])
+    b.setAttribute('aria-pressed', ajuste[liga]); b.textContent = ajuste[liga] ? sim : nao
+  }
+  janela.addEventListener('click', (ev) => {
+    const l = ev.target.closest('.som-liga')?.closest('.som-linha')
+    if (!l) return
+    const liga = LINHAS[l.dataset.som][1]
+    ajustar({ [liga]: !ajuste[liga] })
+    pintar(l)
+  })
+  janela.addEventListener('input', (ev) => {
+    const l = ev.target.closest('.som-linha')
+    if (!l) return
+    ajustar({ [l.dataset.som]: ev.target.value / 100, [LINHAS[l.dataset.som][1]]: ev.target.value > 0 })
+    pintar(l)
+  })
+  janela.addEventListener('change', (ev) => { if (ev.target.closest('[data-som=efeitos]')) som('certo') })
+}
+
+// todo botão responde ao toque
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest?.('button, a')
+  if (!b || b.disabled || b.dataset.acao === 'soltar') return
+  if (b.classList.contains('card') && b.dataset.jogo) return som(b.getAttribute('aria-pressed') === 'true' ? 'desmarca' : 'marca')
+  som(b.classList.contains('opcao') ? 'marca' : 'toque')
+}, true)
+
+export const estadoDoSom = () => ({ estado: ctx?.state, tocando: tocando?.modo || null, ajuste, ultimos })

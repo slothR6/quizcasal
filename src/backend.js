@@ -28,7 +28,8 @@ function decidirEntrada(sala, nome) {
 
 // Mensagens do chat ficam na mesma tabela, com passo abaixo deste número
 const P_CHAT = -200000000
-const passoDeChat = () => P_CHAT - Math.floor(Math.random() * 1.8e9)
+export const P_PING = -1000000 // acerta o relógio do celular com o do servidor
+export const passoDeChat = () => P_CHAT - Math.floor(Math.random() * 1.8e9)
 
 // ---------------------------------------------------------------- Supabase
 function backendSupabase() {
@@ -55,7 +56,7 @@ function backendSupabase() {
     async carregar(codigo) {
       const [s, r] = await Promise.all([
         sb.from('quiz_salas').select('*').eq('codigo', codigo).maybeSingle(),
-        sb.from('quiz_respostas').select('passo, jogador, valor, criada_em').eq('sala', codigo).gt('passo', P_CHAT),
+        sb.from('quiz_respostas').select('passo, jogador, valor, criada_em').eq('sala', codigo).gt('passo', P_PING),
       ])
       if (s.error) throw new Error(s.error.message)
       if (r.error) throw new Error(r.error.message)
@@ -79,15 +80,31 @@ function backendSupabase() {
       return { ok: true, criada_em: data.criada_em }
     },
 
-    assinar(codigo, aoMudar) {
+    // Três caminhos pro celular do outro ficar sabendo de uma mudança:
+    //   1. transmissão direta, sem passar pelo banco (a mais rápida)
+    //   2. aviso do banco, com a linha pronta
+    //   3. conferência de tempos em tempos (celular bloqueado, rede ruim)
+    assinar(codigo, { aoMudar, aoLinha, aoTraco, aoVivo }) {
+      let vivo = false
+      let desde = 0 // desde quando a ligação está de pé
       const canal = sb
-        .channel('sala-' + codigo)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'quiz_respostas', filter: 'sala=eq.' + codigo }, (p) => { if (!(p.new?.passo <= P_CHAT)) aoMudar() })
+        .channel('sala-' + codigo, { config: { broadcast: { self: false } } })
+        .on('broadcast', { event: 'linha' }, ({ payload }) => aoLinha(payload))
+        .on('broadcast', { event: 'traco' }, ({ payload }) => aoTraco(payload))
+        .on('broadcast', { event: 'vivo' }, ({ payload }) => aoVivo(payload))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'quiz_respostas', filter: 'sala=eq.' + codigo }, (p) => {
+          if (p.new?.passo <= P_CHAT || p.new?.passo <= P_PING) return
+          if (p.new?.valor) aoLinha(p.new)
+          else aoMudar()
+        })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'quiz_salas', filter: 'codigo=eq.' + codigo }, () => aoMudar())
-        .subscribe()
-      // rede de segurança: se o tempo real cair (celular bloqueado etc.), confere de tempos em tempos
+        .subscribe((s) => { vivo = s === 'SUBSCRIBED'; desde = vivo ? desde || Date.now() : 0; if (vivo) aoMudar() })
       const timer = setInterval(aoMudar, 2500)
-      return () => { clearInterval(timer); sb.removeChannel(canal) }
+      return {
+        parar() { clearInterval(timer); sb.removeChannel(canal) },
+        desde: () => desde,
+        transmitir(evento, dados) { if (vivo) canal.send({ type: 'broadcast', event: evento, payload: dados }) },
+      }
     },
 
     async mensagens(codigo) {
@@ -96,75 +113,106 @@ function backendSupabase() {
       if (error) throw new Error(error.message)
       return data.reverse()
     },
-    async mandarMensagem(codigo, jogador, texto) {
-      const { error } = await sb.from('quiz_respostas').insert({ sala: codigo, passo: passoDeChat(), jogador, valor: { m: texto } })
-      if (error) throw new Error(error.message)
+    async mandarMensagem(codigo, m) {
+      const { error } = await sb.from('quiz_respostas').insert({ sala: codigo, passo: m.passo, jogador: m.jogador, valor: m.valor })
+      if (error && error.code !== '23505') throw new Error(error.message)
     },
-    assinarChat(codigo, aoMudar) {
+    assinarChat(codigo, { aoMudar, aoMensagem }) {
+      let vivo = false
       const canal = sb
-        .channel('chat-' + codigo)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'quiz_respostas', filter: 'sala=eq.' + codigo }, (p) => { if (p.new?.passo <= P_CHAT) aoMudar() })
-        .subscribe()
-      const timer = setInterval(aoMudar, 5000)
-      return () => { clearInterval(timer); sb.removeChannel(canal) }
+        .channel('chat-' + codigo, { config: { broadcast: { self: false } } })
+        .on('broadcast', { event: 'msg' }, ({ payload }) => aoMensagem(payload))
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'quiz_respostas', filter: 'sala=eq.' + codigo }, (p) => { if (p.new?.passo <= P_CHAT) aoMensagem(p.new) })
+        .subscribe((s) => { vivo = s === 'SUBSCRIBED'; if (vivo) aoMudar() })
+      const timer = setInterval(aoMudar, 8000)
+      return {
+        parar() { clearInterval(timer); sb.removeChannel(canal) },
+        transmitir(m) { if (vivo) canal.send({ type: 'broadcast', event: 'msg', payload: m }) },
+      }
     },
   }
 }
 
 // ---------------------------------------------------------------- Local
+// ?lento=800 atrasa o "banco" em 800 ms, pra ver como o jogo se comporta com internet ruim
 function backendLocal() {
+  const lento = Number(new URLSearchParams(location.search).get('lento')) || 0
+  const demora = () => (lento ? new Promise((ok) => setTimeout(ok, lento)) : null)
   const k = (c) => 'quizlocal:' + c
   const ler = (c) => JSON.parse(localStorage.getItem(k(c)) || 'null')
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('quiz-casal-local') : null
-  const gravar = (c, v) => { localStorage.setItem(k(c), JSON.stringify(v)); bc?.postMessage(c) }
+  const gravar = (c, v) => { localStorage.setItem(k(c), JSON.stringify(v)); bc?.postMessage({ codigo: c }) }
+
+  const comTrava = (c, f) => (navigator.locks ? navigator.locks.request(k(c), f) : f())
+
+  function escutar(codigo, aoMudar, eventos) {
+    const f = ({ data }) => { if (data?.codigo === codigo) data.evento ? eventos[data.evento]?.(data.dados) : aoMudar() }
+    bc?.addEventListener('message', f)
+    const timer = setInterval(aoMudar, 2500)
+    const desde = Date.now()
+    return {
+      desde: () => desde,
+      parar() { bc?.removeEventListener('message', f); clearInterval(timer) },
+      transmitir: (evento, dados) => bc?.postMessage({ codigo, evento, dados }),
+    }
+  }
 
   return {
     async criarSala(nome, perguntas) {
+      await demora()
       let codigo
       do codigo = gerarCodigo(); while (ler(codigo))
       gravar(codigo, { sala: { codigo, jogador1: nome, jogador2: null, perguntas }, respostas: [] })
       return { codigo, jogador: 1 }
     },
     async entrarSala(codigo, nome) {
+      await demora()
       const d = ler(codigo)
       const jogador = decidirEntrada(d?.sala, nome)
       if (jogador === 2 && !d.sala.jogador2) { d.sala.jogador2 = nome; gravar(codigo, d) }
       return { codigo, jogador }
     },
     async carregar(codigo) {
+      await demora()
       const d = ler(codigo)
-      return d ? { sala: d.sala, respostas: d.respostas.filter((r) => r.passo > P_CHAT) } : { sala: null, respostas: [] }
+      return d ? { sala: d.sala, respostas: d.respostas.filter((r) => r.passo > P_PING) } : { sala: null, respostas: [] }
     },
     async responder(codigo, passo, jogador, valor) {
+      await demora()
       const d = ler(codigo)
-      d.respostas = d.respostas.filter((r) => !(r.passo === passo && r.jogador === jogador))
-      d.respostas.push({ passo, jogador, valor, criada_em: new Date().toISOString() })
+      const ja = d.respostas.find((r) => r.passo === passo && r.jogador === jogador)
+      if (ja) ja.valor = valor
+      else d.respostas.push({ passo, jogador, valor, criada_em: new Date().toISOString() })
       gravar(codigo, d)
     },
     async inserir(codigo, passo, jogador, valor) {
-      const d = ler(codigo)
-      if (d.respostas.some((r) => r.passo === passo && r.jogador === jogador)) return { ok: false }
-      const criada_em = new Date().toISOString()
-      d.respostas.push({ passo, jogador, valor, criada_em })
-      gravar(codigo, d)
-      return { ok: true, criada_em }
+      await demora()
+      // uma aba por vez, como a chave única faz no banco de verdade
+      return comTrava(codigo, async () => {
+        const d = ler(codigo)
+        if (d.respostas.some((r) => r.passo === passo && r.jogador === jogador)) return { ok: false }
+        const criada_em = new Date().toISOString()
+        d.respostas.push({ passo, jogador, valor, criada_em })
+        gravar(codigo, d)
+        await new Promise((ok) => setTimeout(ok, 30)) // tempo da outra aba enxergar
+        return { ok: true, criada_em }
+      })
     },
-    assinar(codigo, aoMudar) {
-      const f = (e) => { if (!e.data || e.data === codigo) aoMudar() }
-      const s = (e) => { if (e.key === k(codigo)) aoMudar() }
-      bc?.addEventListener('message', f)
-      window.addEventListener('storage', s)
-      return () => { bc?.removeEventListener('message', f); window.removeEventListener('storage', s) }
-    },
+    assinar(codigo, { aoMudar, aoLinha, aoTraco, aoVivo }) { return escutar(codigo, aoMudar, { linha: aoLinha, traco: aoTraco, vivo: aoVivo }) },
     async mensagens(codigo) {
+      await demora()
       return (ler(codigo)?.respostas || []).filter((r) => r.passo <= P_CHAT)
     },
-    async mandarMensagem(codigo, jogador, texto) {
+    async mandarMensagem(codigo, m) {
+      await demora()
       const d = ler(codigo)
-      d.respostas.push({ passo: passoDeChat(), jogador, valor: { m: texto }, criada_em: new Date().toISOString() })
+      d.respostas.push({ ...m, criada_em: new Date().toISOString() })
       gravar(codigo, d)
     },
-    assinarChat(codigo, aoMudar) { return this.assinar(codigo, aoMudar) },
+    assinarChat(codigo, { aoMudar, aoMensagem }) {
+      const e = escutar(codigo, aoMudar, { msg: aoMensagem })
+      return { parar: e.parar, transmitir: (m) => e.transmitir('msg', m) }
+    },
   }
 }
 

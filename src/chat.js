@@ -1,131 +1,143 @@
-// Chat da partida: fica fora da área do jogo, então não some quando a tela muda.
-import { backend } from './backend.js'
+// Conversa da partida. Fica fora da área do jogo, então não some quando a tela muda.
+// No celular ela divide a tela: jogo em cima, conversa embaixo (ou do lado, com o celular deitado).
+import { backend, passoDeChat } from './backend.js'
+import { som } from './som.js'
 
-const RAPIDAS = ['kkkkkk', 'roubou!', 'mentira', 'essa foi fácil', 'te amo']
+const RAPIDAS = { casal: ['kkkkkk', 'roubou!', 'mentira', 'essa foi fácil', 'te amo'], amigos: ['kkkkkk', 'roubou!', 'mentira', 'essa foi fácil', 'chora'] }
 
-export function criarChat({ esc }) {
+export function criarChat({ esc, aoMudarTamanho, aoContar }) {
   const raiz = document.createElement('div')
   raiz.id = 'chat'
   raiz.hidden = true
   raiz.innerHTML = `
-    <div class="chat-previa" hidden></div>
-    <button class="chat-abrir" aria-label="Abrir conversa"><span>Conversa</span><b hidden></b></button>
+    <button class="chat-previa" hidden></button>
     <section class="chat-painel" hidden aria-label="Conversa da partida">
-      <header><p>Conversa</p><button class="chat-fechar">Fechar</button></header>
+      <header><p>Conversa</p><button type="button" class="chat-fechar">Fechar</button></header>
       <div class="chat-lista" aria-live="polite"></div>
-      <div class="chat-rapidas">${RAPIDAS.map((r) => `<button type="button">${r}</button>`).join('')}</div>
-      <form autocomplete="off"><input maxlength="300" enterkeyhint="send" placeholder="Escreve aqui" aria-label="Mensagem"><button class="btn">Enviar</button></form>
-      <p class="chat-erro" role="alert"></p>
+      <div class="chat-rapidas"></div>
+      <form autocomplete="off"><input maxlength="300" enterkeyhint="send" placeholder="Mensagem" aria-label="Mensagem"><button class="btn">Enviar</button></form>
     </section>`
   document.body.append(raiz)
   const $ = (s) => raiz.querySelector(s)
-  const painel = $('.chat-painel'), lista = $('.chat-lista'), previa = $('.chat-previa'), selo = $('.chat-abrir b'), campo = $('form input')
+  const painel = $('.chat-painel'), lista = $('.chat-lista'), previa = $('.chat-previa'), campo = $('form input')
 
-  let sala = null, jogador = 1, nomes = () => '', desassinar = null
-  let msgs = [], vistas = 0, carregou = false, timerPrevia = 0
+  let sala = null, jogador = 1, nomes = () => '', canal = null
+  let msgs = [], vistas = new Set(), carregou = false, timerPrevia = 0
   const aberto = () => !painel.hidden
+  const novas = () => msgs.filter((m) => m.jogador !== jogador && !vistas.has(m.passo)).length
 
-  function mostrar() {
-    const noFim = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 60
+  function mostrar(proFim) {
+    const noFim = proFim || lista.scrollHeight - lista.scrollTop - lista.clientHeight < 80
     lista.innerHTML = msgs.length
-      ? msgs.map((m) => `<p class="${m.jogador === jogador ? 'minha' : ''}">${m.jogador === jogador ? '' : `<small>${esc(nomes(m.jogador))}</small>`}<span>${esc(m.valor.m)}</span></p>`).join('')
-      : '<p class="chat-vazio">Só vocês dois nesta sala. A conversa continua quando vocês trocam de jogo.</p>'
-    if (noFim || !carregou) lista.scrollTop = lista.scrollHeight
-    if (aberto()) vistas = msgs.length
-    const novas = msgs.slice(vistas).filter((m) => m.jogador !== jogador).length
-    selo.hidden = !novas
-    selo.textContent = novas
+      ? msgs.map((m, k) => `<p class="${m.jogador === jogador ? 'minha' : ''} ${m.falhou ? 'falhou' : ''}">${m.jogador === jogador || msgs[k - 1]?.jogador === m.jogador ? '' : `<small>${esc(nomes(m.jogador))}</small>`}<span>${esc(m.valor.m)}</span>${m.falhou ? `<button type="button" data-de-novo="${m.passo}">Não foi. Tentar de novo</button>` : ''}</p>`).join('')
+      : '<p class="chat-vazio">Só vocês dois leem. A conversa continua quando trocam de jogo.</p>'
+    if (noFim) lista.scrollTop = lista.scrollHeight
+    if (aberto()) for (const m of msgs) vistas.add(m.passo)
+    aoContar(novas())
+  }
+
+  function avisar(m) {
+    if (aberto()) return
+    previa.innerHTML = `<small>${esc(nomes(m.jogador))}</small>${esc(m.valor.m)}`
+    previa.hidden = false
+    navigator.vibrate?.(20)
+    som('mensagem')
+    clearTimeout(timerPrevia)
+    timerPrevia = setTimeout(() => (previa.hidden = true), 5000)
+  }
+
+  function chegou(m) {
+    if (!m?.valor?.m || msgs.some((x) => x.passo === m.passo)) return
+    msgs.push(m)
+    mostrar()
+    if (m.jogador !== jogador) avisar(m)
   }
 
   async function carregar() {
     const s = sala
     if (!s) return
     try {
-      const novas = await backend.mensagens(s)
+      const doBanco = await backend.mensagens(s)
       if (s !== sala) return
-      const antes = msgs.length
-      if (carregou && novas.length === antes && novas.at(-1)?.passo === msgs.at(-1)?.passo) return
-      const conhecidas = new Set(msgs.map((m) => m.passo))
-      const chegou = novas.filter((m) => m.jogador !== jogador && !conhecidas.has(m.passo)).at(-1)
-      msgs = novas
-      if (!carregou) vistas = msgs.length
-      mostrar()
-      if (carregou && chegou && !aberto()) {
-        previa.innerHTML = `<small>${esc(nomes(chegou.jogador))}</small>${esc(chegou.valor.m)}`
-        previa.hidden = false
-        navigator.vibrate?.(20)
-        clearTimeout(timerPrevia)
-        timerPrevia = setTimeout(() => (previa.hidden = true), 5000)
-      }
+      const ids = new Set(doBanco.map((m) => m.passo)), tinha = new Set(msgs.map((m) => m.passo))
+      const inedita = doBanco.filter((m) => m.jogador !== jogador && !tinha.has(m.passo)).at(-1)
+      if (carregou && doBanco.every((m) => tinha.has(m.passo))) return
+      // o que ainda está a caminho do banco continua no fim
+      msgs = [...doBanco, ...msgs.filter((m) => !ids.has(m.passo))]
+      if (!carregou) for (const m of doBanco) vistas.add(m.passo)
+      mostrar(!carregou)
+      if (carregou && inedita) avisar(inedita)
       carregou = true
     } catch (e) { console.warn('chat', e) }
   }
 
   function abrir(sim) {
+    if (sim === aberto()) return
     painel.hidden = !sim
-    document.body.classList.toggle('com-chat', sim)
+    document.documentElement.classList.toggle('com-chat', sim)
     previa.hidden = true
-    if (sim) { mostrar(); lista.scrollTop = lista.scrollHeight; if (matchMedia('(hover: hover)').matches) campo.focus() }
-    else campo.blur()
+    if (!sim) campo.blur()
+    aoMudarTamanho()
+    mostrar(true)
+    if (sim && matchMedia('(hover: hover)').matches) campo.focus()
   }
 
-  async function mandar(texto) {
-    texto = texto.trim()
-    if (!texto || !sala) return false
-    $('.chat-erro').textContent = ''
-    try {
-      await backend.mandarMensagem(sala, jogador, texto)
-      await carregar()
-      lista.scrollTop = lista.scrollHeight
-      return true
-    } catch (e) {
-      $('.chat-erro').textContent = 'Não foi. Confere a internet e tenta de novo.'
-      return false
+  async function entregar(m) {
+    const s = sala
+    m.falhou = false
+    canal?.transmitir({ passo: m.passo, jogador: m.jogador, valor: m.valor })
+    for (let t = 0; t < 4; t++) {
+      try { return await backend.mandarMensagem(s, m) } catch { await new Promise((ok) => setTimeout(ok, 700 * (t + 1))) }
     }
+    m.falhou = true
+    if (s === sala) mostrar()
+  }
+  // a mensagem aparece na hora e vai pro banco por trás
+  function mandar(texto) {
+    texto = texto.trim()
+    if (!texto || !sala) return
+    const m = { passo: passoDeChat(), jogador, valor: { m: texto } }
+    msgs.push(m)
+    mostrar(true)
+    entregar(m)
   }
 
-  $('.chat-abrir').onclick = () => abrir(!aberto())
   $('.chat-fechar').onclick = () => abrir(false)
   previa.onclick = () => abrir(true)
+  // tocar num botão da conversa não pode fechar o teclado
+  painel.addEventListener('mousedown', (ev) => { if (ev.target.closest('button:not(.chat-fechar)')) ev.preventDefault() })
   $('.chat-rapidas').onclick = (ev) => { if (ev.target.tagName === 'BUTTON') mandar(ev.target.textContent) }
-  $('form').onsubmit = async (ev) => {
+  lista.onclick = (ev) => { const m = msgs.find((x) => String(x.passo) === ev.target.dataset.deNovo); if (m) { entregar(m); mostrar() } }
+  $('form').onsubmit = (ev) => {
     ev.preventDefault()
-    const t = campo.value
+    mandar(campo.value)
     campo.value = ''
-    if (!(await mandar(t))) campo.value ||= t
+    campo.focus({ preventScroll: true })
   }
   addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && aberto()) abrir(false) })
 
-  // no iPhone o teclado cobre a tela em vez de encolher: sobe o painel junto
-  const vv = window.visualViewport
-  const teclado = () => {
-    document.documentElement.style.setProperty('--teclado', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px')
-    // celular em pé com o teclado aberto: a tela do jogo fica compacta
-    document.documentElement.classList.toggle('compacto', vv.height < 520 && vv.width < 520 && vv.height * 1.4 > vv.width)
-  }
-  if (vv) teclado()
-  vv?.addEventListener('resize', teclado)
-  vv?.addEventListener('scroll', teclado)
-
   return {
-    ligar(novaSala, j, fnNomes) {
+    aberto, abrir, novas,
+    proFim() { lista.scrollTop = lista.scrollHeight },
+    ligar(novaSala, j, fnNomes, modo) {
       jogador = j
       nomes = fnNomes
-      raiz.hidden = false
       if (sala === novaSala) return
-      desassinar?.()
+      canal?.parar()
+      raiz.hidden = false
       sala = novaSala
-      msgs = []; vistas = 0; carregou = false
-      desassinar = backend.assinarChat(sala, carregar)
+      msgs = []; vistas = new Set(); carregou = false
+      $('.chat-rapidas').innerHTML = (RAPIDAS[modo] || RAPIDAS.casal).map((r) => `<button type="button">${r}</button>`).join('')
+      canal = backend.assinarChat(sala, { aoMudar: carregar, aoMensagem: chegou })
       carregar()
     },
     desligar() {
-      desassinar?.()
-      desassinar = null
+      abrir(false)
+      canal?.parar()
+      canal = null
       sala = null
       msgs = []
       raiz.hidden = true
-      abrir(false)
     },
   }
 }
