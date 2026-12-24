@@ -19,7 +19,7 @@ mkdirSync('capturas', { recursive: true })
 
 const pasta = process.argv[2]
 const arquivo = (fim) => join(pasta, readdirSync(pasta).find((f) => f.endsWith(fim)))
-execFileSync(arquivo('1.5.0_x64-setup.exe'), ['/S'])
+execFileSync(arquivo('1.6.0_x64-setup.exe'), ['/S'])
 const destino = join(process.env.LOCALAPPDATA, 'Cisco Voice')
 const exe = join(destino, 'cisco-voice.exe')
 ok('instalou sem pedir administrador', existsSync(exe), readdirSync(destino).join(', '))
@@ -69,6 +69,43 @@ ok('botão do aviso responde para o programa', (await p.evaluate(() => window.re
 ok('aviso fecha', (await inv('fechar_aviso')) === 'ok')
 await espera(800)
 ok('aviso sumiu', !ctx.pages().some((x) => x.url().includes('aviso')))
+
+const recado = { nome: 'Bia', cor: '#9fd14a', texto: 'Chegou? <b>Ação</b> & "aspas"' }
+ok('aviso de mensagem abre', (await inv('mostrar_recado', recado)) === 'ok')
+await espera(2500)
+const rec = ctx.pages().find((x) => x.url().includes('aviso'))
+ok('mostra a mensagem como texto', (await rec?.textContent('#abrir span')) === recado.texto)
+captura('2-recado')
+ok('a segunda mensagem usa a mesma janelinha', (await p.evaluate((r) => window.__TAURI_INTERNALS__.invoke('mostrar_recado', r), recado)) === true)
+await inv('plugin:event|emit_to', { target: { kind: 'AnyLabel', label: 'recado' }, event: 'recado', payload: { ...recado, texto: 'segunda' } })
+await espera(400)
+ok('e troca o texto', (await rec?.textContent('#abrir span')) === 'segunda')
+await rec?.evaluate(() => document.querySelector('#abrir').click())
+await espera(400)
+ok('clicar no aviso responde para o programa', (await p.evaluate(() => window.resposta)) === 'abrir')
+await inv('fechar_recado')
+await espera(800)
+ok('aviso de mensagem sumiu', !ctx.pages().some((x) => x.url().includes('aviso')))
+// voz: grava um tom em vez do microfone, que o servidor de teste não tem
+const voz = await p.evaluate(async () => {
+  const a = new AudioContext()
+  const o = a.createOscillator()
+  const d = a.createMediaStreamDestination()
+  o.connect(d)
+  o.start()
+  const tipo = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus'].find((t) => MediaRecorder.isTypeSupported(t))
+  const g = new MediaRecorder(d.stream, { mimeType: tipo, audioBitsPerSecond: 48000 })
+  const partes = []
+  g.ondataavailable = (e) => partes.push(e.data)
+  g.start(500)
+  await new Promise((r) => setTimeout(r, 1600))
+  await new Promise((r) => ((g.onstop = r), g.stop()))
+  const b = new Blob(partes, { type: tipo })
+  const som = new Audio(URL.createObjectURL(b))
+  const abriu = await new Promise((r) => ((som.onloadeddata = () => r(true)), (som.onerror = () => r(false)), setTimeout(r, 4000, false)))
+  return { tipo, bytes: b.size, abriu }
+})
+ok('grava e abre mensagem de voz', voz.abriu && voz.bytes > 1000, JSON.stringify(voz))
 
 for (const [nome, cmd] of [['liga início com o Windows', 'enable'], ['desliga início com o Windows', 'disable']]) {
   const r = await inv('plugin:autostart|' + cmd, {})
@@ -223,7 +260,7 @@ site.close()
 
 // Atualização de verdade: acha a versão nova, baixa, confere a assinatura, instala e abre de novo
 const versao = () => ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`)
-let assinatura = readFileSync(arquivo('1.5.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
+let assinatura = readFileSync(arquivo('1.6.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
 const servidor = createServer((q, r) => {
   if (q.url === '/versao.json') return r.end(JSON.stringify({ version: '9.9.9', platforms: { 'windows-x86_64': { url: 'http://127.0.0.1:8787/novo.exe', signature: assinatura } } }))
   r.end(readFileSync(arquivo('9.9.9_x64-setup.exe')))
@@ -235,7 +272,7 @@ const atualizar = () => p.evaluate(async () => {
   return I.invoke('plugin:updater|download_and_install', { rid: nova.rid, onEvent: '__CHANNEL__:' + I.transformCallback(() => {}) }).then(() => 'instalou', (e) => 'erro: ' + e)
 }).catch((e) => 'fechou: ' + e.message.split('\n')[0])
 const recusa = await atualizar()
-ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.5.0'), recusa)
+ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.6.0'), recusa)
 assinatura = readFileSync(arquivo('9.9.9_x64-setup.exe.sig'), 'utf8')
 console.log('      atualizar:', await atualizar())
 const processos = () => ps("(Get-Process cisco-voice -ErrorAction SilentlyContinue | ForEach-Object Id) -join ','")

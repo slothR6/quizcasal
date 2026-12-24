@@ -17,7 +17,7 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
     window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} }
     window.__TAURI_INTERNALS__ = { transformCallback: () => 1, unregisterCallback() {}, metadata: { currentWindow: { label: 'principal' }, currentWebview: { label: 'principal' } }, invoke: async (c) => {
       window.chamadas.push(c)
-      return c === 'plugin:updater|check' ? { rid: 1, currentVersion: '1.5.0', version: '9.9.9' } : c === 'plugin:app|version' ? '1.2.0' : c.endsWith('is_enabled') ? false : null
+      return c === 'plugin:updater|check' ? { rid: 1, currentVersion: '1.6.0', version: '9.9.9' } : c === 'plugin:app|version' ? '1.2.0' : c.endsWith('is_enabled') ? false : null
     } }
   })
   await p.goto('http://localhost:4173/')

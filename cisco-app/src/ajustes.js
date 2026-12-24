@@ -333,6 +333,9 @@ export function abrirAjustes(abaInicial, ctx) {
         <label class="chave"><input type="checkbox" id="auto" ${auto ? 'checked' : ''} ${noApp ? '' : 'disabled'}><span>Abrir junto com o Windows, escondido perto do relógio</span></label>
         <p class="dica">Deixe ligado para o toque chegar sempre. Fechar no X não encerra o programa: para sair de verdade, use o ícone perto do relógio.</p>
       </fieldset>
+      <fieldset><legend>Mensagens</legend>
+        <label class="chave"><input type="checkbox" id="recados" ${ler('recados', true) ? 'checked' : ''}><span>Mostrar no canto da tela a mensagem que chega quando estou em outro programa</span></label>
+      </fieldset>
       <fieldset><legend>Atalhos que funcionam dentro do jogo</legend>
         ${Object.entries(linhas).map(([k, n]) => `<label class="atalho">${n}<input readonly data-atalho="${k}" value="${esc(a[k])}"></label>`).join('')}
         <p class="dica">Clique no campo e aperte a combinação. Backspace deixa sem atalho.</p>
@@ -341,6 +344,7 @@ export function abrirAjustes(abaInicial, ctx) {
         <form id="fs" class="linha"><label>Nova senha<input type="password" id="senha" autocomplete="new-password"></label><button class="bt">Trocar senha</button></form>
       </fieldset>
       <p class="dica">${naWeb ? 'Cisco Voice no navegador. Ele se atualiza sozinho quando a página abre.' : `Cisco Voice ${esc(versao)}. Quando sair uma versão nova, aparece um aviso para atualizar.`}</p></div>`
+    if (!naWeb) $('#recados', el).onchange = (e) => gravar('recados', e.target.checked)
     if (!naWeb) $('#auto', el).onchange = async (e) => {
       try {
         await setAbreComWindows(e.target.checked)

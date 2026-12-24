@@ -59,7 +59,7 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   await c.setViewportSize({ width: 840, height: 390 }); await c.waitForTimeout(500); await foto(c, 'c12-deitado')
   await c.setViewportSize({ width: 412, height: 839 })
   await c.tap('#bSair'); await c.waitForTimeout(700); await foto(c, 'c13-depois')
-  ok('depois de desligar volta para o programa', await c.isVisible('.rumo'))
+  ok('depois de desligar volta para a conversa', await c.isVisible('.conversa'))
   ok('nenhum erro no console', !erros.length, erros.slice(0, 6).join('\n'))
   await b.close()
   console.log(falhas ? falhas + ' falhas' : 'tudo certo')

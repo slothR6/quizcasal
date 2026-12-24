@@ -6,6 +6,7 @@ import '@fontsource/caveat/latin-700.css'
 import '@fontsource/orbitron/latin-700.css'
 import './style.css'
 import './ferramentas.css'
+import './conversa.css'
 import deitado from './gato/deitado.svg?raw'
 import * as nuvem from './nuvem.js'
 import { $, $$, esc, ler, gravar, svg, toast, logo } from './util.js'
@@ -17,9 +18,10 @@ import { abrirSala } from './sala.js'
 import { abrirAjustes } from './ajustes.js'
 import { telaInicio, vocesDois, meuTotal, dia, tempo } from './inicio.js'
 import { abrirLoja } from './loja.js'
+import { abrirConversa, resumir } from './conversa.js'
 import { abrirJogos, mostrarConvite, codigoOk } from './jogos.js'
-import { bip } from './toque.js'
-import { noApp, minimizar, maximizar, fecharJanela, aoResponderAviso, atalhosGlobais, mostrarJanela, procurarAtualizacao } from './nativo.js'
+import { bip, plim } from './toque.js'
+import { noApp, minimizar, maximizar, fecharJanela, aoResponderAviso, atalhosGlobais, mostrarJanela, procurarAtualizacao, mostrarRecado, fecharRecado } from './nativo.js'
 
 const app = $('#app')
 aplicarTema(ler('tema', { base: 'cisco' }))
@@ -49,11 +51,13 @@ async function telaPrincipal(meuId) {
   let sala = null
   let inicio = 0
   let aoAcabar = () => {}
-  let tela = 'inicio' // o que está no centro: 'inicio' | 'amigo' | 'loja' | 'jogos'. No celular também 'amigos', a lista
-  let escolhido = null // o amigo aberto, quando a tela é 'amigo'
+  let tela = 'inicio' // o que está no centro: 'inicio' | 'amigo' (a conversa) | 'perfil' | 'loja' | 'jogos'. No celular também 'amigos', a lista
+  let escolhido = null // o amigo aberto, quando a tela é 'amigo' ou 'perfil'
   let jogos = null
   let numeros = null // estatísticas com cada amigo, do banco
   let anotando = 0
+  let papos = {} // a última mensagem com cada amigo e quantas faltam ler, do banco
+  let conversa = null // a que está aberta, no centro ou ao lado da ligação
 
   const eu = () => lista.find((p) => p.id === meuId)
   const com = (laco) => lista.filter((p) => p.laco === laco)
@@ -92,9 +96,10 @@ async function telaPrincipal(meuId) {
     const nav = $('#pessoas')
     const classe = (p) => (conhecidos && !conhecidos.has(p.id + p.laco) ? 'novo' : '')
     const pedido = (p, botoes) => `<div class="pedido ${classe(p)}">${avatar(p, { tamanho: 'p' })}<span class="txt">${nomeEnfeitado(p)}<small>@${esc(p.usuario)}</small></span>${botoes}</div>`
-    const amigo = (p) => `<button data-id="${esc(p.id)}" class="amigo ${tela === 'amigo' && p.id === escolhido ? 'aqui' : ''} ${online.has(p.id) ? '' : 'fora'} ${classe(p)}">${placa(p)}
+    const novas = (p) => papos[p.id]?.novas ?? 0
+    const amigo = (p) => `<button data-id="${esc(p.id)}" class="amigo ${novas(p) ? 'com-novas' : ''} ${(tela === 'amigo' || tela === 'perfil') && p.id === escolhido ? 'aqui' : ''} ${online.has(p.id) ? '' : 'fora'} ${classe(p)}">${placa(p)}
       <span class="com-ponto">${avatar(p, { tamanho: 'm' })}<i class="ponto ${online.has(p.id) ? 'on' : ''}"></i></span>
-      <span class="txt">${nomeEnfeitado(p)}<small>${esc(ligacao.atual?.com === p.id && ligacao.atual.fase === 'call' ? 'Em ligação com você' : p.frase || (online.has(p.id) ? 'Online' : 'Offline'))}</small></span></button>`
+      <span class="txt">${nomeEnfeitado(p)}<small>${esc(ligacao.atual?.com === p.id && ligacao.atual.fase === 'call' ? 'Em ligação com você' : novas(p) ? resumir(papos[p.id]) : p.frase || (online.has(p.id) ? 'Online' : 'Offline'))}</small></span>${novas(p) ? `<b class="novas-n" aria-label="${novas(p)} não lidas">${novas(p) > 99 ? '99+' : novas(p)}</b>` : ''}</button>`
     const grupo = (titulo, gente, linha) => (gente.length ? `<h3>${titulo}</h3>${gente.map(linha).join('')}` : '')
     const amigos = com('amigo')
     desenhar(nav,
@@ -116,18 +121,16 @@ async function telaPrincipal(meuId) {
       b.disabled = !!sala && b.dataset.tela === 'inicio'
     })
     $('.casa').classList.toggle('lista', tela === 'amigos')
-    $('[data-tela=amigos]').classList.toggle('tem', !!com('recebido').length)
+    $('[data-tela=amigos]').classList.toggle('tem', !!com('recebido').length || amigos.some(novas))
+    sala?.papoNovo(novas(achar(ligacao.atual?.com) ?? {}))
     jogos?.amigos()
   }
   $('#pessoas').onclick = (e) => {
     const b = e.target.closest('button')
     if (!b) return
     const { id, aceita, remove } = b.dataset
-    if (id && sala) return verPerfil(id)
-    if (id) {
-      escolhido = id
-      return ir('amigo')
-    }
+    if (id && sala) return id === ligacao.atual?.com ? sala.abrirPapo() : verPerfil(id)
+    if (id) return conversar(id)
     b.disabled = true
     amizade(() => (aceita ? nuvem.aceitarAmizade(aceita) : nuvem.removerAmizade(remove)))
   }
@@ -136,10 +139,21 @@ async function telaPrincipal(meuId) {
     if (b) menuDoAmigo(e, achar(b.dataset.id))
   }
 
+  function conversar(id) {
+    escolhido = id
+    ir('amigo')
+  }
+  function pagina(id) {
+    if (sala) return verPerfil(id)
+    escolhido = id
+    ir('perfil')
+  }
+
   function menuDoAmigo(e, p) {
     menu(e, [
+      ...(sala || (tela === 'amigo' && escolhido === p.id) ? [] : [['papo', 'Conversar', () => conversar(p.id)]]),
       ...(ligacao.atual ? [] : [['ligar', 'Ligar', () => ligar(p.id)]]),
-      ['pessoa', 'Ver perfil', () => verPerfil(p.id)],
+      ['pessoa', 'Ver perfil', () => pagina(p.id)],
       ['copiar', 'Copiar usuário', () => copiar('@' + p.usuario, `Copiado: @${p.usuario}`)],
       null,
       ['lixo', 'Desfazer amizade', () => desfazer(p), 'perigo'],
@@ -172,8 +186,16 @@ async function telaPrincipal(meuId) {
   function pintarCentro() {
     if (sala) return
     const el = $('#centro')
-    const p = tela === 'amigo' && com('amigo').find((x) => x.id === escolhido)
-    if (tela === 'amigo' && !p) tela = 'inicio' // a amizade acabou com o perfil aberto
+    const p = (tela === 'amigo' || tela === 'perfil') && com('amigo').find((x) => x.id === escolhido)
+    if ((tela === 'amigo' || tela === 'perfil') && !p) tela = 'inicio' // a amizade acabou com a conversa aberta
+    if (tela === 'amigo') {
+      if (conversa?.com === p.id) return conversa.repintar()
+      fecharConversa()
+      el.feito = 'conversa'
+      conversa = abrirConversa(el, contexto(p.id, { ligar: () => ligar(p.id), voltar: () => ir('amigos') }))
+      return
+    }
+    fecharConversa()
     if (tela !== 'jogos') jogos = null
     if (tela === 'loja' || tela === 'jogos') {
       if (el.feito === tela) return // já montada: quem cuida dela é o próprio arquivo
@@ -202,7 +224,8 @@ async function telaPrincipal(meuId) {
         <button class="foto" id="verFoto" aria-label="Ver perfil de ${esc(p.nome)}">${avatar(p, { tamanho: 'x' })}</button>
         <div class="quem"><h1>${nomeEnfeitado(p)}</h1><p class="usuario">@${esc(p.usuario)}${p.pronomes ? `, ${esc(p.pronomes)}` : ''}</p></div>
         <span class="presenca ${on ? 'on' : ''}">${on ? 'Online' : 'Offline'}</span>
-        <button class="bt cheio grande" id="ligar">${svg('ligar')} Ligar</button>
+        <button class="bt cheio grande" id="conversar">${svg('papo')} Conversar</button>
+        <button class="bt grande" id="ligar">${svg('ligar')} Ligar</button>
         <button class="ctl" id="opcoes" aria-label="Mais opções" title="Mais opções"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
       </div>
       <div class="sobre">
@@ -215,10 +238,59 @@ async function telaPrincipal(meuId) {
     if (!mudou) return
     if (!mesmo) $('.pagina').classList.add('sobe')
     $('#ligar').onclick = () => ligar(p.id)
+    $('#conversar').onclick = () => conversar(p.id)
     $('#verFoto').onclick = () => verPerfil(p.id)
     $('#opcoes').onclick = (e) => menuDoAmigo(e, p)
     $('.pagina').oncontextmenu = (e) => String(getSelection()) || menuDoAmigo(e, p)
   }
+
+  // ---- conversas
+  const contexto = (id, mais) => ({
+    eu,
+    amigo: () => achar(id),
+    online: () => online.has(id),
+    novas: () => papos[id]?.novas ?? 0,
+    verPerfil: () => pagina(id),
+    digitando: () => canal.enviar({ tipo: 'digitando', para: id }),
+    mic: () => ler('mic', ''),
+    aoLer(n) {
+      if (!papos[id]?.novas) return
+      papos[id].novas = 0
+      nuvem.marcarLida(id, n)
+      pintarLado()
+    },
+    ...mais,
+  })
+  function fecharConversa() {
+    conversa?.fechar()
+    conversa = null
+  }
+  async function lerPapos() {
+    papos = (await nuvem.conversas().catch(() => null)) ?? papos
+    pintarLado()
+  }
+  function mensagem(aviso) {
+    const { como, m } = aviso
+    const com = m.de === meuId ? m.para : m.de
+    if (!achar(com)) return
+    if (como === 'insert') {
+      const minha = m.de === meuId
+      if (papos[com]?.n >= m.n) return
+      const vendo = conversa?.com === com && conversa.olhando()
+      papos[com] = { n: m.n, de: m.de, texto: m.texto, tipo: m.anexo?.tipo, criada: m.criada, novas: minha ? 0 : (papos[com]?.novas ?? 0) + 1 }
+      if (conversa?.com === com) conversa.receber(aviso) // se a pessoa está olhando, já conta como lida
+      if (!minha && !vendo) {
+        plim()
+        if (!document.hasFocus()) mostrarRecado(nomeDe(com), normalizarVisual(achar(com).visual).cor1, resumir(papos[com]))
+        else if (sala || tela !== 'amigo' || conversa?.com !== com) toast(`${nomeDe(com)}: ${resumir(papos[com]).slice(0, 90)}`)
+        ultimoRecado = com
+      }
+      return pintarLado()
+    }
+    if (conversa?.com === com) conversa.receber(aviso)
+    if (como === 'delete' || papos[com]?.n === m.n) lerPapos()
+  }
+  let ultimoRecado = null
 
   function pintarInicio(el) {
     const entrando = !el.feito
@@ -228,10 +300,8 @@ async function telaPrincipal(meuId) {
       const d = e.target.closest('button')?.dataset
       if (!d) return
       if (d.liga) ligar(d.liga)
-      else if (d.ver) {
-        escolhido = d.ver
-        ir('amigo')
-      } else if (d.k) ir('loja', [d.tipo, d.k])
+      else if (d.ver) conversar(d.ver)
+      else if (d.k) ir('loja', [d.tipo, d.k])
       else if (d.ir === 'adicionar') adicionar()
       else if (d.ir === 'perfil') ajustes('perfil')
       else if (d.ir) ir(d.ir)
@@ -247,6 +317,7 @@ async function telaPrincipal(meuId) {
     }
     const c = $('#centro')
     if (tela !== para) c.quem = c.feito = null
+    if (para !== 'amigo') fecharConversa()
     tela = para
     if (item) {
       loja(c, item)
@@ -406,6 +477,7 @@ async function telaPrincipal(meuId) {
       const c = $('#centro')
       if (l?.fase === 'call' && !sala) {
         c.feito = null
+        fecharConversa()
         inicio = Date.now()
         const quem = l.com
         const anotar = async () => {
@@ -425,10 +497,13 @@ async function telaPrincipal(meuId) {
           aoSumir: ligacao.encerrar,
           aoDesligar: () => ligacao.caiu('desligou'),
           aoCair: () => ligacao.caiu(),
+          abrirPapo: (el, fecharPapo) => (conversa = abrirConversa(el, contexto(quem, { naCall: true, fecharPapo }))),
+          fecharPapo: fecharConversa,
         })
       } else if (!l && sala) {
         // a tela da ligação sai de cena por cima da página que volta
         aoAcabar()
+        fecharConversa()
         const fantasma = sala.fechar()
         sala = null
         c.quem = null
@@ -450,10 +525,22 @@ async function telaPrincipal(meuId) {
     onLigado(v) {
       const voltou = v && !ligado
       ligado = v
-      if (voltou) recarregar()
+      if (voltou) {
+        recarregar()
+        lerPapos()
+        conversa?.atualizar()
+      }
       else pintarLado()
     },
     async onAmizades(m) {
+      if (m.tipo === 'msg') return mensagem(m)
+      if (m.tipo === 'lida') {
+        if (papos[m.com]?.novas && papos[m.com].n <= m.ate) {
+          papos[m.com].novas = 0
+          pintarLado()
+        }
+        return
+      }
       const antes = new Map(lista.map((p) => [p.id, p.laco]))
       await recarregar()
       if (m.por === meuId) return
@@ -471,6 +558,7 @@ async function telaPrincipal(meuId) {
     onMsg(m) {
       if (m.tipo === 'perfil') return recarregar()
       if (m.tipo === 'jogo' || m.tipo === 'jogo-ok') return conviteDeJogo(m)
+      if (m.tipo === 'digitando') return m.de !== meuId && conversa?.com === m.de && conversa.digitando()
       ligacao.receber(m)
     },
   })
@@ -482,6 +570,7 @@ async function telaPrincipal(meuId) {
     canal.sincronizar(amigos)
     pintarLado()
     pintarCentro()
+    if (sala) conversa?.repintar()
   }
 
   // ---- atalhos do Windows e resposta da janelinha
@@ -492,7 +581,15 @@ async function telaPrincipal(meuId) {
     if (recusados.length) toast(`Outro programa já usa ${recusados.join(' e ')}. Troque o atalho nos ajustes.`, 8000)
   }
   ligarAtalhos()
+  addEventListener('focus', fecharRecado)
   aoResponderAviso((r) => {
+    if (r === 'abrir') {
+      fecharRecado()
+      mostrarJanela()
+      if (!sala && ultimoRecado) return conversar(ultimoRecado)
+      if (ultimoRecado === ligacao.atual?.com) sala?.abrirPapo()
+      return
+    }
     if (r === 'recusar') return ligacao.atual?.fase === 'tocando' && ligacao.encerrar()
     ligacao.atender()
     mostrarJanela()

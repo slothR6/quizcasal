@@ -14,3 +14,6 @@ button:hover { filter: brightness(1.12); }
 @keyframes pulsa { from { box-shadow: 0 0 0 0 #1f9d5599; } to { box-shadow: 0 0 0 14px #1f9d5500; } }
 .logo { width: 46px; height: 46px; flex: none; animation: oi 1.4s ease-in-out infinite; }
 @keyframes oi { 0%, 60%, 100% { transform: none; } 15%, 45% { transform: rotate(-9deg); } 30% { transform: rotate(9deg); } }
+#abrir { width: 100%; height: 100%; border-radius: 0; background: none; display: flex; align-items: center; gap: 14px; text-align: left; font: inherit; }
+#abrir .logo { animation: none; }
+#abrir span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }

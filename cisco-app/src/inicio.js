@@ -22,11 +22,11 @@ export function telaInicio(eu, amigos, online) {
   const on = amigos.filter((p) => online.has(p.id))
   const recentes = amigos.map((p) => ({ p, l: ler('ligacoes-' + p.id, null) })).filter((x) => x.l).sort((a, b) => b.l.fim - a.l.fim).slice(0, 4)
   const novidades = VITRINE.filter(([t, k]) => !temItem(eu.visual, t, k)).slice(0, 4)
-  const presente = (p) => `<article><button class="ver" data-ver="${esc(p.id)}" aria-label="Ver perfil de ${esc(p.nome)}"><span class="capa" style="${estiloCapa(p)}"></span>${avatar(p, { tamanho: 'v' })}<b>${nomeEnfeitado(p)}</b><small>${esc(p.frase || '@' + p.usuario)}</small></button><button class="bt cheio" data-liga="${esc(p.id)}">${svg('ligar')} Ligar</button></article>`
+  const presente = (p) => `<article><button class="ver" data-ver="${esc(p.id)}" aria-label="Conversar com ${esc(p.nome)}"><span class="capa" style="${estiloCapa(p)}"></span>${avatar(p, { tamanho: 'v' })}<b>${nomeEnfeitado(p)}</b><small>${esc(p.frase || '@' + p.usuario)}</small></button><button class="bt cheio" data-liga="${esc(p.id)}">${svg('ligar')} Ligar</button></article>`
   const recente = ({ p, l }) => `<div><button class="ver" data-ver="${esc(p.id)}">${avatar(p, { tamanho: 'p' })}<span class="txt">${nomeEnfeitado(p)}<small>${dia(l.fim)}, ${tempo(l.s)}</small></span></button><button class="ctl" data-liga="${esc(p.id)}" aria-label="Ligar para ${esc(p.nome)}" title="Ligar">${svg('ligar')}</button></div>`
   return `<div class="inicio">
     <header><div><h1>${h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}, ${esc(eu.nome.split(' ')[0])}</h1>
-      <p class="sub">${on.length ? 'Clique em alguém para ver o perfil, ou ligue direto.' : 'Ninguém online agora. Assim que alguém abrir o programa, aparece aqui.'}</p></div>
+      <p class="sub">${on.length ? 'Clique em alguém para conversar, ou ligue direto.' : 'Ninguém online agora. Assim que alguém abrir o programa, aparece aqui.'}</p></div>
       <span class="deitado" aria-hidden="true">${deitado}</span></header>
     ${on.length ? `<section><h2>Online agora</h2><div class="presentes">${on.map(presente).join('')}</div></section>` : ''}
     ${recentes.length ? `<section><h2>Últimas ligações</h2><div class="recentes">${recentes.map(recente).join('')}</div></section>` : ''}

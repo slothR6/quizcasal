@@ -51,7 +51,7 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   await foto(c, '04-pedido')
   await c.click('[data-remove]')
   ok('recusar some dos dois lados', await a.waitForFunction(() => !document.querySelector('.pedido')).then(() => true, () => false))
-  const abrirAmigo = (p, nome) => p.click(`#pessoas [data-id]:has-text("${nome}")`)
+  const abrirAmigo = (p, nome) => p.click(`#pessoas [data-id]:has-text("${nome}")`).then(() => p.click('.msg-quem'))
   await pedir(a, 'bia' + s); await c.click('[data-aceita]')
   ok('abre no início, sem perfil de ninguém', (await tem(a, '.inicio .presentes [data-liga]')) && !(await a.$('.pagina')))
   await foto(a, '04b-inicio')
@@ -153,7 +153,7 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   ok('uma dupla não vê a outra', (await a.$$('#pessoas [data-id]')).length === 1 && (await d.$$('#pessoas [data-id]')).length === 1)
   // quem está em call recebe outro pedido e outra ligação sem cair
   await pedir(d, 'pedro' + s); await a.click('[data-aceita]')
-  await d.click('#bSair'); await d.click('#pessoas [data-id]:has-text("Pedro")')
+  await d.click('#bSair'); await abrirAmigo(d, 'Pedro')
   await tem(d, '.presenca.on'); await d.click('#ligar')
   ok('amigo ocupado avisa quem ligou', await texto(d, '#toast', 'outra ligação'), await d.textContent('#toast'))
   ok('e a call dele não cai', await conectado(a))
@@ -161,7 +161,7 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   // fechar o app de um no meio da call
   await c.close()
   ok('se o app do outro fecha, a call termina', await tem(a, '#ligar', 40000))
-  await a.click('#pessoas [data-id]:has-text("Bia")')
+  await abrirAmigo(a, 'Bia')
   ok('e ele aparece offline', await a.waitForSelector('.presenca:not(.on)').then(() => true, () => false))
   await foto(a, '12-dois-amigos')
   // botão direito: menu nosso, e o do navegador não aparece

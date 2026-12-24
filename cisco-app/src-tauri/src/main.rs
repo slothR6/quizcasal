@@ -50,14 +50,35 @@ fn fechar_aviso(app: AppHandle) {
 // async: criar janela dentro de um comando síncrono trava no Windows
 #[tauri::command]
 async fn mostrar_aviso(app: AppHandle, nome: String, cor: String) -> tauri::Result<()> {
-    if app.get_webview_window("aviso").is_some() {
-        return Ok(());
+    no_canto(&app, "aviso", "Ligação", format!("nome={}&cor={}", codificar(&nome), codificar(&cor))).map(|_| ())
+}
+
+/// Mensagem nova. Devolve true se a janelinha já estava aberta: aí quem chamou manda o texto por evento.
+#[tauri::command]
+async fn mostrar_recado(app: AppHandle, nome: String, cor: String, texto: String) -> tauri::Result<bool> {
+    let dados = format!("nome={}&cor={}&texto={}", codificar(&nome), codificar(&cor), codificar(&texto));
+    no_canto(&app, "recado", "Mensagem", dados)
+}
+
+#[tauri::command]
+fn fechar_recado(app: AppHandle) {
+    if let Some(a) = app.get_webview_window("recado") {
+        let _ = a.destroy();
     }
-    let codificar = |t: &str| t.bytes().map(|b| format!("%{b:02X}")).collect::<String>();
-    let url = format!("aviso.html?nome={}&cor={}", codificar(&nome), codificar(&cor));
+}
+
+fn codificar(t: &str) -> String {
+    t.bytes().map(|b| format!("%{b:02X}")).collect()
+}
+
+fn no_canto(app: &AppHandle, rotulo: &str, titulo: &str, dados: String) -> tauri::Result<bool> {
+    if app.get_webview_window(rotulo).is_some() {
+        return Ok(true);
+    }
+    let url = format!("aviso.html?{dados}");
     let (larg, alt) = (350.0, 92.0);
-    let j = WebviewWindowBuilder::new(&app, "aviso", WebviewUrl::App(url.into()))
-        .title("Ligação")
+    let j = WebviewWindowBuilder::new(app, rotulo, WebviewUrl::App(url.into()))
+        .title(titulo)
         .inner_size(larg, alt)
         .decorations(false)
         .shadow(false)
@@ -82,7 +103,7 @@ async fn mostrar_aviso(app: AppHandle, nome: String, cor: String) -> tauri::Resu
     if let Some(p) = app.get_webview_window("main") {
         let _ = p.request_user_attention(Some(tauri::UserAttentionType::Informational));
     }
-    Ok(())
+    Ok(false)
 }
 
 /// O microfone é a razão de existir do programa: libera sem a pergunta do navegador. Idem para "Colar".
@@ -120,6 +141,8 @@ fn main() {
             mostrar_janela,
             mostrar_aviso,
             fechar_aviso,
+            mostrar_recado,
+            fechar_recado,
             tela::janelas_abertas,
             tela::escolher_no_seletor,
             tela::abrir_risco,

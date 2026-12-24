@@ -23,6 +23,28 @@
   .rumo .tem::after { content: ''; position: absolute; top: 5px; left: calc(50% + 9px); width: 11px; height: 11px; border-radius: 50%; background: var(--destaque); }
   .casa:has(.sala:not(.fantasma)) :is(.rumo, .lado) { display: none; }
 
+  #app { bottom: var(--teclado, 0px); }
+  .casa:has(.conversa:not(.na-call)) .rumo { display: none; } /* na conversa, a volta é pela seta */
+  .conversa { border-radius: 0; }
+  .na-call { border-radius: var(--raio); }
+  .msg-topo { padding: 6px 4px; gap: 2px; }
+  .msg-topo .so-cel { display: inline-flex; }
+  .msg-topo #ligar { width: 44px; padding: 0; }
+  .msg-topo #ligar span { display: none; }
+  .msg-quem { gap: 10px; padding-inline: 4px; }
+  .msg { padding-inline: 14px; gap: 11px; }
+  .msg-dia { margin-inline: 14px; }
+  .msg-escreve { padding: 0 8px calc(8px + env(safe-area-inset-bottom)); }
+  .na-call .msg-escreve { padding: 0 6px 6px; }
+  .msg-rola { overscroll-behavior: contain; }
+  .conversa.com-painel:not(.na-call) { grid-template-columns: minmax(0, 1fr); }
+  .msg-painel { grid-area: 2 / 1 / 4 / 2; z-index: 3; background: var(--painel); border: 0; }
+  .msg-ver img { max-width: calc(100vw - 20px); }
+  .controles #bPapo span { display: none; }
+  .controles #bPapo .novas-n { position: absolute; top: -3px; right: -3px; }
+  .com-papo:not(.com-tela) { grid-template-rows: auto 64px minmax(0, 1fr) auto; }
+  .com-papo .tiles { grid-template: auto / 1fr 1fr; }
+
   .conta { grid-template-columns: 1fr; }
   .cena { display: none; }
   .lado-form { padding: 24px 22px calc(20px + env(safe-area-inset-bottom)); }
@@ -100,6 +122,9 @@
   .com-tela .controles .ctl, .com-tela .controles .desligar { width: 50px; height: 50px; }
 }
 @media (hover: none) {
+  .msg-acoes { display: none; } /* no toque: segurar o dedo na mensagem */
+  .msg, .msg-texto { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .segurada { background: var(--campo); }
   .palco :is(.bt-cheia, .bt-palco) { opacity: 1; }
   .m-tira { opacity: 1; }
 }

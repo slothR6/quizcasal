@@ -1,6 +1,7 @@
 // Tudo que fala com o Supabase: conta, perfis, fotos, e o canal "cv-geral"
 // (quem está online e os toques de ligação). A call em si não passa por aqui.
 import { createClient } from '@supabase/supabase-js'
+import { ler, gravar } from './util.js'
 
 const env = import.meta.env
 export const temServidor = !!(env.VITE_CISCO_URL && env.VITE_CISCO_KEY)
@@ -107,6 +108,76 @@ export async function enviarArquivo(id, tipo, blob) {
   return caminho
 }
 export const apagarArquivo = (caminho) => caminho && sb.storage.from('cv-perfis').remove([caminho]).catch(() => {})
+
+// ---------------------------------------------------------------- conversas
+const rpc = (funcao, erro) => async (dados) => {
+  const { data, error } = await sb.rpc(funcao, dados)
+  if (error) falha(error.message === 'nao_amigos' ? 'Vocês não são mais amigos, então a mensagem não foi.' : erro)
+  return data
+}
+const naoFoi = 'Não deu certo agora. Confira a internet e tente de novo.'
+export const conversas = rpc('cv_conversas', naoFoi)
+export const enviarMensagem = rpc('cv_enviar', 'A mensagem não foi. Confira a internet.')
+export const editarMensagem = rpc('cv_editar', naoFoi)
+export const apagarMensagem = rpc('cv_apagar', naoFoi)
+export const fixarMensagem = rpc('cv_fixar', naoFoi)
+export const marcarLida = (com, ate) => sb.rpc('cv_ler', { p_com: com, p_ate: ate }).then(() => {}, () => {})
+export const buscarMensagens = (com, texto) => rpc('cv_buscar', 'A busca não funcionou agora. Tente de novo.')({ p_com: com, p_texto: texto })
+
+// Mensagens em ordem. antes/depois: a partir de um n. Sem nenhum: as últimas.
+export async function mensagens(eu, com, { antes, depois, quantas = 40, ids, fixadas } = {}) {
+  let q = sb.from('cv_mensagens').select('*').or(`and(de.eq.${eu},para.eq.${com}),and(de.eq.${com},para.eq.${eu})`)
+  if (ids) q = q.in('id', ids)
+  if (fixadas) q = q.not('fixada', 'is', null)
+  if (antes) q = q.lt('n', antes)
+  if (depois) q = q.gt('n', depois)
+  const { data, error } = await q.order('n', { ascending: !!depois }).limit(quantas)
+  if (error) falha('Não consegui carregar a conversa.')
+  return depois ? data : data.reverse()
+}
+
+export const MAX_ANEXO = 25 * 1024 * 1024
+const pastaDe = (eu, com) => [eu, com].sort().join('_') + '/' + eu
+// Por XMLHttpRequest, porque o fetch não conta quanto já subiu
+export async function enviarAnexo(eu, com, blob, nome, andou) {
+  const ext = /\.([a-z0-9]{1,8})$/i.exec(nome)?.[1].toLowerCase() ?? 'bin'
+  const caminho = `${pastaDe(eu, com)}/${crypto.randomUUID()}.${ext}`
+  const { data } = await sb.auth.getSession()
+  await new Promise((ok, ruim) => {
+    const x = new XMLHttpRequest()
+    x.open('POST', `${env.VITE_CISCO_URL}/storage/v1/object/cv-anexos/${caminho}`)
+    x.setRequestHeader('apikey', env.VITE_CISCO_KEY)
+    x.setRequestHeader('authorization', 'Bearer ' + data.session.access_token)
+    x.setRequestHeader('content-type', blob.type || 'application/octet-stream')
+    x.setRequestHeader('cache-control', 'max-age=31536000')
+    x.upload.onprogress = (e) => e.lengthComputable && andou?.(e.loaded / e.total)
+    x.onload = () => (x.status < 300 ? ok() : ruim(new Error(/row-level|policy/i.test(x.responseText) ? 'O espaço para arquivos do Cisco Voice encheu. Apague anexos antigos para liberar.' : 'Não consegui enviar o arquivo.')))
+    x.onerror = () => ruim(new Error('O arquivo não foi. Confira a internet.'))
+    x.send(blob)
+  })
+  return caminho
+}
+export const apagarAnexo = (caminho) => sb.storage.from('cv-anexos').remove([caminho]).catch(() => {})
+
+// Os anexos são privados: cada um precisa de um endereço assinado, que vale 7 dias.
+// Guardar o endereço faz o mesmo arquivo sair do cache, sem gastar o tráfego do plano grátis.
+const SEMANA = 7 * 864e5
+let urls = null
+let pedidos = null
+export async function urlAnexo(caminho) {
+  urls ??= Object.fromEntries(Object.entries(ler('urls', {})).filter(([, [, ate]]) => ate > Date.now()))
+  if (urls[caminho]?.[1] > Date.now()) return urls[caminho][0]
+  pedidos ??= { lista: new Set(), pronto: new Promise((r) => setTimeout(r, 30)).then(async () => {
+    const lista = [...pedidos.lista]
+    pedidos = null
+    const { data } = await sb.storage.from('cv-anexos').createSignedUrls(lista, SEMANA / 1000)
+    for (const d of data ?? []) if (d.signedUrl) urls[d.path] = [d.signedUrl, Date.now() + SEMANA - 36e5]
+    gravar('urls', Object.fromEntries(Object.entries(urls).slice(-400)))
+  }) }
+  pedidos.lista.add(caminho)
+  await pedidos.pronto
+  return urls[caminho]?.[0] ?? null
+}
 
 // ---------------------------------------------------------------- canais ao vivo
 // O nome do canal dos dois é igual para os dois lados
