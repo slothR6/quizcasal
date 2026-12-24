@@ -1,118 +1,59 @@
-// Conteúdo dos minigames. Pode editar à vontade.
+// Os jogos do menu, o sorteio do conteúdo e a memória do que já saiu.
+import * as C from './conteudo.js'
 
+// modos: em quais modos o jogo aparece (sem a chave, nos dois)
 export const JOGOS = {
-  cinco: { nome: 'Cinco coisas', desc: 'Escreva cinco coisas que são a cara do outro. O outro tenta adivinhar quais foram.' },
-  desenho: { nome: 'Desenha aí', desc: 'Um desenha e o outro vê o traço ao vivo, tentando adivinhar antes do tempo acabar.' },
-  mentira: { nome: 'Duas verdades e uma mentira', desc: 'Conte três coisas sobre você, sendo uma falsa. Ponto pra quem pega a mentira ou engana.' },
-  sintonia: { nome: 'Mesma palavra', desc: 'Aparece um tema e os dois escrevem uma palavra. Aqui vocês jogam juntos: tem que ser igual.' },
-  quiz: { nome: 'Quem conhece quem', desc: 'Perguntas sobre vocês em três rodadas. O clássico.' },
-  stop: { nome: 'Stop', desc: 'Uma letra, seis categorias. Quem completar primeiro grita stop e o outro larga a caneta.' },
-  reflexo: { nome: 'Mão rápida', desc: 'A tela muda de cor e quem tocar primeiro leva. Tocou antes, queimou.' },
-  anagrama: { nome: 'Desembaralha', desc: 'Letras bagunçadas, uma palavra escondida. Quem achar primeiro ganha o ponto.' },
-  ciume: { nome: 'Termômetro do ciúme', desc: 'Situações que provocam. Cada um enche o seu termômetro, e quem estourar primeiro perde.' },
+  cinco: { nome: 'Cinco coisas', curta: 'Adivinhe as cinco coisas que o outro escreveu sobre você.' },
+  desenho: { nome: 'Desenha aí', curta: 'Um desenha, o outro vê ao vivo e chuta.' },
+  linha: { nome: 'Quatro em linha', curta: 'Junte quatro peças antes do outro.' },
+  dilema: { nome: 'Isso ou aquilo', curta: 'Escolha o seu e adivinhe o do outro.' },
+  escala: { nome: 'Sintonia fina', curta: 'Uma dica, um ponto na escala. Acerte a posição.' },
+  emoji: { nome: 'Só emoji', curta: 'Explique usando só emoji. O outro adivinha.' },
+  lista: { nome: 'Lista relâmpago', curta: 'Escreva o máximo que der. Repetido não vale.' },
+  vd: { nome: 'Verdade ou desafio', curta: 'O clássico. O outro julga se você cumpriu.' },
+  mentira: { nome: 'Duas verdades e uma mentira', curta: 'Ache a mentira no meio das verdades.' },
+  sintonia: { nome: 'Mesma palavra', curta: 'Um tema, uma palavra. Tentem escrever igual.' },
+  quiz: { nome: 'Quem conhece quem', curta: 'Perguntas sobre vocês em três rodadas.' },
+  stop: { nome: 'Stop', curta: 'Uma letra, seis categorias, um grito.' },
+  reflexo: { nome: 'Mão rápida', curta: 'Ficou vermelho, toque. Cuidado com a pegadinha.' },
+  anagrama: { nome: 'Desembaralha', curta: 'Letras bagunçadas, uma palavra escondida.' },
+  ciume: { nome: 'Termômetro do ciúme', curta: 'Quem estourar o termômetro primeiro perde.', modos: ['casal'] },
+  treta: { nome: 'Termômetro da treta', curta: 'Quem perder a paciência primeiro perde.', modos: ['amigos'] },
 }
-
-// ---------- Termômetro do ciúme
-// {o} vira o nome da outra pessoa. A frase completa fica: "E se {o} ..."
-export const CIUME = { cartas: 20, limite: 10 }
-export const SITUACOES = [
-  'curtisse uma foto de três anos atrás de alguém do passado?',
-  'recebesse um "oi, sumido" às 23h47 e respondesse "kkkk oi"?',
-  'deixasse o celular virado pra baixo na mesa o jantar inteiro?',
-  'salvasse o contato de alguém do trabalho com um emoji do lado?',
-  'passasse dez minutos rindo pro celular e, quando você perguntasse, dissesse "nada não"?',
-  'fosse num happy hour "rapidinho" e voltasse às duas da manhã?',
-  'seguisse de volta aquela pessoa que você não suporta?',
-  'elogiasse o perfume de alguém na sua frente?',
-  'tivesse uma amizade que manda bom dia todo santo dia?',
-  'mandasse áudio de quatro minutos pra outra pessoa e pra você só "kkk"?',
-  'deixasse sua mensagem sem resposta, mas postasse story nesse meio tempo?',
-  'te chamasse pelo nome de outra pessoa, sem querer?',
-  'recebesse convite pro casamento de alguém do passado e quisesse ir?',
-  'dissesse que tem um crush famoso "perfeito, sem defeito nenhum"?',
-  'curtisse quinze stories seguidos da mesma pessoa?',
-  'trocasse a senha do celular do nada?',
-  'dançasse a noite toda com a mesma pessoa na festa da firma?',
-  'lembrasse de cabeça o aniversário de alguém do passado?',
-  'ganhasse um presente "do nada" de alguém do trabalho?',
-  'dissesse "essa pessoa me entende muito" sobre alguém que não é você?',
-  'emprestasse o SEU moletom pra outra pessoa?',
-  'respondesse o grupo da faculdade em dois segundos e você em duas horas?',
-  'curtisse uma foto às três da manhã?',
-  'aparecesse sorrindo do lado da mesma pessoa em todas as fotos da festa?',
-  'deixasse alguém chamar por aquele apelido que só você usa?',
-  'combinasse de ir na academia sempre no mesmo horário que uma pessoa muito bonita?',
-  'contasse um segredo pra alguém antes de contar pra você?',
-  'dissesse que o ex de alguém amigo "até que é gente boa"?',
-  'ficasse meia hora conversando com alguém na fila do mercado?',
-  'pedisse a sua opinião sobre a roupa... pra encontrar os amigos sem você?',
-  'mandasse "kkkkkkkk" pra piada de outra pessoa que você contou igualzinho ontem?',
-  'aceitasse carona de alguém do trabalho todo dia?',
-]
-export const REACOES = [
-  { v: 0, t: 'De boa' },
-  { v: 1, t: 'Reparei' },
-  { v: 2, t: 'Fiquei de cara' },
-  { v: 10, t: 'Senti ciúme' },
-]
-
-// ---------- Cinco coisas ({o} vira o nome da outra pessoa). A primeira rodada é sempre a primeira da lista.
-export const CINCO_TEMAS = [
-  'Cinco coisas que lembram {o}',
-  'Cinco comidas ou bebidas que são a cara de {o}',
-  'Cinco coisas que {o} faz ou fala o tempo todo',
-  'Cinco coisas que {o} levaria pra uma ilha deserta',
-  'Cinco coisas que deixam {o} feliz na hora',
-  'Cinco coisas que irritam {o}',
-  'Cinco coisas que {o} compraria se ficasse rico amanhã',
-]
-export const CINCO = { rodadas: 2 }
-
-// ---------- Desenha aí
-export const DESENHOS = [
-  'Gato', 'Cachorro', 'Pizza', 'Praia', 'Beijo', 'Casamento', 'Avião', 'Chuveiro', 'Cama', 'Celular',
-  'Sorvete', 'Guarda-chuva', 'Dinossauro', 'Hambúrguer', 'Violão', 'Bicicleta', 'Castelo', 'Vulcão', 'Fantasma', 'Aliança',
-  'Fogueira', 'Pipoca', 'Girafa', 'Óculos', 'Foguete', 'Sereia', 'Polvo', 'Churrasco', 'Travesseiro', 'Coração partido',
-  'Ronco', 'Ciúme', 'Ressaca', 'Preguiça', 'Futebol', 'Banheira', 'Pinguim', 'Cacto', 'Abacaxi', 'Montanha-russa',
-]
-export const DESENHO = { rodadas: 6 } // número par: metade pra cada um desenhar
-
-// ---------- Duas verdades e uma mentira
-export const MENTIRA_TEMAS = ['Sobre a sua infância', 'Sobre a vida antes de vocês se conhecerem', 'Sobre coisas que você já comeu', 'Sobre micos que você já pagou', 'Sobre manias que você tem', 'Sobre qualquer coisa', 'Sobre viagens e lugares', 'Sobre escola e trabalho']
-export const MENTIRA = { rodadas: 2 }
-
-// ---------- Mesma palavra
-export const SINTONIA_TEMAS = [
-  'Uma cor', 'Um lugar pra viajar a dois', 'Um sabor de pizza', 'Uma coisa que tem na geladeira', 'Um animal',
-  'Uma palavra que descreve vocês', 'Um programa de sexta à noite', 'Um doce', 'Um filme pra ver debaixo da coberta', 'Um cômodo da casa',
-  'Um presente clichê', 'Uma coisa que se faz na cama', 'Um nome de bebê', 'Um nome de cachorro', 'Uma música de vocês',
-  'Uma coisa que se leva pra praia', 'Um motivo pra brigar', 'Um mês do ano', 'Uma bebida', 'Uma parte do corpo',
-]
-export const SINTONIA = { rodadas: 8 }
-
-// ---------- Stop
-export const STOP_LETRAS = 'ABCDEFGILMNOPRSTV'
-export const STOP_CATEGORIAS = [
-  'Nome', 'Cidade, estado ou país', 'Comida', 'Fruta', 'Animal', 'Objeto', 'Cor', 'Marca',
-  'Profissão', 'Filme ou série', 'Parte do corpo', 'Algo que tem no quarto', 'Desculpa pra não sair de casa',
-  'Lugar pra um encontro', 'Coisa que me irrita', 'Presente que eu adoraria', 'Música ou cantor',
-]
-export const STOP = { rodadas: 3, categorias: 6 }
-
-// ---------- Desembaralha
-export const PALAVRAS = [
-  'Beijo', 'Abraço', 'Namoro', 'Saudade', 'Carinho', 'Cinema', 'Pipoca', 'Viagem', 'Praia', 'Chocolate',
-  'Pizza', 'Paixão', 'Aliança', 'Romance', 'Cafuné', 'Sorvete', 'Domingo', 'Preguiça', 'Ciúme', 'Perfume',
-  'Estrela', 'Serenata', 'Brigadeiro', 'Jantar', 'Coração', 'Encontro', 'Conchinha', 'Travesseiro', 'Pijama', 'Surpresa',
-]
-export const ANAGRAMA = { palavras: 8 }
-
-// ---------- Mão rápida
-export const REFLEXO = { rodadas: 5 }
+export const jogosDoModo = (modo) => Object.keys(JOGOS).filter((id) => !JOGOS[id].modos || JOGOS[id].modos.includes(modo))
 
 // ---------- utilidades
-export const normalizar = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
-const embaralhar = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1])
+export const normalizar = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
+export const embaralhar = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1])
+
+// ---------- o que já saiu
+// Cada celular guarda o que apareceu, mesmo trocando de sala. O sorteio pega primeiro o que nunca saiu
+// e, quando a lista acaba, o que saiu há mais tempo.
+const CHAVE = 'quiz-casal:usados'
+const lerUsados = () => { try { return JSON.parse(localStorage.getItem(CHAVE)) || {} } catch { return {} } }
+
+export function anotarUsados(conteudo) {
+  if (!conteudo?.usados) return
+  const u = lerUsados()
+  for (const [banco, itens] of Object.entries(conteudo.usados)) {
+    const b = (u[banco] ||= [])
+    for (const x of itens) { const i = b.indexOf(x); if (i >= 0) b.splice(i, 1); b.push(x) }
+  }
+  try { localStorage.setItem(CHAVE, JSON.stringify(u)) } catch {}
+}
+
+const semMarca = (t) => t.replace(/^[ca]\|/, '')
+export const textoDoItem = (x) => (Array.isArray(x) ? x[0] : x)
+function doModo(lista, modo) {
+  const fora = modo === 'amigos' ? 'c|' : 'a|'
+  return lista.filter((x) => !textoDoItem(x).startsWith(fora)).map((x) => (Array.isArray(x) ? [semMarca(x[0]), ...x.slice(1)] : semMarca(x)))
+}
+export function escolher(lista, n, usados = []) {
+  const quando = new Map(usados.map((t, i) => [t, i]))
+  const novos = embaralhar(lista.filter((x) => !quando.has(textoDoItem(x))))
+  const velhos = lista.filter((x) => quando.has(textoDoItem(x))).sort((a, b) => quando.get(textoDoItem(a)) - quando.get(textoDoItem(b)))
+  return embaralhar([...novos, ...velhos].slice(0, n))
+}
 
 function bagunca(p) {
   const letras = normalizar(p).replace(/ /g, '').split('')
@@ -123,19 +64,58 @@ function bagunca(p) {
   return letras.reverse().join('')
 }
 
-export function gerarConteudo(tipo, sortearPerguntas) {
-  if (tipo === 'quiz') return { perguntas: sortearPerguntas() }
-  if (tipo === 'stop') return {
-    letras: embaralhar(STOP_LETRAS.split('')).slice(0, STOP.rodadas),
-    cats: embaralhar(STOP_CATEGORIAS).slice(0, STOP.categorias),
+export const RODADAS = { cinco: 2, desenho: 6, mentira: 2, sintonia: 8, stop: 3, reflexo: 7, anagrama: 8, dilema: 8, escala: 3, emoji: 3, lista: 3, vd: 8, linha: 3 }
+export const POR_PARTIDA = { conhece: 6, euVoce: 6, memorias: 4 }
+
+export function gerarConteudo(tipo, modo) {
+  const antes = lerUsados()
+  const usados = {}
+  const tirar = (banco, lista, n) => {
+    const r = escolher(doModo(lista, modo), n, antes[banco])
+    usados[banco] = [...(usados[banco] || []), ...r.map(textoDoItem)]
+    return r
   }
-  if (tipo === 'reflexo') return { esperas: Array.from({ length: REFLEXO.rodadas }, () => Math.round(1500 + Math.random() * 3500)) }
-  if (tipo === 'cinco') return { temas: [CINCO_TEMAS[0], ...embaralhar(CINCO_TEMAS.slice(1))].slice(0, CINCO.rodadas) }
-  if (tipo === 'desenho') return { palavras: embaralhar(DESENHOS).slice(0, DESENHO.rodadas), comeca: Math.random() < 0.5 ? 1 : 2 }
-  if (tipo === 'mentira') return { rodadas: embaralhar(MENTIRA_TEMAS).slice(0, MENTIRA.rodadas).map((tema) => ({ tema, ordem: { 1: embaralhar([0, 1, 2]), 2: embaralhar([0, 1, 2]) } })) }
-  if (tipo === 'sintonia') return { temas: embaralhar(SINTONIA_TEMAS).slice(0, SINTONIA.rodadas) }
-  if (tipo === 'ciume') return { cartas: embaralhar(SITUACOES).slice(0, CIUME.cartas) }
-  if (tipo === 'anagrama') return { palavras: embaralhar(PALAVRAS).slice(0, ANAGRAMA.palavras).map((p) => ({ p, e: bagunca(p) })) }
+  const n = RODADAS[tipo]
+  const um = () => (Math.random() < 0.5 ? 1 : 2)
+  const c = {
+    quiz: () => ({
+      conhece: tirar('conhece', C.CONHECE, POR_PARTIDA.conhece).map(([voce, dele, opcoes]) => ({ voce, dele, opcoes })),
+      euVoce: tirar('euvoce', C.EU_VOCE, POR_PARTIDA.euVoce),
+      memorias: tirar('memorias', C.MEMORIAS, POR_PARTIDA.memorias),
+    }),
+    dilema: () => ({ perguntas: tirar('dilema', C.DILEMAS, n).map(([a, b]) => ({ voce: 'O que você prefere?', dele: 'O que {o} prefere?', opcoes: [a, b] })) }),
+    stop: () => {
+      const cats = tirar('stopcat', C.STOP_CATEGORIAS, n * 6)
+      return { rodadas: tirar('stopletra', C.STOP_LETRAS, n).map((letra, k) => ({ letra, cats: cats.slice(k * 6, k * 6 + 6) })) }
+    },
+    // isca: antes de ficar vermelho a tela pode mudar pra uma cor errada
+    reflexo: () => ({ rodadas: Array.from({ length: n }, () => {
+      const espera = Math.round(1800 + Math.random() * 4200)
+      return { espera, isca: espera > 2600 && Math.random() < 0.5 ? Math.round(900 + Math.random() * (espera - 1900)) : null }
+    }) }),
+    cinco: () => ({ temas: tirar('cinco', C.CINCO_TEMAS, n) }),
+    desenho: () => ({ palavras: tirar('desenho', C.DESENHOS, n), comeca: um() }),
+    mentira: () => ({ rodadas: tirar('mentira', C.MENTIRA_TEMAS, n).map((tema) => ({ tema, ordem: { 1: embaralhar([0, 1, 2]), 2: embaralhar([0, 1, 2]) } })) }),
+    sintonia: () => ({ temas: tirar('sintonia', C.SINTONIA_TEMAS, n) }),
+    ciume: () => ({ cartas: tirar('ciume', C.TERMO.ciume.lista, C.TERMO.ciume.cartas) }),
+    treta: () => ({ cartas: tirar('treta', C.TERMO.treta.lista, C.TERMO.treta.cartas) }),
+    anagrama: () => ({ palavras: tirar('anagrama', C.PALAVRAS, n).map((p) => ({ p, e: bagunca(p) })) }),
+    escala: () => {
+      const e = tirar('escala', C.ESCALAS, n * 2).map(([a, b]) => ({ a, b, alvo: Math.round(6 + Math.random() * 88) }))
+      return { rodadas: Array.from({ length: n }, (_, k) => ({ 1: e[2 * k], 2: e[2 * k + 1] })) }
+    },
+    emoji: () => {
+      const t = tirar('emoji', C.EMOJI_TITULOS, n * 2)
+      return { rodadas: Array.from({ length: n }, (_, k) => ({ 1: t[2 * k], 2: t[2 * k + 1] })) }
+    },
+    lista: () => ({ temas: tirar('lista', C.LISTA_TEMAS, n) }),
+    vd: () => {
+      const v = tirar('verdade', C.VERDADES, n), d = tirar('desafio', C.DESAFIOS, n)
+      return { comeca: um(), rodadas: v.map((x, k) => ({ v: x, d: d[k] })) }
+    },
+    linha: () => ({ rodadas: n, comeca: um() }),
+  }[tipo]()
+  return { ...c, usados }
 }
 
 // palavra quase igual também vale: acento, plural e um errinho de digitação não atrapalham
@@ -147,6 +127,7 @@ function distancia1(a, b) {
   return r(a, 1) === r(b, 1) || r(a, 1) === r(b, 0) || r(a, 0) === r(b, 1)
 }
 const semPlural = (x) => (x.length > 3 ? x.replace(/S$/, '') : x)
+export const mesma = (a, b) => { const f = (x) => semPlural(normalizar(x).replace(/ /g, '')); return !!f(a) && f(a) === f(b) }
 export function parecida(chute, certa) {
   const c = normalizar(chute), w = normalizar(certa)
   if (!c || !w) return false

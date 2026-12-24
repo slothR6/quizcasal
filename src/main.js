@@ -1,13 +1,14 @@
-import { apurar, telaVotacao, limparVotacao } from './votacao.js'
 import './style.css'
-import { backend, modoLocal } from './backend.js'
-import { conhece, euVoce, memorias, POR_PARTIDA } from './perguntas.js'
-import { JOGOS, gerarConteudo, normalizar, CIUME, REACOES } from './jogos.js'
-import { criarNovos, fasesNovas, pontosNovos, completoNovo, acabouNovo, TEMPO_NOVOS, TIPOS_NOVOS, REGRAS_NOVOS } from './novos.js'
+import { backend, modoLocal, P_PING } from './backend.js'
 import { criarChat } from './chat.js'
+import { medir, vigiarTela, celular } from './tela.js'
+import { TERMO } from './conteudo.js'
+import { JOGOS, jogosDoModo, gerarConteudo, anotarUsados, normalizar } from './jogos.js'
+import { TEMPO_NOVOS, TIPOS_NOVOS, REGRAS_NOVOS, fasesNovas, pontosNovos, completoNovo, acabouNovo, criarNovos } from './novos.js'
+import { apurar, telaVotacao, limparVotacao } from './votacao.js'
 
 // Tempo de cada parte, em segundos
-const TEMPO = { ...TEMPO_NOVOS, ciume: 25, contagem: 4, intro: 8, introjogo: 9, conhece: 30, euvoce: 30, memoria: 60, nota: 25, revela: 9, stop: 90, parou: 3, stopnota: 40, anagrama: 30, reflexo: 4, curta: 5 }
+const TEMPO = { ...TEMPO_NOVOS, termo: 25, contagem: 4, intro: 8, introjogo: 9, conhece: 30, euvoce: 30, memoria: 60, nota: 25, revela: 9, stop: 90, parou: 3, stopnota: 40, anagrama: 30, reflexo: 4, curta: 5 }
 if (new URLSearchParams(location.search).has('teste-rapido')) for (const k in TEMPO) TEMPO[k] = Math.max(2, TEMPO[k] / 5)
 
 // Linhas especiais em quiz_respostas (passo negativo)
@@ -15,22 +16,15 @@ const P_PRONTO = -1 // cada um avisa que está pronto
 const P_RECOMECAR = -2 // cada um pede/topa recomeçar
 const P_NOVA_SALA = -3 // código da sala nova da revanche
 const P_EVENTO = (k) => -(10 + k) // avanço k do jogo; só um dos dois consegue gravar cada um
-const P_PING = -1000000 // acerta o relógio do celular com o do servidor
 const P_ESCOLHA = -5 // voto de cada um: { jogos, fechado }
 const P_TOPA = -6 // desempate: { jogo: true | false } de quem não tinha votado
 
 const app = document.getElementById('app')
 const store = modoLocal ? sessionStorage : localStorage
-const banco = {
-  conhece: Object.fromEntries(conhece.map((q) => [q.id, q])),
-  euVoce: Object.fromEntries(euVoce.map((q) => [q.id, q])),
-  memorias: Object.fromEntries(memorias.map((q) => [q.id, q])),
-}
-
 const RODADAS = {
-  1: { nome: 'Quem me conhece mais', texto: (o) => `Cada pergunta tem duas partes: primeiro você responde sobre você, depois tenta adivinhar o que ${o} marcou sobre si. Acertou, ponto.` },
-  2: { nome: 'Eu ou você?', texto: (o) => `Uma frase, duas opções: você ou ${o}. Se os dois apontarem a mesma pessoa, ponto de sintonia pro casal.` },
-  3: { nome: 'Memórias', texto: (o) => `Perguntas sobre a história de vocês. Cada um escreve o que lembra e depois dá nota pra resposta do outro. Sem consultar o celular, hein, ${o}.` },
+  1: { nome: 'Quem me conhece mais', regras: (o) => [`Cada pergunta tem duas partes. Na primeira, responda sobre você.`, `Na segunda, adivinhe o que ${o} respondeu.`, 'Acertou, 1 ponto.'] },
+  2: { nome: 'Quem dos dois?', regras: () => ['Aparece uma pergunta sobre vocês dois.', 'Cada um aponta uma pessoa, sem ver a resposta do outro.', 'Se os dois apontarem a mesma, bateu.'] },
+  3: { nome: 'Memórias', regras: (o) => ['Perguntas sobre a história de vocês.', 'Cada um escreve o que lembra.', `Depois você dá a nota pra resposta de ${o}.`] },
 }
 
 // ------------------------------------------------------------ estado
@@ -40,19 +34,19 @@ let fases = []
 let offset = 0 // servidor - este celular, em ms
 let chaveTela = ''
 let chaveBarra = ''
-let desassinar = null
+let canal = null // ligação ao vivo com o outro celular
 let tentou = new Set() // eventos que este celular já tentou gravar
 let rascunho = {} // escolha parcial da tela atual
 let trocando = false
-let meuVoto = null // meu voto, antes de o servidor confirmar
-let meuTopa = null // minhas respostas no desempate, idem
 let enviados = new Set() // envios automáticos já feitos
 let rascunhoStop = {} // o que está escrito no stop, por fase
 let marcasStop = {} // vale / não vale que eu marquei, por fase
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-const embaralhar = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1])
 const agora = () => Date.now() + offset
+const comNome = (t, j) => String(t).replaceAll('{o}', nome(j))
+const modo = () => dados?.sala?.perguntas?.modo || 'casal'
+const ehTermo = (tipo) => tipo in TERMO // termômetro do ciúme ou da treta
 // o Supabase manda microssegundos; alguns navegadores (Safari antigo) não leem isso
 const lerData = (t) => Date.parse(String(t).replace(/(\.\d{3})\d+/, '$1').replace(' ', 'T'))
 
@@ -62,14 +56,6 @@ function salvarSessao(s) {
   else store.removeItem('quiz-casal:sessao')
 }
 
-function sortearPerguntas() {
-  return {
-    conhece: embaralhar(conhece).slice(0, POR_PARTIDA.conhece).map((q) => q.id),
-    euVoce: embaralhar(euVoce).slice(0, POR_PARTIDA.euVoce).map((q) => q.id),
-    memorias: embaralhar(memorias).slice(0, POR_PARTIDA.memorias).map((q) => q.id),
-  }
-}
-
 // A partida inteira é uma fila de fases. Os dois celulares andam juntos por ela.
 function montarFases(jogo) {
   const l = []
@@ -77,19 +63,19 @@ function montarFases(jogo) {
   const c = jogo.conteudo
   add({ tipo: 'contagem' })
   if (jogo.tipo === 'quiz') {
-    const p = c.perguntas
+    const p = c
     add({ tipo: 'intro', rodada: 1 })
-    p.conhece.map((id) => banco.conhece[id]).filter(Boolean).forEach((q, n, a) => {
+    p.conhece.forEach((q, n, a) => {
       const i = add({ tipo: 'conhece', q, rodada: 1, n: n + 1, de: a.length })
       add({ tipo: 'revela', ref: i, rodada: 1, n: n + 1, de: a.length, dur: TEMPO.revela + 2 })
     })
     add({ tipo: 'intro', rodada: 2 })
-    p.euVoce.map((id) => banco.euVoce[id]).filter(Boolean).forEach((q, n, a) => {
+    p.euVoce.map((texto) => ({ texto })).forEach((q, n, a) => {
       const i = add({ tipo: 'euvoce', q, rodada: 2, n: n + 1, de: a.length })
       add({ tipo: 'revela', ref: i, rodada: 2, n: n + 1, de: a.length, dur: TEMPO.revela - 2 })
     })
     add({ tipo: 'intro', rodada: 3 })
-    p.memorias.map((id) => banco.memorias[id]).filter(Boolean).forEach((q, n, a) => {
+    p.memorias.map((texto) => ({ texto })).forEach((q, n, a) => {
       const m = add({ tipo: 'memoria', q, rodada: 3, n: n + 1, de: a.length })
       const i = add({ tipo: 'nota', ref: m, q, rodada: 3, n: n + 1, de: a.length })
       add({ tipo: 'revela', ref: i, rodada: 3, n: n + 1, de: a.length })
@@ -99,10 +85,18 @@ function montarFases(jogo) {
     add({ tipo: 'introjogo', dur: TEMPO.introjogo + 3 })
     fasesNovas(jogo, add, TEMPO.revela)
   }
+  if (jogo.tipo === 'dilema') {
+    add({ tipo: 'introjogo' })
+    c.perguntas.forEach((q, n, a) => {
+      const base = { titulo: 'Isso ou aquilo', n: n + 1, de: a.length }
+      const i = add({ tipo: 'conhece', q, ...base })
+      add({ tipo: 'revela', ref: i, ...base, dur: TEMPO.revela - 2 })
+    })
+  }
   if (jogo.tipo === 'stop') {
-    add({ tipo: 'introjogo', dur: TEMPO.intro + 2 })
-    c.letras.forEach((letra, n, a) => {
-      const base = { titulo: 'Stop', n: n + 1, de: a.length, letra, cats: c.cats }
+    add({ tipo: 'introjogo', dur: TEMPO.introjogo + 3 })
+    c.rodadas.forEach(({ letra, cats }, n, a) => {
+      const base = { titulo: 'Stop', n: n + 1, de: a.length, letra, cats }
       const i = add({ tipo: 'stop', ...base })
       add({ tipo: 'parou', ref: i, ...base })
       const v = add({ tipo: 'stopnota', ref: i, ...base })
@@ -111,23 +105,24 @@ function montarFases(jogo) {
   }
   if (jogo.tipo === 'reflexo') {
     add({ tipo: 'introjogo' })
-    c.esperas.forEach((espera, n, a) => {
-      const i = add({ tipo: 'reflexo', titulo: 'Mão rápida', n: n + 1, de: a.length, espera, dur: espera / 1000 + TEMPO.reflexo })
+    c.rodadas.forEach((r, n, a) => {
+      const i = add({ tipo: 'reflexo', titulo: 'Mão rápida', n: n + 1, de: a.length, ...r, dur: r.espera / 1000 + TEMPO.reflexo })
       add({ tipo: 'revela', ref: i, titulo: 'Mão rápida', n: n + 1, de: a.length, dur: TEMPO.curta })
     })
   }
-  if (jogo.tipo === 'ciume') {
+  if (ehTermo(jogo.tipo)) {
+    const { titulo } = TERMO[jogo.tipo]
     add({ tipo: 'introjogo', dur: TEMPO.introjogo + 3 })
     c.cartas.forEach((s, n, a) => {
-      const i = add({ tipo: 'ciume', titulo: 'Ciúme', n: n + 1, de: a.length, s })
-      add({ tipo: 'revela', ref: i, titulo: 'Ciúme', n: n + 1, de: a.length, dur: TEMPO.revela - 2 })
+      const i = add({ tipo: 'termo', titulo, n: n + 1, de: a.length, s })
+      add({ tipo: 'revela', ref: i, titulo, n: n + 1, de: a.length, dur: TEMPO.revela - 2 })
     })
   }
   if (jogo.tipo === 'anagrama') {
     add({ tipo: 'introjogo' })
     c.palavras.forEach((w, n, a) => {
-      const i = add({ tipo: 'anagrama', titulo: 'Desembaralha', n: n + 1, de: a.length, w })
-      add({ tipo: 'revela', ref: i, titulo: 'Desembaralha', n: n + 1, de: a.length, dur: TEMPO.curta })
+      const i = add({ tipo: 'anagrama', titulo: 'Letras', n: n + 1, de: a.length, w })
+      add({ tipo: 'revela', ref: i, titulo: 'Letras', n: n + 1, de: a.length, dur: TEMPO.curta })
     })
   }
   add({ tipo: 'final', dur: 0 })
@@ -135,21 +130,21 @@ function montarFases(jogo) {
   return l
 }
 const ehNovo = (f) => TIPOS_NOVOS.includes(f.tipo)
-const ehPergunta = (f) => ehNovo(f) || ['conhece', 'euvoce', 'memoria', 'nota', 'stop', 'stopnota', 'anagrama', 'ciume'].includes(f.tipo)
+const ehPergunta = (f) => ehNovo(f) || ['conhece', 'euvoce', 'memoria', 'nota', 'stop', 'stopnota', 'anagrama', 'termo'].includes(f.tipo)
 
 // ------------------------------------------------------------ leitura do estado
 const eu = () => sessao.jogador
 const outro = () => (sessao.jogador === 1 ? 2 : 1)
 const nome = (j) => (j === 1 ? dados.sala.jogador1 : dados.sala.jogador2) || '...'
 
-const novoJogo = (tipo) => ({ id: Math.random().toString(36).slice(2, 10), tipo, conteudo: gerarConteudo(tipo, sortearPerguntas) })
+const novoJogo = (tipo) => ({ id: Math.random().toString(36).slice(2, 10), tipo, conteudo: gerarConteudo(tipo, modo()) })
 const noite = () => dados?.sala?.perguntas?.noite || { 1: 0, 2: 0 }
 
 // quem ganhou a partida que acabou (null = empate, ou jogo em que os dois jogam juntos)
 function vencedorDaPartida(st) {
   const f = st.ev && fases[st.ev.i]
   if (f?.tipo !== 'final' || fases.jogo.tipo === 'sintonia') return null
-  if (fases.jogo.tipo === 'ciume') { const q = quemEstourou(st.resp)?.quem; return q?.length === 1 ? (q[0] === 1 ? 2 : 1) : null }
+  if (ehTermo(fases.jogo.tipo)) { const q = quemEstourou(st.resp)?.quem; return q?.length === 1 ? (q[0] === 1 ? 2 : 1) : null }
   const { pts } = placar(st.resp)
   return pts[1] === pts[2] ? null : pts[1] > pts[2] ? 1 : 2
 }
@@ -176,9 +171,7 @@ function estado() {
     if (r.passo === P_ESCOLHA) escolhas[r.jogador] = { jogos: (r.valor?.jogos || []).filter((t) => JOGOS[t]), fechado: !!r.valor?.fechado }
     else if (r.passo === P_TOPA) topa[r.jogador] = r.valor || {}
   }
-  if (meuVoto) escolhas[eu()] = meuVoto
-  if (meuTopa) topa[eu()] = meuTopa
-  const votacao = apurar(escolhas, topa, sessao.codigo)
+  const votacao = apurar(escolhas, topa, sessao.codigo, jogosDoModo(modo()))
   const lista = votacao.lista
   for (const r of rows) {
     if (r.passo >= 0) (resp[r.passo] ||= {})[r.jogador] = { ...r.valor, _em: lerData(r.criada_em) }
@@ -192,8 +185,11 @@ function estado() {
       if (k === 0) ev0 = r.valor
     }
   }
-  if (ev0?.jogo && fases.jogo?.id !== ev0.jogo.id) fases = montarFases(ev0.jogo)
-  return { resp, inicio, prontos, votos, ev, nova, escolhas, topa, votacao, lista, fila: ev0?.fila || [] }
+  if (ev0?.jogo && fases.jogo?.id !== ev0.jogo.id) {
+    fases = montarFases(ev0.jogo)
+    if (!ehTermo(ev0.jogo.tipo)) anotarUsados(ev0.jogo.conteudo)
+  }
+  return { resp, inicio, prontos, votos, ev, nova, escolhas, topa, votacao, lista, fila: ev0?.fila || [], seq: ev0?.seq || [], f: ev && fases[ev.i] }
 }
 
 function completo(f, a) {
@@ -212,18 +208,77 @@ function acabouCedo(f, a) {
 }
 
 // ------------------------------------------------------------ conexão
+// Tudo que acontece na partida é uma linha (passo, jogador). A linha pode chegar de três lados: deste celular,
+// direto do outro ou do banco. Vale sempre a versão mais nova (_v), então nada volta atrás na tela.
+function aplicar(l, daqui = false) {
+  if (!dados || !Number.isInteger(l?.passo) || ![1, 2].includes(l.jogador) || !l.valor) return false
+  const k = l.passo + ':' + l.jogador
+  const ja = dados.mapa.get(k)
+  const v = l.valor._v || 0, vja = ja?.valor._v || 0
+  if (ja && (v < vja || (v === vja && !ja.daqui))) return false
+  dados.mapa.set(k, { passo: l.passo, jogador: l.jogador, valor: l.valor, criada_em: (daqui && ja?.criada_em) || l.criada_em, daqui })
+  dados.respostas = [...dados.mapa.values()]
+  return true
+}
+
+let naFila = false // junta várias mudanças num desenho só
+function redesenharLogo() {
+  if (naFila) return
+  naFila = true
+  queueMicrotask(() => { naFila = false; desenhar() })
+}
+
 async function recarregar() {
   if (!sessao) return
+  const s = sessao
   try {
-    const d = await backend.carregar(sessao.codigo)
-    if (!sessao || d.sala?.codigo !== sessao.codigo && d.sala) return
-    dados = d
-    if (d.sala?.jogador2) chat.ligar(d.sala.perguntas?.chat || d.sala.codigo, eu(), nome)
+    const d = await backend.carregar(s.codigo)
+    if (sessao !== s) return
+    const novo = !dados
+    if (novo) dados = { mapa: new Map(), respostas: [] }
+    dados.sala = d.sala
+    for (const l of d.respostas) aplicar(l)
+    ligarChat()
     desenhar()
-    tique()
   } catch (e) {
     console.warn(e)
   }
+}
+function ligarChat() {
+  if (dados?.sala?.jogador2) chat.ligar(dados.sala.perguntas?.chat || dados.sala.codigo, eu(), nome, modo())
+}
+
+// Guarda uma linha: aparece aqui na hora, vai direto pro outro celular e o banco recebe por trás.
+const aGuardar = new Map()
+let guardando = false
+function gravar(passo, valor, jogador = eu()) {
+  const ja = dados.mapa.get(passo + ':' + jogador)
+  const l = { passo, jogador, criada_em: new Date(agora()).toISOString(), valor: { ...structuredClone(valor), _v: Math.max(Math.round(agora()), (ja?.valor._v || 0) + 1) } }
+  aplicar(l, true)
+  canal?.transmitir('linha', l)
+  aGuardar.set(sessao.codigo + ':' + passo + ':' + jogador, { codigo: sessao.codigo, ...l })
+  guardar()
+  redesenharLogo()
+}
+async function guardar() {
+  if (guardando) return
+  guardando = true
+  let falhas = 0
+  while (aGuardar.size) {
+    const [k, l] = aGuardar.entries().next().value
+    aGuardar.delete(k)
+    try {
+      await backend.responder(l.codigo, l.passo, l.jogador, l.valor)
+      falhas = 0
+    } catch (e) {
+      console.warn(e)
+      if (!aGuardar.has(k)) aGuardar.set(k, l)
+      falhas++
+      await new Promise((ok) => setTimeout(ok, Math.min(5000, 600 * falhas)))
+    }
+    semRede.hidden = falhas < 2
+  }
+  guardando = false
 }
 
 async function acertarRelogio() {
@@ -238,6 +293,7 @@ async function acertarRelogio() {
 }
 
 async function conectar(s) {
+  canal?.parar()
   salvarSessao(s)
   dados = null
   fases = []
@@ -245,21 +301,23 @@ async function conectar(s) {
   enviados = new Set()
   rascunhoStop = {}
   marcasStop = {}
+  anotadas = new Set()
   novos.limpar()
-  meuVoto = meuTopa = null
   limparVotacao()
-  rascunho = {}
   chaveTela = chaveBarra = ''
-  desassinar?.()
-  desassinar = backend.assinar(s.codigo, recarregar)
-  if (!modoLocal) acertarRelogio()
+  canal = backend.assinar(s.codigo, {
+    aoMudar: () => { if (sessao?.codigo === s.codigo) recarregar() },
+    aoLinha: (l) => { if (sessao?.codigo === s.codigo && aplicar(l)) redesenharLogo() },
+    aoTraco: (t) => { if (sessao?.codigo === s.codigo) novos.chegouTraco(t) },
+  })
+  if (!modoLocal && !offset) acertarRelogio()
   await recarregar()
 }
 
 function sair() {
   chat.desligar()
-  desassinar?.()
-  desassinar = null
+  canal?.parar()
+  canal = null
   salvarSessao(null)
   dados = null
   fases = []
@@ -268,16 +326,33 @@ function sair() {
   desenhar(true)
 }
 
-async function tentarEvento(k, i, jogo, fila) {
+async function tentarEvento(k, i, inicio) {
   if (tentou.has(k)) return
   tentou.add(k)
+  const { codigo } = sessao
+  const valor = { i, ...inicio }
   try {
-    await backend.inserir(sessao.codigo, P_EVENTO(k), 1, jogo ? { i, jogo, fila } : { i })
+    const r = await backend.inserir(codigo, P_EVENTO(k), 1, valor)
+    if (sessao?.codigo !== codigo) return
+    if (!r.ok) return recarregar()
+    const l = { passo: P_EVENTO(k), jogador: 1, valor, criada_em: r.criada_em }
+    canal?.transmitir('linha', l)
+    if (aplicar(l)) desenhar()
   } catch (e) {
-    tentou.delete(k)
     console.warn(e)
+    setTimeout(() => tentou.delete(k), 700)
   }
-  recarregar()
+}
+
+// o que a sala nova já traz combinado, conforme o que os dois pediram no fim do jogo
+function proximaSala(st) {
+  const tipo = fases.jogo?.tipo
+  return {
+    menu: {},
+    proximo: { proximos: st.fila, seq: st.seq },
+    denovo: { proximos: [tipo, ...st.fila], seq: st.seq },
+    sequencia: { proximos: st.seq, seq: st.seq },
+  }[st.votos[1]] || {}
 }
 
 // revanche: o jogador 1 cria a sala nova, o 2 entra nela sozinho
@@ -293,13 +368,17 @@ async function irParaNovaSala(codigoNovo) {
       const st = estado()
       const n1 = dados.sala.jogador1
       const s = await backend.criarSala(n1, {
-        ...sortearPerguntas(),
+        modo: modo(),
         chat: dados.sala.perguntas?.chat || dados.sala.codigo,
         noite: noiteCom(st),
-        proximos: st.votos[1] === 'proximo' && st.votos[2] === 'proximo' ? st.fila : [],
+        ...proximaSala(st),
       })
       const r = await backend.inserir(sessao.codigo, P_NOVA_SALA, 1, { codigo: s.codigo })
-      if (r.ok) await conectar({ ...s, nome: n1 })
+      if (r.ok) {
+        canal?.transmitir('linha', { passo: P_NOVA_SALA, jogador: 1, valor: { codigo: s.codigo }, criada_em: r.criada_em })
+        await new Promise((ok) => setTimeout(ok, 60))
+        await conectar({ ...s, nome: n1 })
+      }
     }
   } catch (e) {
     console.warn(e)
@@ -313,11 +392,11 @@ function tique() {
   if (!sessao || !dados?.sala) return
   const st = estado()
   if (st.nova) return irParaNovaSala(st.nova)
-  if (st.votos[1] && st.votos[2]) return irParaNovaSala(null)
+  if (st.votos[1] && st.votos[1] === st.votos[2]) return irParaNovaSala(null)
   if (!st.ev) {
     const proximos = dados.sala.perguntas?.proximos || [] // veio de "próximo jogo": já está combinado, começa direto
     const lista = proximos.length ? proximos : st.prontos[1] && st.prontos[2] ? st.lista : []
-    if (dados.sala.jogador2 && lista.length) tentarEvento(0, 0, novoJogo(lista[0]), lista.slice(1))
+    if (dados.sala.jogador2 && lista.length) tentarEvento(0, 0, { jogo: novoJogo(lista[0]), fila: lista.slice(1), seq: dados.sala.perguntas?.seq || lista })
     return
   }
   const f = fases[st.ev.i]
@@ -338,13 +417,13 @@ function tique() {
   // memória: se o tempo acabar com texto digitado, manda o que tiver
   if (f.tipo === 'memoria' && resta < 1.2) {
     const ta = app.querySelector('textarea')
-    if (ta && ta.value.trim() && !ta.dataset.enviado) { ta.dataset.enviado = '1'; enviar({ texto: ta.value.trim() }) }
+    if (ta?.value.trim()) enviar({ texto: ta.value.trim() })
   }
 
   // stop: quando alguém gritou stop, quem ainda não mandou manda o que escreveu
   if (f.tipo === 'parou' && !st.resp[f.ref]?.[eu()] && !enviados.has(f.ref)) {
     enviados.add(f.ref)
-    backend.responder(sessao.codigo, f.ref, eu(), { r: f.cats.map((_, c) => rascunhoStop[f.ref]?.[c] || ''), stop: false }).then(recarregar)
+    gravar(f.ref, { r: f.cats.map((_, c) => rascunhoStop[f.ref]?.[c] || ''), stop: false })
   }
   if (f.tipo === 'stopnota' && resta < 1.2 && !st.resp[st.ev.i]?.[eu()] && !enviados.has(st.ev.i)) {
     enviados.add(st.ev.i)
@@ -352,19 +431,21 @@ function tique() {
   }
 
   if (ehNovo(f)) novos.auto(f, st.ev.i, st, resta)
+  if (f.tipo === 'anagrama' && st.resp[st.ev.i]?.[outro()]?.ok) { const el = app.querySelector('[data-ja-achou]'); if (el) el.hidden = false }
 
   if (f.tipo === 'final') return
   const a = st.resp[st.ev.i] || {}
   const acabou = resta <= 0 || acabouCedo(f, a)
   if (acabou) {
     // ciúme: se alguém estourou o termômetro, pula direto pro final
-    const estourou = f.tipo === 'revela' && fases[f.ref]?.tipo === 'ciume' && Math.max(...Object.values(termometro(st.resp, f.ref))) >= CIUME.limite
+    const estourou = f.tipo === 'revela' && fases[f.ref]?.tipo === 'termo' && Math.max(...Object.values(termometro(st.resp, f.ref))) >= LIMITE
     tentarEvento(st.ev.k + 1, estourou ? fases.length - 1 : st.ev.i + 1)
   }
 }
-setInterval(tique, 250)
+setInterval(tique, 200)
 
 // ------------------------------------------------------------ placar
+const LIMITE = TERMO.ciume.limite
 const padraoStop = (txt, letra) => { const n = normalizar(txt); return n.length > 1 && n[0] === letra }
 
 // pontos de uma rodada do Stop: igual vale 5, diferente vale 10, inválido ou vazio 0
@@ -406,17 +487,17 @@ function vencedorAnagrama(a) {
 function termometro(resp, ate) {
   const t = { 1: 0, 2: 0 }
   fases.forEach((f, i) => {
-    if (f.tipo !== 'ciume' || i > ate) return
-    for (const j of [1, 2]) t[j] = Math.min(CIUME.limite, t[j] + (resp[i]?.[j]?.v || 0))
+    if (f.tipo !== 'termo' || i > ate) return
+    for (const j of [1, 2]) t[j] = Math.min(LIMITE, t[j] + (resp[i]?.[j]?.v || 0))
   })
   return t
 }
 // quem estourou primeiro (e em qual carta)
 function quemEstourou(resp) {
   for (let i = 0; i < fases.length; i++) {
-    if (fases[i].tipo !== 'ciume') continue
+    if (fases[i].tipo !== 'termo') continue
     const t = termometro(resp, i)
-    const q = [1, 2].filter((j) => t[j] >= CIUME.limite)
+    const q = [1, 2].filter((j) => t[j] >= LIMITE)
     if (q.length) return { quem: q, i }
   }
   return null
@@ -433,7 +514,8 @@ function placar(resp, ate = Infinity) {
     if (f.tipo === 'stopnota') { const r = avaliarStop(i, resp); pts[1] += r.tot[1]; pts[2] += r.tot[2] }
     if (f.tipo === 'reflexo') { const v = vencedorReflexo(a); if (v) pts[v]++ }
     if (f.tipo === 'anagrama') { const v = vencedorAnagrama(a); if (v) pts[v]++ }
-    if (f.tipo === 'ciume') for (const j of [1, 2]) pts[j] = Math.min(CIUME.limite, pts[j] + (a[j]?.v || 0))
+    if (f.tipo === 'conhece') for (const j of [1, 2]) if (a[j]?.palpite != null && a[j].palpite === a[j === 1 ? 2 : 1]?.eu) pts[j]++
+    if (f.tipo === 'termo') for (const j of [1, 2]) pts[j] = Math.min(LIMITE, pts[j] + (a[j]?.v || 0))
   })
   return { pts }
 }
@@ -471,48 +553,58 @@ function placarQuiz(resp) {
 function frase(pct) {
   if (pct >= 90) return 'Vocês praticamente dividem o mesmo cérebro. Assustador, no melhor sentido.'
   if (pct >= 75) return 'Vocês se conhecem de verdade. Dá pra ver nos detalhes.'
-  if (pct >= 55) return 'Conhecem bastante, mas ainda tem coisa pra descobrir. Ótima desculpa pra mais um encontro.'
+  if (pct >= 55) return 'Conhecem bastante, mas ainda tem coisa pra descobrir. Ótima desculpa pra passar mais tempo juntos.'
   if (pct >= 35) return 'Metade é intuição, metade é chute. O resto vocês aprendem juntos.'
-  return 'Tá na cara que vocês precisam conversar mais. De preferência num jantar.'
+  return 'Tá na cara que vocês precisam conversar mais. De preferência com comida na mesa.'
 }
 
 // ------------------------------------------------------------ telas
 const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','))
 
+// Faixa no alto de toda tela em que se responde: diz sobre quem é e o que fazer.
+// Azul é sempre sobre você, vinho é sempre sobre o outro.
+function faixa(quem, fazer, rotulo) {
+  const titulo = rotulo || { eu: 'Sobre você', outro: `Sobre ${esc(nome(outro()))}`, dois: 'Sobre vocês dois' }[quem]
+  return `<p class="faixa f-${quem}"><b>${titulo}</b><span>${fazer}</span></p>`
+}
+
 function cabecalho(f, st) {
-  const marca = f?.rodada
-    ? `<span>Rodada ${f.rodada}${f.n ? ` · ${f.n}/${f.de}` : ''}</span>`
-    : f?.titulo ? `<span>${f.titulo} · ${f.n}/${f.de}</span>` : '<span>Para dois</span>'
-  const pts = st?.ev ? placar(st.resp, st.ev.i).pts : null
+  const marca = f?.rodada ? `Rodada ${f.rodada}` : f?.titulo || (fases.jogo && st?.ev ? JOGOS[fases.jogo.tipo].nome : '')
+  const pts = st?.ev && f?.tipo !== 'final' ? placar(st.resp, st.ev.i).pts : null
   const comRelogio = f && f.dur && !['contagem', 'reflexo', 'parou'].includes(f.tipo)
+  const n = chat.novas()
+  const cor = (j) => `<span class="pt ${j === eu() ? 'meu' : 'dele'}">${esc(nome(j))} <b>${fmt(pts[j])}</b></span>`
   return `
     <header class="topo">
-      <a class="logo" href="#" data-acao="inicio">Quem conhece quem<span class="ponto">.</span></a>
-      <div class="meta">${marca}${sessao ? `<span class="cod">${esc(sessao.codigo)}</span>` : ''}</div>
+      ${marca ? `<p class="onde"><b>${esc(marca)}</b>${f?.n ? `<span>${f.n} de ${f.de}</span>` : ''}</p>` : '<a class="logo" href="#" data-acao="inicio">Quem conhece quem<span class="ponto">.</span></a>'}
+      ${dados?.sala?.jogador2 ? `<div class="acoes-topo"><button data-acao="conversa" class="bt-topo">Conversa<b data-novas ${n ? '' : 'hidden'}>${n}</b></button><button data-acao="menu" class="bt-topo">Menu</button></div>` : ''}
     </header>
     ${comRelogio ? `<div class="relogio ${ehPergunta(f) ? 'pergunta' : ''}" style="--p:1"><i></i><b></b></div>` : ''}
-    ${pts ? `<div class="placar-mini"><span>${esc(nome(1))} <b>${fmt(pts[1])}</b></span><span>${esc(nome(2))} <b>${fmt(pts[2])}</b></span></div>` : ''}`
+    ${pts ? `<div class="placar-mini">${cor(1)}${cor(2)}</div>` : ''}`
 }
 
 function telaInicio() {
   const cod = new URLSearchParams(location.search).get('sala') || ''
+  const apelido = esc(localStorage.getItem('quiz-casal:nome') || '')
   return `
     <section class="tela inicio">
-      <p class="sobretitulo">Edição para dois</p>
       <h1>Quem conhece <em>quem</em>?</h1>
-      <p class="lead">${Object.keys(JOGOS).length} jogos pra disputar com quem você acha que conhece. Cada um no seu celular, ao vivo.</p>
-
+      <p class="lead">${jogosDoModo('casal').length} jogos pra duas pessoas, cada uma no seu celular, ao vivo.</p>
       <div class="colunas">
         <form class="bloco" data-form="criar" ${cod ? 'hidden' : ''}>
-          <h2><span class="num">I.</span> Criar uma sala</h2>
-          <label>Seu apelido<input name="nome" maxlength="30" autocomplete="nickname" placeholder="Ex.: Pedro" required></label>
-          <button class="btn">Criar sala</button>
+          <h2>Criar uma sala</h2>
+          <fieldset class="modos"><legend>Quem vai jogar?</legend>
+            <label><input type="radio" name="modo" value="casal" checked><span><b>Casal</b><small>Com ciúme e romance</small></span></label>
+            <label><input type="radio" name="modo" value="amigos"><span><b>Amigos</b><small>Com treta e zoeira</small></span></label>
+          </fieldset>
+          <label>Seu apelido<input name="nome" maxlength="30" autocomplete="nickname" value="${apelido}" required></label>
+          <button class="btn largo">Criar sala</button>
         </form>
         <form class="bloco" data-form="entrar">
-          <h2><span class="num">${cod ? 'I.' : 'II.'}</span> Entrar numa sala</h2>
+          <h2>${cod ? 'Entrar na sala' : 'Já tenho um código'}</h2>
           <label>Código<input name="codigo" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="LUA7" value="${esc(cod)}" required class="codigo-input"></label>
-          <label>Seu apelido<input name="nome" maxlength="30" autocomplete="nickname" placeholder="Como você quer aparecer" required></label>
-          <button class="btn">Entrar</button>
+          <label>Seu apelido<input name="nome" maxlength="30" autocomplete="nickname" value="${apelido}" required></label>
+          <button class="btn largo ${cod ? '' : 'fantasma'}">Entrar</button>
           ${cod ? '<a href="#" class="link" data-acao="ver-criar">Prefiro criar uma sala nova</a>' : ''}
         </form>
       </div>
@@ -526,17 +618,16 @@ function telaEspera() {
   const link = `${location.origin}${location.pathname}?sala=${sessao.codigo}`
   return `
     <section class="tela">
-      <p class="sobretitulo">Sala criada</p>
-      <h1>Manda esse código pro seu amor.</h1>
+      <p class="sobretitulo">Sala criada · modo ${modo() === 'amigos' ? 'amigos' : 'casal'}</p>
+      <h1>Mande este código pra quem vai jogar com você</h1>
       <div class="codigo-grande">${esc(sessao.codigo).split('').map((c) => `<span>${c}</span>`).join('')}</div>
       <p class="espera"><span class="pulso"></span> Esperando a outra pessoa entrar</p>
-      <div class="acoes">
-        <button class="btn" data-acao="compartilhar" data-link="${esc(link)}">Enviar convite</button>
-        <button class="btn fantasma" data-acao="sair">Cancelar</button>
+      <div class="pe">
+        <button class="btn largo" data-acao="compartilhar" data-link="${esc(link)}">Enviar convite</button>
+        <button class="link" data-acao="sair">Cancelar</button>
       </div>
     </section>`
 }
-
 
 function telaSalaSumiu() {
   return `<section class="tela"><h1>Essa sala não existe mais.</h1><p class="lead">Talvez o código esteja errado ou a sala foi apagada.</p><button class="btn" data-acao="sair">Voltar ao início</button></section>`
@@ -544,38 +635,40 @@ function telaSalaSumiu() {
 
 function telaPronto(st) {
   if (dados.sala.perguntas?.proximos?.length) return '<section class="tela"><p class="espera"><span class="pulso"></span> Preparando o próximo</p></section>'
-  return telaVotacao(st, { esc, nome, eu, outro, placar: linhaNoite(noite()) })
+  return telaVotacao(st, { esc, nome, eu, outro, placar: linhaNoite(noite()), jogos: jogosDoModo(modo()) })
 }
 
 function telaContagem() {
   return `<section class="tela contagem"><p class="sobretitulo">Valendo</p><p class="contagem-num">3</p></section>`
 }
 
+const listaRegras = (l) => `<ol class="regras">${l.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>`
 function telaIntro(f) {
   const r = RODADAS[f.rodada]
   return `
     <section class="tela intro">
       <p class="sobretitulo">Rodada ${f.rodada} de 3</p>
-      <h1 class="grande">${r.nome}</h1>
-      <p class="lead">${esc(r.texto(nome(outro())))}</p>
+      <h1>${r.nome}</h1>
+      ${listaRegras(r.regras(nome(outro())))}
       <p class="espera"><span class="pulso"></span> Já vai começar</p>
     </section>`
 }
 
 const REGRAS = {
-  stop: (f) => `Sai uma letra e ${f.cats.length} categorias. Quem preencher tudo primeiro aperta STOP e o outro para na hora. Depois um confere as respostas do outro: resposta única vale 10, igual vale 5.`,
-  reflexo: () => 'A tela fica cinza. Em algum momento ela fica vermelha: toque o mais rápido que puder. Se tocar antes, queimou a largada.',
-  ciume: () => `Aparece uma situação sobre a outra pessoa. Cada um marca, em segredo, como se sentiria. "Reparei" enche um pouco o termômetro, "Fiquei de cara" enche mais e "Senti ciúme" estoura na hora. Quem chegar a ${CIUME.limite} primeiro perde. Vale ser honesto.`,
-  anagrama: () => 'Aparecem letras embaralhadas. Descubra a palavra e mande antes do outro. Pode errar à vontade.',
+  stop: ['Sai uma letra e seis categorias, que mudam a cada rodada.', 'Quem preencher tudo primeiro aperta STOP, e o outro para na hora.', 'Depois você confere as respostas do outro. Única vale 10, igual vale 5.'],
+  reflexo: ['A tela fica neutra. Quando ficar vermelha, toque o mais rápido que puder.', 'Cuidado: às vezes ela fica azul só pra enganar.', 'Tocou antes da hora, queimou.'],
+  ciume: ['Aparece uma situação com o outro. Marque, em segredo, como você se sentiria.', '"Reparei" enche um pouco o termômetro, "Fiquei de cara" enche mais e "Senti ciúme" estoura na hora.', `Quem chegar a ${LIMITE} primeiro perde. Vale ser honesto.`],
+  treta: ['Aparece uma situação com o outro. Marque, em segredo, como você reagiria.', '"Respirei fundo" enche um pouco o termômetro, "Fechei a cara" enche mais e "Deu treta" estoura na hora.', `Quem chegar a ${LIMITE} primeiro perde. Vale ser honesto.`],
+  anagrama: ['Aparecem letras embaralhadas.', 'Descubra a palavra e mande antes do outro.', 'Pode errar à vontade.'],
+  dilema: ['Aparecem duas opções. Primeiro, marque a que você prefere.', 'Depois, adivinhe qual o outro marcou.', 'Acertou, 1 ponto.'],
 }
-function telaIntroJogo(f) {
+function telaIntroJogo() {
   const j = fases.jogo.tipo
-  const prox = fases.find((x) => x.titulo)
   return `
     <section class="tela intro">
       <p class="sobretitulo">Como funciona</p>
-      <h1 class="grande">${JOGOS[j].nome}</h1>
-      <p class="lead">${esc((REGRAS_NOVOS[j] || REGRAS[j](prox)))}</p>
+      <h1>${JOGOS[j].nome}</h1>
+      ${listaRegras(REGRAS_NOVOS[j] || REGRAS[j])}
       <p class="espera"><span class="pulso"></span> Já vai começar</p>
     </section>`
 }
@@ -587,9 +680,8 @@ function formStop(f, i) {
     <section class="tela stop">
       <div class="letra-stop"><span>Letra</span><b>${f.letra}</b></div>
       <form data-form="stop" data-i="${i}" autocomplete="off">
-        ${f.cats.map((c, n) => `<label>${esc(c)}<input name="c${n}" data-cat="${n}" value="${esc(r[n] || '')}" autocapitalize="sentences" spellcheck="false" placeholder="${f.letra}..."></label>`).join('')}
-        <button class="btn stop-btn" data-acao="stop" disabled>Stop!</button>
-        <p class="contexto">O botão libera quando todas estiverem preenchidas.</p>
+        ${f.cats.map((c, n) => `<label><span>${esc(c)}</span><input name="c${n}" data-cat="${n}" value="${esc(r[n] || '')}" autocapitalize="sentences" spellcheck="false" placeholder="${f.letra}..."></label>`).join('')}
+        <div class="pe"><button class="btn stop-btn largo" data-acao="stop" ${f.cats.every((_, n) => (r[n] || '').trim()) ? '' : 'disabled'}>Stop!</button></div>
       </form>
     </section>`
 }
@@ -611,9 +703,8 @@ function formStopNota(f, i, st) {
   const marcas = validasAtuais(f, st)
   return `
     <section class="tela">
-      <p class="sobretitulo">Letra ${f.letra} · confere as respostas de ${esc(nome(outro()))}</p>
-      <h1 class="pergunta">Vale ou não vale?</h1>
-      <p class="contexto">Toque na resposta pra marcar se vale. Já deixei marcado o que começa com ${f.letra}.</p>
+      ${faixa('neutro', 'Toque no que não vale', `Confira as respostas de ${esc(nome(outro()))}`)}
+      <p class="contexto">O que começa com ${f.letra} já está marcado como vale.</p>
       <table class="tabela stop-tabela">
         <thead><tr><th></th><th>Você</th><th>${esc(nome(outro()))}</th></tr></thead>
         <tbody>${f.cats.map((c, n) => {
@@ -623,7 +714,7 @@ function formStopNota(f, i, st) {
             : '<span class="vazio">em branco</span>'}</td></tr>`
         }).join('')}</tbody>
       </table>
-      <button class="btn" data-acao="confirmar-stop">Confirmar</button>
+      <div class="pe"><button class="btn largo" data-acao="confirmar-stop">Conferido</button></div>
     </section>`
 }
 function revelaStop(iv, st) {
@@ -644,7 +735,7 @@ function revelaStop(iv, st) {
 }
 
 // ---------- Mão rápida
-let reflexoTimer = null
+let reflexoTimer = null, iscaTimer = null
 let reflexoInicio = 0
 function telaReflexo(f, i, st) {
   const minha = st.resp[i]?.[eu()]
@@ -666,8 +757,18 @@ function armarReflexo(f, i, st) {
   const alvo = app.querySelector('.alvo')
   if (!alvo) return
   const falta = st.ev.desde + f.espera - agora()
+  clearTimeout(iscaTimer)
+  if (f.isca != null) {
+    iscaTimer = setTimeout(() => {
+      if (alvo.dataset.feito) return
+      alvo.classList.add('isca')
+      alvo.querySelector('span').textContent = 'Ainda não'
+      setTimeout(() => { if (alvo.classList.contains('isca') && !alvo.dataset.feito) { alvo.classList.remove('isca'); alvo.querySelector('span').textContent = 'Espera...' } }, 700)
+    }, Math.max(0, st.ev.desde + f.isca - agora()))
+  }
   reflexoTimer = setTimeout(() => {
     reflexoInicio = performance.now()
+    alvo.classList.remove('isca')
     alvo.classList.add('ja')
     alvo.querySelector('span').textContent = 'Agora!'
   }, Math.max(0, falta))
@@ -683,29 +784,29 @@ function revelaReflexo(f, a) {
     </div>`
 }
 
-// ---------- Termômetro do ciúme
+// ---------- Termômetros (ciúme e treta)
 function barraTermo(v) {
-  const n = Math.min(CIUME.limite, v)
-  return `<span class="termo">${Array.from({ length: CIUME.limite }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`
+  const n = Math.min(LIMITE, v)
+  return `<span class="termo">${Array.from({ length: LIMITE }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`
 }
 function termometros(t) {
-  return `<div class="termos">${[1, 2].map((j) => `<div><p class="quem">${esc(nome(j))}${j === eu() ? ' (você)' : ''}</p>${barraTermo(t[j])}<small>${t[j]}/${CIUME.limite}</small></div>`).join('')}</div>`
+  return `<div class="termos">${[1, 2].map((j) => `<div><p class="quem">${esc(nome(j))}${j === eu() ? ' (você)' : ''}</p>${barraTermo(t[j])}<small>${t[j]}/${LIMITE}</small></div>`).join('')}</div>`
 }
-function formCiume(f, i, st) {
+function formTermo(f, i, st) {
   const t = termometro(st.resp, i - 1)
   return `
     <section class="tela">
-      <p class="sobretitulo">Carta ${f.n} · só você vê o que marcar</p>
-      <h1 class="pergunta">E se ${esc(nome(outro()))} ${esc(f.s)}</h1>
-      <ol class="opcoes reacoes">${REACOES.map((r) => `<li><button type="button" class="opcao ${r.v === 10 ? 'explode' : ''}" data-escolha="ciume" data-valor="${r.v}"><span class="letra">${r.v === 10 ? '!' : '+' + r.v}</span>${r.t}</button></li>`).join('')}</ol>
+      ${faixa('eu', 'Marque em segredo', 'Como você se sentiria?')}
+      <h1 class="pergunta">E se <em>${esc(nome(outro()))}</em> ${esc(f.s)}</h1>
       ${termometros(t)}
+      <ol class="opcoes reacoes">${TERMO[fases.jogo.tipo].reacoes.map((r) => `<li><button type="button" class="opcao ${r.v === 10 ? 'explode' : ''}" data-escolha="termo" data-valor="${r.v}"><span class="letra">${r.v === 10 ? '!' : '+' + r.v}</span>${r.t}</button></li>`).join('')}</ol>
     </section>`
 }
-function revelaCiume(f, i, st) {
+function revelaTermo(f, i, st) {
   const a = st.resp[i] || {}
   const t = termometro(st.resp, i)
-  const rot = (j) => (a[j] ? REACOES.find((r) => r.v === a[j].v)?.t : 'não respondeu')
-  const estourou = [1, 2].filter((j) => t[j] >= CIUME.limite)
+  const rot = (j) => (a[j] ? TERMO[fases.jogo.tipo].reacoes.find((r) => r.v === a[j].v)?.t : 'não respondeu')
+  const estourou = [1, 2].filter((j) => t[j] >= LIMITE)
   return `
     <p class="contexto">E se... ${esc(f.s)}</p>
     <div class="lado-a-lado">
@@ -723,7 +824,7 @@ function formAnagrama(f, i, st) {
   if (minha?.ok) {
     return `
       <section class="tela">
-        <p class="sobretitulo">Achou</p>
+        <p class="veredito-grande ok">Achou!</p>
         <div class="anagrama">${letras}</div>
         <h1 class="pergunta">${esc(f.w.p)}.</h1>
         <p class="espera"><span class="pulso"></span> ${st.resp[i]?.[outro()]?.ok ? '' : `Esperando ${esc(nome(outro()))}`}</p>
@@ -731,12 +832,12 @@ function formAnagrama(f, i, st) {
   }
   return `
     <section class="tela">
-      <p class="sobretitulo">Que palavra é essa?</p>
+      ${faixa('neutro', 'Mande antes do outro', 'Que palavra é essa?')}
       <div class="anagrama">${letras}</div>
-      ${st.resp[i]?.[outro()]?.ok ? `<p class="contexto alerta">${esc(nome(outro()))} já achou. Ainda dá pra empatar a honra.</p>` : ''}
-      <form data-form="anagrama" data-i="${i}" autocomplete="off">
-        <input name="palpite" autocapitalize="characters" spellcheck="false" placeholder="Digita aqui" class="codigo-input">
-        <p class="erro dica"></p>
+      <p class="contexto alerta" data-ja-achou hidden>${esc(nome(outro()))} já achou.</p>
+      <p class="erro dica"></p>
+      <form data-form="anagrama" data-i="${i}" autocomplete="off" class="chute pe">
+        <input name="palpite" autocapitalize="characters" spellcheck="false" enterkeyhint="send" placeholder="A palavra" aria-label="A palavra">
         <button class="btn">Mandar</button>
       </form>
     </section>`
@@ -755,6 +856,7 @@ function revelaAnagrama(f, a, desde) {
 }
 
 function opcoes(lista, campo, sel) {
+  if (lista.length === 2) return `<div class="duelo">${lista.map((t, i) => `<button type="button" class="opcao grande" data-escolha="${campo}" data-valor="${i}">${esc(t)}</button>`).join('<span class="ou">ou</span>')}</div>`
   return `<ol class="opcoes">${lista
     .map((t, i) => `<li><button type="button" class="opcao ${sel === i ? 'on' : ''}" data-escolha="${campo}" data-valor="${i}"><span class="letra">${'abcd'[i]}</span>${esc(t)}</button></li>`)
     .join('')}</ol>`
@@ -765,17 +867,16 @@ function formConhece(f, minha) {
   if (minha?.eu === undefined) {
     return `
       <section class="tela">
-        <p class="sobretitulo">Parte 1 de 2 · Sobre você</p>
-        <h1 class="pergunta">${esc(q.texto)}</h1>
-        <p class="contexto">Responde por você. Depois você tenta adivinhar o que ${esc(nome(outro()))} marcou.</p>
+        ${faixa('eu', 'Marque a sua resposta')}
+        <h1 class="pergunta">${esc(q.voce)}</h1>
         ${opcoes(q.opcoes, 'eu')}
       </section>`
   }
   return `
     <section class="tela">
-      <p class="sobretitulo">Parte 2 de 2 · Adivinha</p>
-      <h1 class="pergunta">E ${esc(nome(outro()))}, o que marcou sobre si?</h1>
-      <p class="contexto">“${esc(q.texto)}” Você marcou: <b>${esc(q.opcoes[minha.eu])}</b></p>
+      ${faixa('outro', `Adivinhe o que ${esc(nome(outro()))} marcou`)}
+      <h1 class="pergunta">${esc(comNome(q.dele, outro()))}</h1>
+      <p class="contexto">Você, sobre você, marcou: <b>${esc(q.opcoes[minha.eu])}</b></p>
       ${opcoes(q.opcoes, 'palpite')}
     </section>`
 }
@@ -783,12 +884,12 @@ function formConhece(f, minha) {
 function formEuVoce(f) {
   return `
     <section class="tela">
-      <p class="sobretitulo">Eu ou você?</p>
+      ${faixa('dois', 'Aponte uma pessoa')}
       <h1 class="pergunta">${esc(f.q.texto)}</h1>
       <div class="duelo">
-        <button class="opcao grande" data-escolha="voto" data-valor="${eu()}">Eu<small>${esc(nome(eu()))}</small></button>
+        <button class="opcao grande" data-escolha="voto" data-valor="${eu()}">${esc(nome(eu()))}<small>você</small></button>
         <span class="ou">ou</span>
-        <button class="opcao grande" data-escolha="voto" data-valor="${outro()}">Você<small>${esc(nome(outro()))}</small></button>
+        <button class="opcao grande" data-escolha="voto" data-valor="${outro()}">${esc(nome(outro()))}<small>quem joga com você</small></button>
       </div>
     </section>`
 }
@@ -796,11 +897,11 @@ function formEuVoce(f) {
 function formMemoria(f) {
   return `
     <section class="tela">
-      <p class="sobretitulo">Memórias</p>
-      <h1 class="pergunta">${esc(f.q.texto)}</h1>
-      <form data-form="memoria">
-        <textarea name="texto" rows="3" maxlength="200" placeholder="Escreve o que você lembra" required></textarea>
-        <button class="btn">Guardar resposta</button>
+      ${faixa(f.q.texto.includes('{o}') ? 'outro' : 'dois', 'Escreva o que você lembra')}
+      <h1 class="pergunta">${esc(comNome(f.q.texto, outro()))}</h1>
+      <form data-form="memoria" class="pe">
+        <textarea name="texto" rows="2" maxlength="200" placeholder="Sua lembrança" aria-label="Sua lembrança" required></textarea>
+        <button class="btn largo">Guardar resposta</button>
       </form>
     </section>`
 }
@@ -811,13 +912,12 @@ function formNota(f, resp) {
   const a = resp[f.ref]
   return `
     <section class="tela">
-      <p class="sobretitulo">Memórias · dá a nota</p>
-      <h1 class="pergunta">${esc(f.q.texto)}</h1>
+      ${faixa('neutro', 'Você decide se está certa', `Resposta de ${esc(nome(outro()))}`)}
+      <h1 class="pergunta menor">${esc(comNome(f.q.texto, eu()))}</h1>
       <div class="lado-a-lado">
-        <div><p class="quem">Você escreveu</p><p class="citacao">${textoDe(a, eu())}</p></div>
         <div><p class="quem">${esc(nome(outro()))} escreveu</p><p class="citacao destaque">${textoDe(a, outro())}</p></div>
+        <div><p class="quem">Você escreveu</p><p class="citacao">${textoDe(a, eu())}</p></div>
       </div>
-      <p class="contexto">E aí, ${esc(nome(outro()))} acertou?</p>
       <div class="notas">
         <button class="opcao" data-escolha="nota" data-valor="1">Acertou</button>
         <button class="opcao" data-escolha="nota" data-valor="0.5">Quase</button>
@@ -831,7 +931,7 @@ function telaAguardando(f) {
     <section class="tela">
       <p class="sobretitulo">${f.tipo === 'nota' ? 'Nota dada' : 'Resposta guardada'}</p>
       <h1 class="pergunta">Agora é com ${esc(nome(outro()))}.</h1>
-      <p class="espera"><span class="pulso"></span> Quando responder, ou o tempo acabar, os dois veem o resultado juntos.</p>
+      <p class="espera"><span class="pulso"></span> O resultado aparece pros dois ao mesmo tempo.</p>
     </section>`
 }
 
@@ -843,15 +943,15 @@ function revelaConhece(f, a) {
   const op = (v) => (v == null ? sem : esc(q.opcoes[v]))
   const linha = (j) => {
     const o = j === 1 ? 2 : 1
-    const chute = a[j]?.palpite
+    const chute = a[o]?.palpite
     return `
       <div class="card">
-        <p class="quem">${esc(nome(j))}${j === eu() ? ' (você)' : ''}</p>
-        <p class="pequeno">Sobre si</p><p class="citacao">${op(a[j]?.eu)}</p>
-        <p class="pequeno">Chute sobre ${esc(nome(o))}</p><p class="citacao">${op(chute)} ${chute != null ? veredito(chute === a[o]?.eu) : ''}</p>
+        <p class="quem">${esc(nome(j))} respondeu</p>
+        <p class="citacao">${op(a[j]?.eu)}</p>
+        <p class="pequeno">${esc(nome(o))} achou que seria</p><p class="citacao ${chute != null && chute === a[j]?.eu ? 'destaque' : ''}">${op(chute)} ${chute != null ? veredito(chute === a[j]?.eu) : ''}</p>
       </div>`
   }
-  return `<h1 class="pergunta">${esc(q.texto)}</h1><div class="lado-a-lado">${linha(eu())}${linha(outro())}</div>`
+  return `<h1 class="pergunta menor">${f.titulo ? q.opcoes.map(esc).join(' ou ') + '?' : esc(q.voce)}</h1><div class="lado-a-lado">${linha(eu())}${linha(outro())}</div>`
 }
 
 function revelaEuVoce(f, a) {
@@ -866,14 +966,14 @@ function revelaEuVoce(f, a) {
     <p class="resultado">${bateu
       ? `Os dois apontaram <em>${esc(nome(v1))}</em>.`
       : `Você disse <em>${esc(nome(a[eu()].voto))}</em>, ${esc(nome(outro()))} disse <em>${esc(nome(a[outro()].voto))}</em>.`}</p>
-    <p class="veredito-grande ${bateu ? 'ok' : 'nao'}">${bateu ? 'Bateu.' : 'Não bateu. Conversem.'}</p>`
+    <p class="veredito-grande ${bateu ? 'ok' : 'nao'}">${bateu ? 'Bateu.' : 'Não bateu.'}</p>`
 }
 
 function revelaNota(f, a) {
   const rotulo = (n) => (n == null ? 'não deu nota a tempo' : n === 1 ? 'acertou' : n === 0.5 ? 'quase acertou' : 'errou feio')
   const dele = a[outro()]?.nota, minha = a[eu()]?.nota
   return `
-    <h1 class="pergunta">${esc(f.q.texto)}</h1>
+    <h1 class="pergunta menor">${esc(comNome(f.q.texto, outro()))}</h1>
     <div class="lado-a-lado">
       <div class="card"><p class="quem">Pra você</p><p class="citacao">${dele == null ? `${esc(nome(outro()))} não deu nota a tempo.` : `${esc(nome(outro()))} disse que você <em>${rotulo(dele)}</em>.`}</p></div>
       <div class="card"><p class="quem">Pra ${esc(nome(outro()))}</p><p class="citacao">${minha == null ? 'Você não deu nota a tempo.' : `Você disse que ${esc(nome(outro()))} <em>${rotulo(minha)}</em>.`}</p></div>
@@ -890,7 +990,7 @@ function telaRevela(f, st) {
     : base.tipo === 'stopnota' ? revelaStop(f.ref, st)
     : base.tipo === 'reflexo' ? revelaReflexo(base, a)
     : ehNovo(base) ? novos.revela(base, f.ref, st)
-    : base.tipo === 'ciume' ? revelaCiume(base, f.ref, st)
+    : base.tipo === 'termo' ? revelaTermo(base, f.ref, st)
     : revelaAnagrama(base, a, st.inicio[f.ref])
   return `
     <section class="tela revela">
@@ -902,7 +1002,7 @@ function telaRevela(f, st) {
 
 function telaFinal(st) {
   if (fases.jogo.tipo === 'quiz') return telaFinalQuiz(st)
-  if (fases.jogo.tipo === 'ciume') return telaFinalCiume(st)
+  if (ehTermo(fases.jogo.tipo)) return telaFinalTermo(st)
   const { pts } = placar(st.resp)
   const v = pts[1] === pts[2] ? null : pts[1] > pts[2] ? 1 : 2
   const nomeJogo = JOGOS[fases.jogo.tipo].nome
@@ -917,7 +1017,7 @@ function telaFinal(st) {
         <p class="lead">${n >= de * 0.7 ? 'Isso já é telepatia.' : n >= de * 0.35 ? 'Tem sintonia aí. Mais uns anos e terminam a frase um do outro.' : 'Dizem que os opostos se atraem.'}</p>
       </section>`
   }
-  const unid = ['stop', 'cinco', 'desenho', 'mentira'].includes(fases.jogo.tipo) ? 'pontos' : 'de ' + fases.filter((f) => f.titulo && f.tipo !== 'revela' && f.tipo !== 'parou' && f.tipo !== 'stopnota').length
+  const unid = (n) => (n === 1 ? 'ponto' : 'pontos')
   return `
     <section class="tela final">
       <p class="sobretitulo">${nomeJogo} · resultado</p>
@@ -925,28 +1025,30 @@ function telaFinal(st) {
       ${v ? `<p class="pct nome-vencedor">${esc(nome(v))}</p>` : ''}
       <table class="tabela">
         <tbody>
-          <tr class="total"><td>${esc(nome(1))}</td><td>${fmt(pts[1])} ${unid}</td></tr>
-          <tr class="total"><td>${esc(nome(2))}</td><td>${fmt(pts[2])} ${unid}</td></tr>
+          <tr class="total"><td>${esc(nome(1))}</td><td>${fmt(pts[1])} ${unid(pts[1])}</td></tr>
+          <tr class="total"><td>${esc(nome(2))}</td><td>${fmt(pts[2])} ${unid(pts[2])}</td></tr>
         </tbody>
       </table>
       <p class="resultado">${v ? `${esc(nome(v === 1 ? 2 : 1))}, ainda dá tempo de virar essa noite.` : 'Ninguém pode se gabar. Ainda.'}</p>
     </section>`
 }
 
-function telaFinalCiume(st) {
+function telaFinalTermo(st) {
   const e = quemEstourou(st.resp)
   const t = termometro(st.resp, fases.length)
+  const treta = fases.jogo.tipo === 'treta'
   const perdeu = e?.quem.length === 1 ? e.quem[0] : null
-  const titulo = !e ? 'Ninguém estourou' : perdeu ? `${esc(nome(perdeu))} sentiu ciúme primeiro` : 'Os dois estouraram juntos'
+  const venceu = perdeu === 1 ? 2 : 1
+  const titulo = !e ? 'Ninguém estourou' : perdeu ? `${esc(nome(perdeu))} ${treta ? 'perdeu a paciência primeiro' : 'sentiu ciúme primeiro'}` : 'Os dois estouraram juntos'
   const texto = !e
-    ? 'Vinte situações e ninguém se abalou. Ou vocês são muito seguros, ou muito bons de mentira.'
+    ? 'Nenhuma situação abalou vocês. Ou é muita paz, ou é muita mentira.'
     : perdeu
-      ? `${esc(nome(perdeu === 1 ? 2 : 1))} venceu na frieza. ${esc(nome(perdeu))}, pelo menos agora a gente sabe que você se importa.`
-      : 'Empate no ciúme. Combina mais com vocês do que admitem.'
-  const sobre = perdeu ? (perdeu === 1 ? 2 : 1) : null
+      ? `${esc(nome(venceu))} venceu na frieza. ${treta ? `${esc(nome(perdeu))}, respira.` : `${esc(nome(perdeu))}, pelo menos agora a gente sabe que você se importa.`}`
+      : treta ? 'Empate na treta. Façam as pazes.' : 'Empate no ciúme. Combina mais com vocês do que admitem.'
+  const sobre = perdeu ? venceu : null
   return `
     <section class="tela final">
-      <p class="sobretitulo">Termômetro do ciúme · resultado</p>
+      <p class="sobretitulo">${JOGOS[fases.jogo.tipo].nome} · resultado</p>
       <h1 class="frase">${titulo}</h1>
       ${e ? `<p class="contexto">A gota d'água: “E se ${sobre ? esc(nome(sobre)) : 'o outro'} ${esc(fases[e.i].s)}”</p>` : ''}
       ${termometros(t)}
@@ -970,7 +1072,7 @@ function telaFinalQuiz(st) {
           <tr><td>Quem me conhece mais</td><td>${fmt(p.porRodada[1][1])}/${p.porRodada[1].max}</td><td>${fmt(p.porRodada[1][2])}/${p.porRodada[1].max}</td></tr>
           <tr><td>Memórias</td><td>${fmt(p.porRodada[3][1])}/${p.porRodada[3].max}</td><td>${fmt(p.porRodada[3][2])}/${p.porRodada[3].max}</td></tr>
           <tr class="total"><td>Total</td><td>${fmt(a)}</td><td>${fmt(b)}</td></tr>
-          <tr><td>Eu ou você? (do casal)</td><td colspan="2">${p.porRodada[2].ok} de ${p.porRodada[2].max} bateram</td></tr>
+          <tr><td>Quem dos dois?</td><td colspan="2">${p.porRodada[2].ok} de ${p.porRodada[2].max} bateram</td></tr>
         </tbody>
       </table>
       <p class="resultado">${vencedor ? `<em>${esc(nome(vencedor))}</em> conhece mais. ${esc(nome(vencedor === 1 ? 2 : 1))} vai ter que estudar.` : 'Empate. Nenhum dos dois pode se gabar.'}</p>
@@ -979,25 +1081,62 @@ function telaFinalQuiz(st) {
 
 // barra de baixo: recomeçar com o ok dos dois
 function barra(st, final) {
-  if (!dados?.sala?.jogador2 || (!st.ev && !final)) return ['', '']
-  const v = st.votos
+  if (!dados?.sala?.jogador2 || !st.ev) return ['', '']
+  const v = st.votos, meu = v[eu()], dele = v[outro()]
   const o = esc(nome(outro()))
-  const prox = final && st.fila.length ? JOGOS[st.fila[0]].nome : ''
-  const rotulo = v[eu()] === 'proximo' ? 'próximo jogo' : 'voltar pro menu'
-  const pedido = v[outro()] === 'proximo' ? `jogar ${prox}` : final ? 'escolher outro jogo' : 'encerrar e voltar pro menu'
-  if (v[eu()] && !v[outro()])
-    return [`e${final}`, `<div class="barra"><p><span class="pulso"></span> Pedido de ${rotulo} enviado. Esperando ${o} topar.</p><button class="link" data-acao="recomecar-nao">Cancelar</button></div>`]
-  if (v[outro()] && !v[eu()])
-    return [`o${final}`, `<div class="barra alerta"><p>${o} quer ${pedido}. Topa?</p><div><button class="btn" data-acao="recomecar-sim" data-modo="${v[outro()]}">Topo</button><button class="btn fantasma" data-acao="recomecar-nao">${final ? 'Agora não' : 'Continuar jogando'}</button></div></div>`]
-  if (v[1] && v[2]) return ['ambos', `<div class="barra"><p><span class="pulso"></span> Preparando outra partida</p></div>`]
-  return [`n${final}`, final
-    ? prox
-      ? `<div class="barra"><p class="a-seguir">A seguir: <b>${prox}</b></p><button class="btn" data-acao="recomecar-sim" data-modo="proximo">Próximo jogo</button><button class="link" data-acao="recomecar-sim">Menu</button></div>`
-      : `<div class="barra"><button class="btn" data-acao="recomecar-sim">Escolher outro jogo</button><button class="link" data-acao="sair">Sair</button></div>`
-    : `<div class="barra discreta"><button class="link" data-acao="recomecar-sim">Encerrar e voltar pro menu</button></div>`]
+  const prox = st.fila.length ? JOGOS[st.fila[0]].nome : ''
+  const oQue = (m) => ({ proximo: `jogar ${prox}`, denovo: `jogar ${JOGOS[fases.jogo.tipo].nome} de novo`, sequencia: 'repetir a mesma sequência', menu: final ? 'escolher outros jogos' : 'encerrar este jogo' }[m] || 'mudar de jogo')
+  if (meu && meu === dele) return ['ambos', `<div class="barra"><p class="espera"><span class="pulso"></span> Preparando</p></div>`]
+  if (dele) return [`o${final}${dele}${meu}`, `<div class="barra alerta"><p><b>${o} quer ${oQue(dele)}.</b>${meu ? ` Você pediu pra ${oQue(meu)}.` : ''} Vamos?</p><div class="par"><button class="btn" data-acao="recomecar-sim" data-modo="${dele}">Vamos</button><button class="btn fantasma" data-acao="recomecar-nao">${final ? 'Agora não' : 'Continuar jogando'}</button></div></div>`]
+  if (meu) return [`e${final}${meu}`, `<div class="barra"><p class="espera"><span class="pulso"></span> Você pediu pra ${oQue(meu)}. Falta ${o} aceitar.</p><button class="link" data-acao="recomecar-nao">Cancelar</button></div>`]
+  if (!final) return ['', '']
+  const bt = (m, t, c = 'fantasma') => `<button class="btn ${c}" data-acao="recomecar-sim" data-modo="${m}">${t}</button>`
+  return ['fim', `<div class="barra">
+    ${prox ? bt('proximo', `Próximo: ${prox}`, 'largo') : bt('denovo', 'Jogar de novo', 'largo')}
+    <div class="par">${prox ? bt('denovo', 'Jogar de novo') : st.seq.length > 1 ? bt('sequencia', 'Repetir a sequência') : ''}${bt('menu', 'Escolher outros')}</div></div>`]
 }
 
+// ------------------------------------------------------------ menu da partida
+const folha = document.createElement('dialog')
+folha.className = 'folha-menu'
+document.body.append(folha)
+const semRede = document.createElement('p')
+semRede.className = 'sem-rede'
+semRede.hidden = true
+semRede.textContent = 'Internet instável. Tentando de novo...'
+document.body.append(semRede)
+function abrirMenu() {
+  const st = estado()
+  const jogando = st.ev && fases[st.ev.i]?.tipo !== 'final'
+  folha.innerHTML = `
+    <p class="sobretitulo">Sala ${esc(sessao.codigo)} · modo ${modo() === 'amigos' ? 'amigos' : 'casal'}</p>
+    <button class="btn largo" data-m="voltar">${jogando ? 'Continuar jogando' : 'Voltar'}</button>
+    ${jogando ? `<button class="btn largo fantasma" data-m="encerrar">Encerrar este jogo</button><p class="contexto">${esc(nome(outro()))} precisa aceitar. Depois vocês votam em outros jogos.</p>` : ''}
+    <button class="link" data-m="sair">Sair da sala</button>`
+  folha.showModal()
+}
+folha.addEventListener('click', (ev) => {
+  const m = ev.target.dataset.m
+  if (ev.target === folha || m === 'voltar') return folha.close()
+  if (m === 'encerrar') { folha.close(); votar(true) }
+  if (m === 'sair') {
+    if (ev.target.dataset.certeza) { folha.close(); sair() }
+    else { ev.target.dataset.certeza = '1'; ev.target.textContent = 'Toque de novo pra sair da sala' }
+  }
+})
+// o botão voltar do celular fecha a conversa ou abre o menu, em vez de sair do jogo
+function segurarVolta() { if (sessao && !history.state?.jogo) history.pushState({ jogo: 1 }, '', location.href) }
+addEventListener('popstate', () => {
+  if (!sessao) return
+  history.pushState({ jogo: 1 }, '', location.href)
+  if (folha.open) folha.close()
+  else if (chat.aberto()) chat.abrir(false)
+  else abrirMenu()
+})
+
 // ------------------------------------------------------------ desenho
+// muda quando chega uma resposta atrasada, pro resultado se corrigir sozinho
+const assinatura = (a) => [1, 2].map((j) => (a?.[j] ? `${a[j]._v || 1}` : '')).join('/')
 function decidirTela() {
   if (!sessao) return ['inicio', null, telaInicio]
   if (!dados) return ['carregando', null, () => '<section class="tela"><p class="espera"><span class="pulso"></span> Abrindo a sala</p></section>']
@@ -1010,18 +1149,18 @@ function decidirTela() {
   if (!f) return ['sumiu', null, telaSalaSumiu]
   if (f.tipo === 'contagem') return [`c${i}`, f, telaContagem]
   if (f.tipo === 'intro') return [`i${i}`, f, () => telaIntro(f)]
-  if (f.tipo === 'final') return ['final', f, () => telaFinal(st).replace(/<\/section>\s*$/, linhaNoite(noiteCom(st)) + '</section>')]
+  if (f.tipo === 'final') return [`final|${JSON.stringify(placar(st.resp))}`, f, () => telaFinal(st).replace(/<\/section>\s*$/, linhaNoite(noiteCom(st)) + '</section>')]
   if (f.tipo === 'introjogo') return [`i${i}`, f, () => telaIntroJogo(f)]
-  if (f.tipo === 'revela') return [`r${i}`, f, () => telaRevela(f, st)]
+  if (f.tipo === 'revela') return [`r${i}|${assinatura(st.resp[f.ref])}`, f, () => telaRevela(f, st)]
   if (f.tipo === 'parou') return [`p${i}`, f, () => telaParou(f, st)]
   if (f.tipo === 'reflexo') return [`x${i}:${!!st.resp[i]?.[eu()]}`, f, () => telaReflexo(f, i, st)]
-  if (f.tipo === 'ciume' && !st.resp[i]?.[eu()]) return [`f${i}`, f, () => formCiume(f, i, st)]
-  if (f.tipo === 'anagrama') return [`g${i}:${!!st.resp[i]?.[eu()]?.ok}:${!!st.resp[i]?.[outro()]?.ok}`, f, () => formAnagrama(f, i, st)]
+  if (f.tipo === 'termo' && !st.resp[i]?.[eu()]) return [`f${i}`, f, () => formTermo(f, i, st)]
+  if (f.tipo === 'anagrama') return [`g${i}:${!!st.resp[i]?.[eu()]?.ok}`, f, () => formAnagrama(f, i, st)]
   if (f.tipo === 'stop') return [`s${i}`, f, () => formStop(f, i)]
   if (ehNovo(f)) {
     const [chave, espera] = novos.chave(f, i, st)
     const pronto = completo(f, st.resp[i]?.[eu()])
-    return [chave, f, () => (pronto ? espera || telaAguardando(f) : novos.tela(f, i, st))]
+    return [chave, f, () => espera || (pronto ? telaAguardando(f) : novos.tela(f, i, st))]
   }
   const minha = st.resp[i]?.[eu()]
   if (!completo(f, minha)) {
@@ -1034,20 +1173,23 @@ function decidirTela() {
   return [`a${i}`, f, () => telaAguardando(f)]
 }
 
+let anotadas = new Set() // cartas do termômetro que já apareceram de verdade
 function desenhar(forcar = false) {
   const [chave, f, fn] = decidirTela()
   const st = dados?.sala ? estado() : null
   const [cb, htmlBarra] = st ? barra(st, f?.tipo === 'final') : ['', '']
   if (forcar || chave !== chaveTela) {
-    // marcar um jogo redesenha o menu, mas não pode pular pro topo nem animar de novo
-    const mudouTela = chave !== chaveTela && !(chave.startsWith('pronto') && chave.split('|')[0] === chaveTela.split('|')[0])
+    // o que vem depois da barra vertical na chave atualiza a tela sem pular pro topo nem animar de novo
+    const mudouTela = chave.split('|')[0] !== chaveTela.split('|')[0]
+    const rolagem = app.querySelector('main')?.scrollTop || 0, rolagemPagina = scrollY
     chaveTela = chave
     rascunho = mudouTela ? {} : rascunho
     app.innerHTML = cabecalho(f, st) + `<main class="${mudouTela ? '' : 'parado'}">${fn()}</main><div id="barra"></div>`
     chaveBarra = ''
-    if (mudouTela) window.scrollTo({ top: 0 })
+    if (mudouTela) scrollTo(0, 0)
+    else { app.querySelector('main').scrollTop = rolagem; scrollTo(0, rolagemPagina) }
     // não rouba o cursor de quem está escrevendo no chat
-    if (st?.ev && !document.activeElement?.closest('#chat')) app.querySelector('main textarea, main form input')?.focus({ preventScroll: true })
+    if (st?.ev && !(chat.aberto() && celular()) && !document.activeElement?.closest('#chat')) app.querySelector('main textarea, main form input:not([type=range])')?.focus({ preventScroll: true })
     if (f && st) novos.depois(f, st.ev.i, st)
     if (mudouTela && f && ehPergunta(f) && chave[0] === 'f') navigator.vibrate?.(30)
     if (f?.tipo === 'reflexo') armarReflexo(f, st.ev.i, st)
@@ -1058,8 +1200,7 @@ function desenhar(forcar = false) {
     const el = app.querySelector('#barra')
     if (el) el.innerHTML = htmlBarra
   }
-  // o botão do chat sobe quando tem barra fixa embaixo
-  document.documentElement.style.setProperty('--barra', (app.querySelector('.barra:not(.discreta)')?.offsetHeight || 0) + 'px')
+  if (f?.tipo === 'termo' && !anotadas.has(st.ev.i)) { anotadas.add(st.ev.i); anotarUsados({ usados: { [fases.jogo.tipo]: [f.s] } }) }
   tique()
 }
 
@@ -1070,79 +1211,60 @@ function mostrarErro(msg) {
   else alert(msg)
 }
 
-async function enviar(valor) {
-  const st = estado()
-  if (!st.ev) return
-  const i = st.ev.i
-  try {
-    await backend.responder(sessao.codigo, i, eu(), valor)
-    await recarregar()
-  } catch (e) {
-    app.querySelectorAll('main button').forEach((b) => (b.disabled = false))
-    alert('Não consegui enviar. Confere a internet e tenta de novo.\n' + e.message)
-  }
+function enviar(valor) {
+  const { ev } = estado()
+  if (ev) gravar(ev.i, valor)
 }
-
-// chutes seguidos: grava um de cada vez, na ordem
-let fila = Promise.resolve()
-function salvar(i, valor) {
-  const copia = structuredClone(valor)
-  const codigo = sessao.codigo, j = eu()
-  const envio = fila.then(() => backend.responder(codigo, i, j, copia))
-  fila = envio.catch((e) => console.warn(e))
-  return envio.then(recarregar)
+function votar(quer, modoPedido = 'menu') {
+  gravar(P_RECOMECAR, { quer, modo: modoPedido })
+  if (!quer) gravar(P_RECOMECAR, { quer: false }, outro())
 }
-
-async function votar(quer, ambos = false, modo = 'menu') {
-  try {
-    await backend.responder(sessao.codigo, P_RECOMECAR, eu(), { quer, modo })
-    if (ambos) await backend.responder(sessao.codigo, P_RECOMECAR, outro(), { quer: false })
-    await recarregar()
-  } catch (e) {
-    alert('Não consegui enviar. ' + e.message)
-  }
-}
+const criarSala = (nomeLimpo, m) => backend.criarSala(nomeLimpo, { modo: m === 'amigos' ? 'amigos' : 'casal' })
 
 app.addEventListener('submit', async (ev) => {
   ev.preventDefault()
   const f = ev.target
   const d = Object.fromEntries(new FormData(f))
-  const btn = f.querySelector('button')
+  const btn = f.querySelector('.btn')
+  const deEntrada = ['criar', 'entrar'].includes(f.dataset.form)
   try {
-    btn.disabled = true
+    if (deEntrada) { btn.disabled = true; if (d.nome.trim()) localStorage.setItem('quiz-casal:nome', d.nome.trim()) }
     if (f.dataset.form === 'criar') {
       const nomeLimpo = d.nome.trim()
       if (!nomeLimpo) return
-      await conectar({ ...(await backend.criarSala(nomeLimpo, sortearPerguntas())), nome: nomeLimpo })
+      await conectar({ ...(await criarSala(nomeLimpo, d.modo)), nome: nomeLimpo })
     } else if (f.dataset.form === 'entrar') {
       const codigo = d.codigo.trim().toUpperCase()
       const nomeLimpo = d.nome.trim()
       if (!codigo || !nomeLimpo) return
       await conectar({ ...(await backend.entrarSala(codigo, nomeLimpo)), nome: nomeLimpo })
-    } else if (['cinco', 'chute', 'chutedesenho', 'fatos', 'palavra'].includes(f.dataset.form)) {
+    } else if (['cinco', 'chute', 'chutepalavra', 'fatos', 'palavra', 'dica', 'emoji', 'lista'].includes(f.dataset.form)) {
       novos.submeter(f, d)
     } else if (f.dataset.form === 'anagrama') {
       const i = Number(f.dataset.i)
       const inp = f.querySelector('input')
       if (normalizar(d.palpite).replace(/ /g, '') === normalizar(fases[i].w.p).replace(/ /g, '')) {
-        await enviar({ ok: true })
+        enviar({ ok: true })
+        navigator.vibrate?.(40)
       } else if (d.palpite.trim()) {
-        f.querySelector('.dica').textContent = 'Não é essa. Tenta de novo.'
+        app.querySelector('.dica').textContent = `${d.palpite.trim()} não é. Tente de novo.`
         inp.value = ''
         inp.classList.remove('treme'); void inp.offsetWidth; inp.classList.add('treme')
         inp.focus()
       }
     } else if (f.dataset.form === 'memoria') {
       const t = d.texto.trim()
-      const ta = f.querySelector('textarea')
-      if (t && !ta.dataset.enviado) { ta.dataset.enviado = '1'; await enviar({ texto: t }) }
+      if (t) enviar({ texto: t })
     }
   } catch (e) {
     mostrarErro(e.message)
   } finally {
-    if (btn.isConnected) btn.disabled = false
+    if (deEntrada && btn.isConnected) btn.disabled = false
   }
 })
+
+// tocar em Chutar ou Mandar não pode fechar o teclado
+app.addEventListener('mousedown', (ev) => { if (ev.target.closest('.chute .btn')) ev.preventDefault() })
 
 app.addEventListener('click', async (ev) => {
   const el = ev.target.closest('[data-acao], [data-escolha]')
@@ -1158,29 +1280,22 @@ app.addEventListener('click', async (ev) => {
     if (campo === 'palpite') return enviar({ eu: estado().resp[estado().ev.i]?.[eu()]?.eu, palpite: v })
     if (campo === 'voto') return enviar({ voto: v })
     if (campo === 'nota') return enviar({ nota: v })
-    if (campo === 'ciume') return enviar({ v })
+    if (campo === 'termo') return enviar({ v })
   }
-  if (acao === 'pronto') {
-    el.disabled = true
-    try { await backend.responder(sessao.codigo, P_PRONTO, eu(), { lista: estado().lista.join() }); await recarregar() } catch (e) { el.disabled = false; alert(e.message) }
-    return
-  }
+  if (acao === 'pronto') return gravar(P_PRONTO, { lista: estado().lista.join() })
+  if (acao === 'conversa') return chat.abrir(!chat.aberto())
+  if (acao === 'menu') return abrirMenu()
   if (acao === 'escolher' || acao === 'fechar-voto' || acao === 'reabrir-voto') {
     const { jogos, fechado } = estado().escolhas[eu()]
     const t = el.dataset.jogo
     if (acao === 'escolher' && fechado) return
-    meuVoto = acao === 'escolher'
+    return gravar(P_ESCOLHA, acao === 'escolher'
       ? { jogos: jogos.includes(t) ? jogos.filter((x) => x !== t) : [...jogos, t], fechado: false }
-      : { jogos, fechado: acao === 'fechar-voto' }
-    desenhar()
-    salvar(P_ESCOLHA, meuVoto).catch((e) => alert('Não consegui salvar o voto. ' + e.message))
-    return
+      : { jogos, fechado: acao === 'fechar-voto' })
   }
   if (acao === 'topar') {
-    meuTopa = { ...estado().topa[eu()], [el.dataset.jogo]: el.dataset.v === '1' }
-    desenhar()
-    salvar(P_TOPA, meuTopa).catch((e) => alert('Não consegui salvar a resposta. ' + e.message))
-    return
+    const { _v, ...antes } = estado().topa[eu()]
+    return gravar(P_TOPA, { ...antes, [el.dataset.jogo]: el.dataset.v === '1' })
   }
   if (acao === 'stop') {
     const st = estado()
@@ -1203,15 +1318,15 @@ app.addEventListener('click', async (ev) => {
     enviados.add(st.ev.i)
     return enviar({ validas: validasAtuais(fases[st.ev.i], st) })
   }
-  if (['desistir', 'valer', 'fim-confere', 'falso', 'cor', 'desfazer', 'limpar'].includes(acao)) return novos.clique(acao, el)
-  if (acao === 'recomecar-sim') return votar(true, false, el.dataset.modo)
-  if (acao === 'recomecar-nao') return votar(false, true)
+  if (el.dataset.i != null && novos.clique(acao, el, estado())) return
+  if (acao === 'recomecar-sim') return votar(true, el.dataset.modo)
+  if (acao === 'recomecar-nao') return votar(false)
   if (acao === 'sair') return sair()
-  if (acao === 'inicio') { if (!sessao || confirm('Sair desta partida?')) sair(); return }
+  if (acao === 'inicio') { if (!sessao) return desenhar(true); if (dados?.sala?.jogador2) return abrirMenu(); return sair() }
   if (acao === 'ver-criar') { app.querySelector('[data-form="criar"]').hidden = false; el.remove(); return }
   if (acao === 'compartilhar') {
     const link = el.dataset.link
-    const texto = `Bora ver quem conhece mais quem? Entra com o código ${sessao.codigo}: ${link}`
+    const texto = `Bora jogar? Entra com o código ${sessao.codigo}: ${link}`
     if (navigator.share) { try { await navigator.share({ text: texto }) } catch {} return }
     try { await navigator.clipboard.writeText(texto); el.textContent = 'Convite copiado' } catch { prompt('Copia e manda:', texto) }
   }
@@ -1261,10 +1376,15 @@ async function telaAcesa() {
   try { trava = await navigator.wakeLock?.request('screen') } catch {}
 }
 document.addEventListener('visibilitychange', () => { telaAcesa(); if (document.visibilityState === 'visible') recarregar() })
-app.addEventListener('pointerdown', telaAcesa)
+app.addEventListener('pointerdown', () => { telaAcesa(); segurarVolta() })
 
-const chat = criarChat({ esc })
-const novos = criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases: () => fases, redesenhar: () => desenhar(true) })
+const chat = criarChat({
+  esc,
+  aoMudarTamanho: medir,
+  aoContar(n) { const b = app.querySelector('[data-novas]'); if (b) { b.hidden = !n; b.textContent = n } },
+})
+vigiarTela(() => { if (chat.aberto()) chat.proFim() })
+const novos = criarNovos({ app, esc, nome, eu, outro, gravar, faixa, comNome, transmitir: (ev, d) => canal?.transmitir(ev, d), fases: () => fases, redesenhar: () => desenhar(true) })
 novos.ligarCanvas()
 
 // ------------------------------------------------------------ início

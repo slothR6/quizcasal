@@ -1,21 +1,26 @@
 // Jogos: Cinco coisas, Desenha aí, Duas verdades e uma mentira, Mesma palavra.
 // Cada tipo de fase diz como desenhar a tela, quando está completa e o que mandar sozinha quando o tempo acaba.
 import { parecida, normalizar } from './jogos.js'
+import { TEMPO_MAIS, REGRAS_MAIS, fasesMais, pontosMais, completoMais, acabouMais, criarMais } from './mais.js'
 
-export const TEMPO_NOVOS = { cinco: 80, chuta: 80, confere: 30, aovivo: 75, fatos: 100, achafalso: 35, palavra: 25 }
+export const TEMPO_NOVOS = { cinco: 80, chuta: 80, confere: 30, aovivo: 75, fatos: 100, achafalso: 35, palavra: 25, ...TEMPO_MAIS }
 export const TIPOS_NOVOS = Object.keys(TEMPO_NOVOS)
 const CORES = ['#1f1a17', '#7b2330', '#2f5d8a', '#c98a1b']
 const MAX_PONTOS = 4000
 
+const ehMais = (f) => f.tipo in TEMPO_MAIS
+
 export const REGRAS_NOVOS = {
-  cinco: 'Primeiro cada um escreve, em segredo, cinco coisas que são a cara do outro. Depois um tenta adivinhar o que o outro escreveu. Cada palavra certa vale 1 ponto, e palavra em branco dá o ponto de graça.',
-  desenho: 'Um recebe uma palavra e desenha. O outro vê o traço aparecendo ao vivo e vai chutando. Acertou: 2 pontos pra quem adivinhou (3 se for antes da dica) e 1 pra quem desenhou. Depois troca. Não vale escrever a palavra.',
-  mentira: 'Escreva duas verdades e uma mentira sobre você. O outro vê as três fora de ordem e aponta a falsa. Se acertar, o ponto é dele. Se errar, é seu.',
-  sintonia: 'Aparece um tema e cada um escreve a primeira palavra que vier. Se for a mesma, é ponto do casal. Nada de combinar no chat.',
+  cinco: ['Primeiro cada um escreve, em segredo, cinco coisas sobre o outro.', 'Depois você tenta adivinhar o que o outro escreveu sobre você.', 'Cada palavra certa vale 1 ponto. Palavra em branco dá o ponto de graça.'],
+  desenho: ['Um recebe uma palavra e desenha. O outro vê o traço ao vivo e chuta.', 'Quem adivinha ganha 2 pontos (3 antes da dica). Quem desenhou ganha 1.', 'Depois troca. Não vale escrever a palavra.'],
+  mentira: ['Escreva duas verdades e uma mentira sobre você.', 'Depois aponte qual das três do outro é a mentira.', 'Acertou, o ponto é seu. Errou, é de quem enganou.'],
+  sintonia: ['Aparece um tema e cada um escreve a primeira palavra que vier.', 'Se for a mesma, é ponto dos dois. Aqui vocês jogam juntos.', 'Nada de combinar na conversa.'],
+  ...REGRAS_MAIS,
 }
 
 export function fasesNovas(jogo, add, revela) {
   const c = jogo.conteudo
+  fasesMais(jogo, add, revela)
   if (jogo.tipo === 'cinco') c.temas.forEach((tema, n, a) => {
     const base = { titulo: 'Cinco', n: n + 1, de: a.length, tema }
     const e = add({ tipo: 'cinco', ...base })
@@ -53,6 +58,7 @@ function acertosCinco(f, i, resp, j) {
 
 // pontos que uma fase deu para cada um
 export function pontosNovos(f, i, resp) {
+  if (ehMais(f)) return pontosMais(f, i, resp)
   const a = resp[i] || {}
   const p = { 1: 0, 2: 0 }
   if (f.tipo === 'confere') for (const j of [1, 2]) p[j] = acertosCinco(f, i, resp, j).filter(Boolean).length
@@ -67,11 +73,12 @@ export function pontosNovos(f, i, resp) {
 const bateu = (a) => !!a[1]?.p && !!a[2]?.p && (parecida(a[1].p, a[2].p) || parecida(a[2].p, a[1].p))
 
 export function completoNovo(f, a) {
+  if (ehMais(f)) return completoMais(f, a)
   if (!a) return false
   return f.tipo === 'chuta' || f.tipo === 'aovivo' ? !!a.fim : true
 }
 // no desenho basta quem adivinha ter acertado
-export const acabouNovo = (f, a) => (f.tipo === 'aovivo' ? !!a[contra(f.artista)]?.fim : completoNovo(f, a[1]) && completoNovo(f, a[2]))
+export const acabouNovo = (f, a) => (ehMais(f) ? acabouMais(f, a) : f.tipo === 'aovivo' ? !!a[contra(f.artista)]?.fim : completoNovo(f, a[1]) && completoNovo(f, a[2]))
 
 // ------------------------------------------------------------ desenho no canvas
 function pintar(cv, tracos) {
@@ -91,13 +98,14 @@ function pintar(cv, tracos) {
   }
 }
 
-export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, redesenhar }) {
+export function criarNovos({ app, esc, nome, eu, outro, gravar, transmitir, faixa, comNome, fases, redesenhar }) {
   let meu = {} // rascunho por fase
   let enviados = new Set()
-  const umaVez = (i, valor) => { if (!enviados.has(i)) { enviados.add(i); enviar(valor) } }
-  const tema = (f) => esc(f.tema.replace('{o}', nome(outro())))
+  const umaVez = (i, valor) => { if (!enviados.has(i)) { enviados.add(i); gravar(i, valor) } }
+  // os traços do outro que chegaram direto, antes do banco: { fase: { ep, tracos } }
+  let vivo = {}
   const rascunho = (i, ini) => (meu[i] ||= ini)
-  const estadoChute = (i, st) => rascunho(i, { chutes: [...(st.resp[i]?.[eu()]?.chutes || [])], achou: { ...(st.resp[i]?.[eu()]?.achou || {}) }, ok: !!st.resp[i]?.[eu()]?.ok })
+  const estadoChute = (i, st) => rascunho(i, { chutes: [...(st.resp[i]?.[eu()]?.chutes || [])], achou: { ...(st.resp[i]?.[eu()]?.achou || {}) }, dica: false })
   const quadro = (id) => `<canvas class="quadro" width="800" height="800" ${id}></canvas>`
 
   const listaChutes = (cs, certo) => cs.map((c) => `<span class="${certo(c) ? 'certo' : ''}">${esc(c)}</span>`).join('')
@@ -111,19 +119,28 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
     }).join('')
   }
 
-  const mascaraDesenho = (f, dica) => [...f.w].map((c, n) => (/[\s-]/.test(c) ? '\u2002' : dica && n === 0 ? c : '_')).join(' ')
+  const mascara = (w, dica) => [...w].map((c, n) => (/\s/.test(c) ? '\u2002' : /[\p{L}\d]/u.test(c) ? (dica && n === 0 ? c : '_') : c)).join(' ')
+  const mais = criarMais({ app, esc, nome, eu, outro, gravar, faixa, rascunho, meu: (i) => meu[i], umaVez, listaChutes, mascara, redesenhar, comNome })
+  const pontosDe = (ts) => (ts || []).reduce((s, t) => s + t.p.length, 0)
+  // o desenho mais completo que este celular conhece
+  function tracosDe(j, i, st) {
+    const doBanco = st.resp[i]?.[j], v = j === eu() ? meu[i] && { ep: meu[i].ep, tracos: meu[i].tracos } : vivo[i]
+    if (!doBanco?.tracos) return v?.tracos || []
+    return v?.tracos && (v.ep > doBanco.ep || (v.ep === doBanco.ep && pontosDe(v.tracos) >= pontosDe(doBanco.tracos))) ? v.tracos : doBanco.tracos
+  }
+  const acertou = (texto, detalhe) => `<section class="tela acertou"><p class="veredito-grande ok">${texto}</p><h1 class="pergunta">${detalhe}</h1></section>`
 
   const telas = {
     cinco(f, i) {
       const r = rascunho(i, {})
       return `
         <section class="tela campos">
-          <p class="sobretitulo">Em segredo</p>
-          <h1 class="pergunta">${tema(f)}</h1>
+          ${faixa('outro', `Escreva sobre ${esc(nome(outro()))}, em segredo`)}
+          <h1 class="pergunta">${esc(comNome(f.tema, outro()))}</h1>
           <form data-form="cinco" data-i="${i}" autocomplete="off">
             ${[0, 1, 2, 3, 4].map((k) => `<label class="linha"><span class="num">${k + 1}</span><input data-k="${k}" maxlength="30" value="${esc(r[k] || '')}" enterkeyhint="${k < 4 ? 'next' : 'done'}" spellcheck="false" aria-label="Coisa ${k + 1}"></label>`).join('')}
-            <button class="btn largo">Guardar as cinco</button>
             <p class="erro dica"></p>
+            <button class="btn largo">Guardar as cinco</button>
           </form>
         </section>`
     },
@@ -133,15 +150,15 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
       const e = estadoChute(i, st)
       return `
         <section class="tela campos">
-          <p class="sobretitulo">O que ${esc(nome(outro()))} escreveu?</p>
-          <h1 class="pergunta menor">${esc(f.tema.replace('{o}', nome(eu())))}</h1>
-          <ol class="casas">${casas(palavras, e.achou, false)}</ol>
-          <form data-form="chute" data-i="${i}" autocomplete="off" class="chute">
+          ${faixa('eu', `Adivinhe o que ${esc(nome(outro()))} escreveu sobre você`)}
+          <h1 class="pergunta menor">${esc(comNome(f.tema, eu()))}</h1>
+          <ol class="casas">${casas(palavras, e.achou, e.dica)}</ol>
+          <p class="chutes">${listaChutes(e.chutes, (c) => palavras.some((p) => parecida(c, p)))}</p>
+          <button class="link" data-acao="desistir" data-i="${i}">Não sei mais nenhuma</button>
+          <form data-form="chute" data-i="${i}" autocomplete="off" class="chute pe">
             <input name="palpite" maxlength="30" enterkeyhint="send" spellcheck="false" placeholder="Seu chute" aria-label="Seu chute">
             <button class="btn">Chutar</button>
           </form>
-          <p class="chutes">${listaChutes(e.chutes, (c) => palavras.some((p) => parecida(c, p)))}</p>
-          <button class="link" data-acao="desistir" data-i="${i}">Não sei mais nenhuma</button>
         </section>`
     },
     confere(f, i, st) {
@@ -151,24 +168,24 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
       const errados = (dele.chutes || []).filter((c) => !minhas.some((p) => parecida(c, p)))
       return `
         <section class="tela">
-          <p class="sobretitulo">Teve chute que quase foi?</p>
+          ${faixa('neutro', 'Algum chute quase foi?', `Confira os chutes de ${esc(nome(outro()))}`)}
           <h1 class="pergunta menor">${esc(nome(outro()))} chutou: ${errados.map((c) => `<em>${esc(c)}</em>`).join(', ')}</h1>
-          <p class="contexto">Se algum quis dizer o mesmo que a sua palavra, toque nela pra dar o ponto.</p>
+          <p class="contexto">Se um chute quis dizer o mesmo que uma palavra sua, toque na palavra pra dar o ponto.</p>
           <ol class="opcoes">${minhas.map((p, k) => {
             const ok = !p.trim() || dele.achou?.[k]
-            return `<li><button type="button" class="opcao ${vale[k] ? 'on' : ''}" ${ok ? 'disabled' : ''} data-acao="valer" data-i="${i}" data-k="${k}"><span class="letra">${k + 1}</span>${esc(p) || 'em branco'}<small class="selo">${ok ? 'já acertou' : vale[k] ? 'dei o ponto' : ''}</small></button></li>`
+            return `<li><button type="button" class="opcao ${vale[k] ? 'on' : ''}" ${ok ? 'disabled' : ''} data-acao="valer" data-i="${i}" data-k="${k}"><span class="letra">${k + 1}</span>${esc(p) || 'em branco'}<small class="lado">${ok ? 'já acertou' : vale[k] ? 'dei o ponto' : ''}</small></button></li>`
           }).join('')}</ol>
-          <button class="btn largo" data-acao="fim-confere" data-i="${i}">Pronto</button>
+          <div class="pe"><button class="btn largo" data-acao="fim-confere" data-i="${i}">Conferido</button></div>
         </section>`
     },
     aovivo(f, i, st) {
       if (f.artista === eu()) {
-        const r = rascunho(i, { tracos: structuredClone(st.resp[i]?.[eu()]?.tracos || []), cor: 0, versao: 0, salva: 0 })
+        const r = rascunho(i, { tracos: structuredClone(st.resp[i]?.[eu()]?.tracos || []), cor: 0, versao: 0, salva: 0, ep: st.resp[i]?.[eu()]?.ep || 0, foi: { ep: 0, k: 0, s: 0 } })
         return `
           <section class="tela desenho">
-            <p class="sobretitulo">${esc(nome(outro()))} vê você desenhar ao vivo</p>
-            <h1 class="pergunta menor">Desenhe: <em>${esc(f.w)}</em></h1>
-            ${quadro(`data-quadro="meu" data-i="${i}"`)}
+            ${faixa('neutro', `${esc(nome(outro()))} vê ao vivo e tenta adivinhar`, 'Sua vez de desenhar')}
+            <h1 class="pergunta menor"><em>${esc(f.w)}</em></h1>
+            <div class="folha">${quadro(`data-quadro="meu" data-i="${i}"`)}</div>
             <div class="ferramentas">
               ${CORES.map((c, k) => `<button class="tinta ${r.cor === k ? 'on' : ''}" style="--c:${c}" data-acao="cor" data-i="${i}" data-k="${k}" aria-label="Cor ${k + 1}"></button>`).join('')}
               <button class="link" data-acao="desfazer" data-i="${i}">Desfazer</button>
@@ -180,14 +197,14 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
       const e = estadoChute(i, st)
       return `
         <section class="tela desenho">
-          <p class="sobretitulo">O que ${esc(nome(outro()))} está desenhando?</p>
-          ${quadro('data-quadro="dele"')}
-          <p class="mascara">${mascaraDesenho(f, false)}</p>
-          <form data-form="chutedesenho" data-i="${i}" autocomplete="off" class="chute">
+          ${faixa('neutro', `O que ${esc(nome(outro()))} está desenhando?`, 'Sua vez de adivinhar')}
+          <div class="folha">${quadro('data-quadro="dele"')}</div>
+          <p class="mascara">${mascara(f.w, e.dica)}</p>
+          <p class="chutes">${listaChutes(e.chutes, () => false)}</p>
+          <form data-form="chutepalavra" data-i="${i}" autocomplete="off" class="chute pe">
             <input name="palpite" maxlength="30" enterkeyhint="send" spellcheck="false" placeholder="Seu chute" aria-label="Seu chute">
             <button class="btn">Chutar</button>
           </form>
-          <p class="chutes">${listaChutes(e.chutes, () => false)}</p>
         </section>`
     },
     fatos(f, i) {
@@ -195,12 +212,12 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
       const rot = ['Uma verdade', 'Outra verdade', 'A mentira']
       return `
         <section class="tela campos">
-          <p class="sobretitulo">${esc(f.tema)}</p>
-          <h1 class="pergunta menor">Duas verdades e uma <em>mentira</em></h1>
+          ${faixa('eu', 'Duas verdades e uma mentira')}
+          <h1 class="pergunta menor">Conte sobre ${esc(f.tema)}</h1>
           <form data-form="fatos" data-i="${i}" autocomplete="off">
             ${rot.map((t, k) => `<label class="${k === 2 ? 'falsa' : ''}">${t}<input data-k="${k}" maxlength="90" value="${esc(r[k] || '')}" enterkeyhint="${k < 2 ? 'next' : 'done'}"></label>`).join('')}
-            <button class="btn largo">Guardar as três</button>
             <p class="erro dica"></p>
+            <button class="btn largo">Guardar as três</button>
           </form>
         </section>`
     },
@@ -209,17 +226,17 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
       if (!t) return `<section class="tela"><h1 class="pergunta">Pegando as histórias de ${esc(nome(outro()))}...</h1></section>`
       return `
         <section class="tela">
-          <p class="sobretitulo">${esc(f.tema)}</p>
-          <h1 class="pergunta">Qual é a mentira de ${esc(nome(outro()))}?</h1>
+          ${faixa('outro', `Descubra onde ${esc(nome(outro()))} mentiu`)}
+          <h1 class="pergunta">Qual destas é mentira?</h1>
           <ol class="opcoes">${f.ordem[outro()].map((k, n) => `<li><button type="button" class="opcao" data-acao="falso" data-i="${i}" data-k="${k}"><span class="letra">${'abc'[n]}</span>${esc(t[k]) || '(em branco)'}</button></li>`).join('')}</ol>
         </section>`
     },
     palavra(f, i) {
       return `
         <section class="tela">
-          <p class="sobretitulo">Pensem igual</p>
+          ${faixa('dois', 'Escreva o que o outro escreveria', 'Vocês jogam juntos')}
           <h1 class="pergunta">${esc(f.tema)}</h1>
-          <form data-form="palavra" data-i="${i}" autocomplete="off" class="chute">
+          <form data-form="palavra" data-i="${i}" autocomplete="off" class="chute pe">
             <input name="palpite" maxlength="30" enterkeyhint="send" spellcheck="false" value="${esc(meu[i]?.p || '')}" placeholder="A primeira que vier" aria-label="Sua palavra">
             <button class="btn">Mandar</button>
           </form>
@@ -235,7 +252,7 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
         const ok = acertosCinco(f, i, st.resp, o)
         return `<div class="card"><p class="quem">${esc(nome(j))} escreveu</p><ul class="lista-cinco">${ps.map((p, k) => `<li class="${ok[k] ? 'ok' : ''}">${esc(p) || 'em branco'}</li>`).join('') || '<li>nada</li>'}</ul><p class="rodape-card">${esc(nome(o))} acertou ${ok.filter(Boolean).length}</p></div>`
       }
-      return `<h1 class="pergunta menor">Em destaque, o que foi adivinhado</h1><div class="lado-a-lado sempre">${col(1)}${col(2)}</div>`
+      return `<h1 class="pergunta menor">Em vinho, o que foi adivinhado</h1><div class="lado-a-lado sempre">${col(1)}${col(2)}</div>`
     },
     aovivo(f, i, st) {
       const o = contra(f.artista)
@@ -262,10 +279,12 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
   }
 
   function espera(f, i, st) {
-    const o = st.resp[i]?.[outro()]
+    const o = st.resp[i]?.[outro()], a = st.resp[i]?.[eu()]
+    if (f.tipo === 'aovivo') return acertou(f.artista === eu() ? `${esc(nome(outro()))} acertou!` : 'Acertou!', `Era <em>${esc(f.w)}</em>.`)
+    if (f.tipo === 'adivinha' && a?.ok) return acertou('Acertou!', `Era <em>${esc(f.w[outro()])}</em>.`)
     if (f.tipo === 'chuta') {
       const minhas = st.resp[f.ref]?.[eu()]?.p || []
-      return `<section class="tela"><p class="sobretitulo">Os chutes de ${esc(nome(outro()))}</p><h1 class="pergunta">Olha ${esc(nome(outro()))} tentando</h1>
+      return `<section class="tela">${faixa('neutro', `Olha ${esc(nome(outro()))} tentando`, 'Você terminou')}<h1 class="pergunta menor">${esc(comNome(f.tema, outro()))}</h1>
         <p class="chutes grande">${listaChutes(o?.chutes || [], (c) => minhas.some((p) => parecida(c, p))) || '<i>Nenhum chute ainda</i>'}</p></section>`
     }
     return null
@@ -290,55 +309,91 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
       app.querySelector('.casas').innerHTML = casas(palavras, e.achou, e.dica)
       e.fim = palavras.every((p, k) => !p.trim() || e.achou[k])
       lista.innerHTML = listaChutes(e.chutes, (c) => palavras.some((p) => parecida(c, p)))
-      salvar(i, { chutes: e.chutes, achou: e.achou, fim: e.fim })
+      gravar(i, { chutes: e.chutes, achou: e.achou, fim: e.fim })
     } else {
-      certo = parecida(texto, f.w)
+      certo = parecida(texto, f.tipo === 'adivinha' ? f.w[outro()] : f.w)
       e.fim = certo
-      lista.innerHTML = listaChutes(e.chutes, () => false)
-      salvar(i, { chutes: e.chutes, ok: certo, fim: certo, rapido: !e.dica })
+      if (!certo) lista.innerHTML = listaChutes(e.chutes, () => false)
+      gravar(i, { chutes: e.chutes, ok: certo, fim: certo, rapido: !e.dica })
     }
+    lista.scrollTop = lista.scrollHeight
     if (certo) navigator.vibrate?.(40)
     else { inp.classList.remove('treme'); void inp.offsetWidth; inp.classList.add('treme') }
   }
 
   const camposDe = (i, n) => Array.from({ length: n }, (_, k) => (meu[i]?.[k] || '').trim())
 
+  // manda pro outro só o pedaço novo do desenho, umas dez vezes por segundo
+  setInterval(() => {
+    for (const [i, e] of Object.entries(meu)) {
+      if (!e.tracos || !e.foi) continue
+      const { foi } = e
+      if (foi.ep !== e.ep) { transmitir('traco', { i: Number(i), ep: e.ep, tudo: e.tracos }); e.foi = { ep: e.ep, k: Math.max(0, e.tracos.length - 1), s: e.tracos.at(-1)?.p.length || 0 }; continue }
+      const partes = []
+      for (let k = foi.k; k < e.tracos.length; k++) {
+        const s = k === foi.k ? foi.s : 0, t = e.tracos[k]
+        if (t.p.length > s) partes.push({ k, s, c: t.c, p: t.p.slice(s) })
+      }
+      if (partes.length) { transmitir('traco', { i: Number(i), ep: e.ep, partes }); const u = partes.at(-1); e.foi = { ep: e.ep, k: u.k, s: u.s + u.p.length } }
+    }
+  }, 100)
+
   return {
-    limpar() { meu = {}; enviados = new Set() },
-    tela: (f, i, st) => telas[f.tipo](f, i, st),
-    revela: (f, i, st) => revelas[f.tipo](f, i, st),
+    limpar() { meu = {}; enviados = new Set(); vivo = {} },
+    tela: (f, i, st) => (telas[f.tipo] || mais.telas[f.tipo])(f, i, st),
+    revela: (f, i, st) => (revelas[f.tipo] || mais.revelas[f.tipo])(f, i, st),
+    tracosDe,
+
+    chegouTraco(m) {
+      if (!m || !Number.isInteger(m.i)) return
+      if (m.tudo) vivo[m.i] = { ep: m.ep, tracos: m.tudo }
+      else {
+        const v = (vivo[m.i] ||= { ep: 0, tracos: [] })
+        if (v.ep !== m.ep) return
+        for (const { k, s, c, p } of m.partes || []) {
+          if (k === v.tracos.length && s === 0) v.tracos.push({ c, p: [...p] })
+          else if (v.tracos[k]?.p.length >= s) v.tracos[k].p.splice(s, p.length, ...p)
+        }
+      }
+      const cv = app.querySelector('[data-quadro=dele]')
+      if (cv) requestAnimationFrame(() => pintar(cv, vivo[m.i].tracos))
+    },
     chave(f, i, st) {
+      const propria = ehMais(f) && mais.chave(f, i, st)
+      if (propria) return propria
+      if (f.tipo === 'aovivo') return st.resp[i]?.[contra(f.artista)]?.fim ? [`a${i}`, espera(f, i, st)] : [`f${i}`, undefined]
       const a = st.resp[i]?.[eu()]
-      if (completoNovo(f, a)) return [`a${i}:${st.resp[i]?.[outro()]?.chutes?.length || 0}`, espera(f, i, st)]
-      return [`f${i}:${f.ref == null ? '' : !!st.resp[f.ref]?.[outro()]}`, null]
+      if (completoNovo(f, a)) return [`a${i}|${st.resp[i]?.[outro()]?.chutes?.length || 0}`, espera(f, i, st)]
+      return [`f${i}:${f.ref == null ? '' : !!st.resp[f.ref]?.[outro()]}`, undefined]
     },
 
     // chamado várias vezes por segundo
     auto(f, i, st, resta) {
       const minha = st.resp[i]?.[eu()]
       const acabando = resta < 1.2
+      if (ehMais(f)) return mais.auto(f, i, st, resta)
       if (f.tipo === 'cinco' && !minha && acabando) umaVez(i, { p: camposDe(i, 5) })
       if (f.tipo === 'fatos' && !minha && acabando) umaVez(i, { t: camposDe(i, 3) })
       if (f.tipo === 'aovivo') {
         const e = meu[i]
         if (!e) return
         if (f.artista === eu()) {
-          // manda o desenho aos poucos, um envio de cada vez
-          if (e.versao !== e.salva && !e.enviando && performance.now() - (e.quando || 0) > 350) {
-            e.enviando = true
+          // o desenho inteiro vai pro banco de vez em quando, pra quem perdeu algum pedaço
+          if (e.versao !== e.salva && (performance.now() - (e.quando || 0) > 1500 || acabando)) {
             e.quando = performance.now()
-            const v = e.versao
-            salvar(i, { tracos: e.tracos }).then(() => { e.salva = v }).finally(() => { e.enviando = false })
+            e.salva = e.versao
+            gravar(i, { tracos: e.tracos, ep: e.ep })
           }
           const cs = st.resp[i]?.[outro()]?.chutes || []
           const el = app.querySelector('[data-chutes-dele]')
           if (el && e.vistos !== cs.length) { e.vistos = cs.length; el.innerHTML = cs.length ? listaChutes(cs.slice(-4), () => false) : `<i>Os chutes de ${esc(nome(outro()))} aparecem aqui</i>` }
         } else {
-          const r = st.resp[i]?.[outro()]
           const cv = app.querySelector('[data-quadro=dele]')
-          const marca = JSON.stringify((r?.tracos || []).map((t) => t.p.length)) + (r?.tracos?.length || 0)
-          if (cv && cv.dataset.marca !== marca) { cv.dataset.marca = marca; pintar(cv, r?.tracos || []) }
-          if (!e.dica && resta < f.dur / 2) { e.dica = true; const m = app.querySelector('.mascara'); if (m) m.textContent = mascaraDesenho(f, true) }
+          const ts = tracosDe(outro(), i, st)
+          const marca = `${ts.length}:${pontosDe(ts)}`
+          if (cv && cv.dataset.marca !== marca) { cv.dataset.marca = marca; pintar(cv, ts) }
+          if (ts !== vivo[i]?.tracos && st.resp[i]?.[outro()]?.tracos) vivo[i] = { ep: st.resp[i][outro()].ep || 0, tracos: structuredClone(ts) }
+          if (!e.dica && resta < f.dur / 2) { e.dica = true; const m = app.querySelector('.mascara'); if (m) m.textContent = mascara(f.w, true) }
         }
       }
       if (f.tipo === 'palavra' && !minha && acabando && meu[i]?.p?.trim()) umaVez(i, { p: meu[i].p.trim() })
@@ -347,7 +402,7 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
         const e = meu[i]
         if (palavras && e && !e.fim) {
           e.palavras = palavras
-          if (palavras.every((p) => !p.trim())) { e.fim = true; salvar(i, { chutes: [], achou: {}, fim: true }) }
+          if (palavras.every((p) => !p.trim())) { e.fim = true; gravar(i, { chutes: [], achou: {}, fim: true }) }
           // na metade do tempo aparece a primeira letra
           if (!e.dica && resta < f.dur / 2) {
             e.dica = true
@@ -369,13 +424,15 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
     depois(f, i, st) {
       const meuQuadro = app.querySelector('[data-quadro=meu]')
       if (meuQuadro) pintar(meuQuadro, meu[i].tracos)
-      app.querySelectorAll('[data-quadro=fim]').forEach((cv) => pintar(cv, st.resp[cv.dataset.ref]?.[cv.dataset.j]?.tracos || []))
+      app.querySelectorAll('[data-quadro=fim]').forEach((cv) => pintar(cv, tracosDe(Number(cv.dataset.j), Number(cv.dataset.ref), st)))
     },
 
-    clique(acao, el) {
+    clique(acao, el, st) {
+      if (mais.clique(acao, el, st)) return true
       const i = Number(el.dataset.i), k = Number(el.dataset.k)
       const e = meu[i]
-      if (acao === 'desistir') { e.fim = true; salvar(i, { chutes: e.chutes, achou: e.achou, fim: true }) }
+      if (!['desistir', 'valer', 'fim-confere', 'falso', 'cor', 'desfazer', 'limpar'].includes(acao)) return false
+      if (acao === 'desistir') { e.fim = true; gravar(i, { chutes: e.chutes, achou: e.achou, fim: true }) }
       else if (acao === 'valer') { e[k] = !e[k]; redesenhar() }
       else if (acao === 'fim-confere') { el.disabled = true; umaVez(i, { vale: e }) }
       else if (acao === 'falso') {
@@ -383,14 +440,16 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
         el.classList.add('on')
         umaVez(i, { k })
       } else if (acao === 'cor') { e.cor = k; app.querySelectorAll('.tinta').forEach((b, n) => b.classList.toggle('on', n === k)) }
-      else if (acao === 'desfazer') { e.tracos.pop(); e.versao++; pintar(app.querySelector('.quadro'), e.tracos) }
-      else if (acao === 'limpar') { e.tracos = []; e.versao++; pintar(app.querySelector('.quadro'), e.tracos) }
+      else if (acao === 'desfazer') { e.tracos.pop(); e.ep++; e.versao++; pintar(app.querySelector('.quadro'), e.tracos) }
+      else if (acao === 'limpar') { e.tracos = []; e.ep++; e.versao++; pintar(app.querySelector('.quadro'), e.tracos) }
+      return true
     },
 
     submeter(form, d) {
       const tipo = form.dataset.form
       const i = Number(form.dataset.i)
-      if (tipo === 'chute' || tipo === 'chutedesenho') return chutar(form, d.palpite)
+      if (tipo === 'chute' || tipo === 'chutepalavra') return chutar(form, d.palpite)
+      if (d.palpite != null && mais.submeter(form, d.palpite)) return
       if (tipo === 'palavra') { if (d.palpite.trim()) umaVez(i, { p: d.palpite.trim() }); return }
       const n = tipo === 'cinco' ? 5 : 3
       const v = camposDe(i, n)
@@ -404,6 +463,7 @@ export function criarNovos({ app, esc, nome, eu, outro, enviar, salvar, fases, r
     },
 
     digitou(inp) {
+      if (mais.digitou(inp)) return
       const form = inp.closest('form')
       if (!form?.dataset.i) return
       const i = Number(form.dataset.i)
