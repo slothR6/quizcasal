@@ -58,6 +58,7 @@ async fn mostrar_aviso(app: AppHandle, nome: String, cor: String) -> tauri::Resu
         .title("Ligação")
         .inner_size(larg, alt)
         .decorations(false)
+        .shadow(false)
         .resizable(false)
         .always_on_top(true)
         .skip_taskbar(true)
