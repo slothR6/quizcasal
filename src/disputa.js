@@ -5,10 +5,10 @@
 // A tela é montada uma vez e depois só atualizada (`pintar`), pra queda, virada e explosão animarem de verdade.
 import { som, nota } from './som.js'
 
-export const TEMPO_DISPUTA = { ligue: 240, arma: 40, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13 }
+export const TEMPO_DISPUTA = { ligue: 240, arma: 60, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13 }
 export const REGRAS_DISPUTA = {
   linha: ['Na sua vez, toque numa coluna pra soltar uma peça.', 'Ganha quem juntar quatro seguidas: deitadas, em pé ou na diagonal.', 'São três partidas.'],
-  batalha: ['Esconda os seus quatro navios.', 'Na sua vez, toque no mar do outro pra atirar. Acertou, atira de novo.', 'Ganha quem afundar mais navios.'],
+  batalha: ['Esconda os seus quatro navios.', 'Na sua vez, atire no mar do outro. Acertou, atira de novo.', 'Cada um tem uma bomba, que pega cinco casas de uma vez.', 'Ganha quem afundar mais navios.'],
   pontinhos: ['Na sua vez, ligue dois pontos vizinhos.', 'Quem fecha um quadrado fica com ele e joga de novo.', 'Ganha quem tiver mais quadrados no fim.'],
   velha: ['É jogo da velha, mas cada um só tem três peças na mesa.', 'Ao pôr a quarta, a sua mais antiga some. Ela fica clarinha pra avisar.', 'Junte três em linha. São cinco partidas.'],
   pares: ['Na sua vez, vire duas cartas.', 'Se forem iguais, o par é seu e você joga de novo.', 'Ganha quem achar mais pares.'],
@@ -19,7 +19,7 @@ export const REGRAS_DISPUTA = {
 const contra = (j) => (j === 1 ? 2 : 1)
 const MESAS = ['ligue', 'batalha', 'pontinhos', 'velha', 'pares']
 // na mesa, o lance que decide fica à vista antes do resultado
-export const PAUSA_NO_FIM = Object.fromEntries(MESAS.map((t) => [t, 2000]))
+export const PAUSA_NO_FIM = { ...Object.fromEntries(MESAS.map((t) => [t, 2000])), batalha: 3400 }
 
 export function fasesDisputa(jogo, add, revela) {
   const c = jogo.conteudo
@@ -133,6 +133,26 @@ function pares(f, a) {
 // batalha: cada navio é [x, y, deitado, tamanho]
 const MAR = 7, FROTA = [4, 3, 3, 2]
 const casasDoNavio = ([x, y, d, n]) => Array.from({ length: n }, (_, k) => (y + (d ? 0 : k)) * MAR + x + (d ? k : 0))
+const noMar = (x, y) => x >= 0 && x < MAR && y >= 0 && y < MAR
+// a bomba pega a casa e as quatro vizinhas. O lance dela é guardado como BOMBA + casa.
+const BOMBA = 100
+const cruz = (k) => [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => [(k % MAR) + dx, Math.floor(k / MAR) + dy]).filter(([x, y]) => noMar(x, y)).map(([x, y]) => y * MAR + x)
+// cabe se está dentro do mar e não encosta em nenhum outro
+function cabe(frota, n, s) {
+  const [x, y, d, t] = s
+  if (!noMar(x, y) || !noMar(x + (d ? t - 1 : 0), y + (d ? 0 : t - 1))) return false
+  const dos = frota.filter((_, k) => k !== n).flatMap(casasDoNavio)
+  return casasDoNavio(s).every((c) => dos.every((o) => Math.max(Math.abs((c % MAR) - (o % MAR)), Math.abs(Math.floor(c / MAR) - Math.floor(o / MAR))) > 1))
+}
+// o lugar livre mais perto de onde a pessoa largou o navio
+function encaixar(frota, n, [x, y, d, t]) {
+  let melhor = null, perto = 2.6
+  for (let v = 0; v < MAR; v++) for (let u = 0; u < MAR; u++) {
+    const longe = Math.hypot(u - x, v - y)
+    if (longe < perto && cabe(frota, n, [u, v, d, t])) { perto = longe; melhor = [u, v, d, t] }
+  }
+  return melhor
+}
 export function sortearFrota() {
   for (;;) {
     const ocupadas = new Set(), frota = []
@@ -141,7 +161,7 @@ export function sortearFrota() {
       const cs = casasDoNavio(s)
       if (cs.some((c) => ocupadas.has(c))) continue
       // sem navio encostado: conta também as casas em volta
-      for (const c of cs) for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) { const x = (c % MAR) + dx, y = Math.floor(c / MAR) + dy; if (x >= 0 && x < MAR && y >= 0 && y < MAR) ocupadas.add(y * MAR + x) }
+      for (const c of cs) for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) { const x = (c % MAR) + dx, y = Math.floor(c / MAR) + dy; if (noMar(x, y)) ocupadas.add(y * MAR + x) }
       frota.push(s)
       break
     }
@@ -152,16 +172,24 @@ function batalha(f, a) {
   const frota = { 1: a?.[1]?.n, 2: a?.[2]?.n }, pontos = { 1: 0, 2: 0 }
   const tiros = { 1: {}, 2: {} } // tiros[j][casa] = 'agua' | 'fogo', dados por j no mar do outro
   const afundados = { 1: [], 2: [] } // navios que j afundou
-  if (!frota[1] || !frota[2]) return { vez: f.comeca, total: -1, fim: false, tiros, afundados, frota, pontos, venceu: null }
+  const bombas = { 1: false, 2: false } // quem já usou a sua
+  if (!frota[1] || !frota[2]) return { vez: f.comeca, total: -1, fim: false, tiros, afundados, bombas, frota, pontos, venceu: null }
   const t = partida(f, a, (j, k) => {
-    if (!(k >= 0 && k < MAR * MAR) || tiros[j][k]) return { invalida: true }
-    const n = frota[contra(j)].findIndex((s) => casasDoNavio(s).includes(k))
-    tiros[j][k] = n < 0 ? 'agua' : 'fogo'
-    if (n < 0) return {}
-    if (casasDoNavio(frota[contra(j)][n]).every((c) => tiros[j][c])) { afundados[j].push(n); pontos[j]++ }
-    return { denovo: true, fim: pontos[j] === FROTA.length }
+    const bomba = k >= BOMBA, onde = bomba ? k - BOMBA : k
+    if (!(onde >= 0 && onde < MAR * MAR) || tiros[j][onde] || (bomba && bombas[j])) return { invalida: true }
+    if (bomba) bombas[j] = true
+    let acertou = false
+    for (const c of bomba ? cruz(onde) : [onde]) {
+      if (tiros[j][c]) continue
+      const n = frota[contra(j)].findIndex((s) => casasDoNavio(s).includes(c))
+      tiros[j][c] = n < 0 ? 'agua' : 'fogo'
+      if (n < 0) continue
+      acertou = true
+      if (casasDoNavio(frota[contra(j)][n]).every((x) => tiros[j][x])) { afundados[j].push(n); pontos[j]++ }
+    }
+    return { denovo: acertou, fim: pontos[j] === FROTA.length }
   })
-  return { ...t, frota, tiros, afundados, pontos, venceu: maior(pontos) }
+  return { ...t, frota, tiros, afundados, bombas, pontos, venceu: maior(pontos) }
 }
 const ESTADO = { ligue, velha, pontinhos, pares, batalha }
 
@@ -194,6 +222,16 @@ export const FIGURAS = {
   xicara: '<path class="g" d="M8 22h38v18a16 16 0 0 1-16 16h-6A16 16 0 0 1 8 40z"/><path class="t" d="M46 27h5a7 7 0 0 1 0 15h-6M20 6c-4 5 4 6 0 11M33 6c-4 5 4 6 0 11"/>',
   estrela: '<path class="a" d="M32 5l8 18 19 2-14 13 4 20-17-10-17 10 4-20L5 25l19-2z"/>',
 }
+// navios vistos de cima, com a proa pra direita (ou pra baixo, em pé). Cada casa tem 100 de lado.
+const torre = (x, l = 1) => `<path class="cano" d="M${x} 44h${34 * l}M${x} 56h${34 * l}"/><circle class="torre" cx="${x}" cy="50" r="14"/>`
+const ponte = (x, w) => `<rect class="ponte" x="${x}" y="34" width="${w}" height="32" rx="6"/><path class="vidro" d="M${x + w - 8} 40v20"/>`
+const CONVES = {
+  4: `${torre(78, -1)}${ponte(122, 104)}<circle class="torre" cx="146" cy="50" r="9"/><circle class="torre" cx="174" cy="50" r="9"/>${torre(272)}`,
+  3: `${ponte(58, 84)}<circle class="torre" cx="82" cy="50" r="9"/>${torre(190)}`,
+  2: `${ponte(44, 48)}${torre(118)}`,
+}
+const casco = (n) => { const L = n * 100; return `M10 36Q12 20 32 20H${L - 84}Q${L - 30} 22 ${L - 6} 50Q${L - 30} 78 ${L - 84} 80H32Q12 80 10 64Z` }
+const desenhoNavio = (n, d) => { const L = n * 100; return `<svg viewBox="0 0 ${d ? L : 100} ${d ? 100 : L}"><g${d ? '' : ' transform="translate(100 0) rotate(90)"'}><path class="casco" d="${casco(n)}"/><path class="conves" d="M22 40Q24 30 38 30H${L - 86}Q${L - 48} 33 ${L - 28} 50Q${L - 48} 67 ${L - 86} 70H38Q24 70 22 60Z"/>${CONVES[n]}</g></svg>` }
 const TINTAS = [['vermelho', '#c0392b'], ['azul', '#2f6fb0'], ['verde', '#2f8f5b'], ['amarelo', '#d99a1c']]
 const calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -219,10 +257,11 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
       return `<div class="tampo pontinhos" style="--r:1"><svg viewBox="0 0 ${L} ${L}">${quadrados}${tracos}<g class="pontos">${pontos}</g></svg></div>`
     },
     pares: (f) => `<div class="tampo cartas" style="--r:.8">${f.cartas.map((s, k) => `<button data-mudo data-acao="lance" data-k="${k}" aria-label="Carta ${k + 1}"><span class="vira"><i class="costas"></i><i class="cara"><svg viewBox="0 0 64 64">${FIGURAS[s]}</svg></i></span></button>`).join('')}</div>`,
-    batalha: () => `<div class="tampo mar" style="--r:1">${mar(true)}</div>`,
+    batalha: () => `<div class="mares">${ladoMar(false)}${ladoMar(true)}</div>`,
   }
-  const mar = (toca) => `<div class="navios"></div>${Array.from({ length: MAR * MAR }, (_, k) => (toca ? `<button data-mudo data-acao="lance" data-k="${k}" aria-label="Casa ${k + 1}"></button>` : '<span></span>')).join('')}`
-  const navio = ([x, y, d, n], c = '') => `<i class="navio ${d ? '' : 'em-pe'} ${c}" style="left:${(x / MAR) * 100}%;top:${(y / MAR) * 100}%;width:${((d ? n : 1) / MAR) * 100}%;height:${((d ? 1 : n) / MAR) * 100}%"><b></b></i>`
+  const mar = (toca) => `<div class="navios"></div>${Array.from({ length: MAR * MAR }, (_, k) => (toca ? `<button data-mudo data-acao="lance" data-k="${k}" data-casa="${k}" aria-label="Casa ${k + 1}"></button>` : `<span data-casa="${k}"></span>`)).join('')}`
+  const ladoMar = (seu) => `<div class="lado-mar ${seu ? 'mar-seu' : 'mar-alvo'}"><p class="frota ${seu ? 'meu' : 'dele'}"><b>${seu ? 'Seu mar' : `Mar de ${O()}`}</b><span data-frota>${FROTA.map((n, k) => `<svg data-n="${k}" viewBox="0 0 ${n * 100} 100" style="--n:${n}"><path d="${casco(n)}"/></svg>`).join('')}</span></p><div class="tampo mar" style="--r:1">${mar(!seu)}<p class="grito-mar" aria-live="polite"></p></div></div>`
+  const navio = ([x, y, d, n], c = '', extra = '') => `<i class="navio ${c}" ${extra} style="left:${(x / MAR) * 100}%;top:${(y / MAR) * 100}%;width:${((d ? n : 1) / MAR) * 100}%;height:${((d ? 1 : n) / MAR) * 100}%">${desenhoNavio(n, d)}</i>`
 
   const pintar = {
     ligue(el, t, viu) {
@@ -298,40 +337,73 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
       })
     },
     batalha(el, t, viu) {
-      pintarMar(el, t, eu(), viu)
-      const mini = app.querySelector('.mar-meu')
-      if (mini) pintarMar(mini, t, outro(), viu)
-      el.querySelectorAll('button').forEach((b, k) => (b.disabled = t.total < 0 || t.fim || t.vez !== eu() || !!t.tiros[eu()][k]))
+      pintarMar(el.querySelector('.mar-alvo'), t, eu(), viu)
+      pintarMar(el.querySelector('.mar-seu'), t, outro(), viu)
+      el.querySelectorAll('.mar button').forEach((b, k) => (b.disabled = t.total < 0 || t.fim || t.vez !== eu() || !!t.tiros[eu()][k]))
     },
   }
   // mar em que `de` atira. O próprio mar mostra os navios; o do outro, só os afundados (ou tudo no fim).
-  function pintarMar(el, t, de, viu) {
-    const dono = contra(de), frota = t.frota[dono] || []
+  // O tiro leva QUEDA ms pra cair: até lá nada na tela pode contar o resultado.
+  const QUEDA = 420
+  let seguraAte = 0, mira = false
+  function pintarMar(lado, t, de, viu) {
+    const el = lado.querySelector('.mar'), dono = contra(de), frota = t.frota[dono] || []
+    const novos = Object.keys(t.tiros[de]).filter((k) => !el.querySelector(`[data-casa="${k}"]`).dataset.r)
+    const anima = viu && novos.length > 0 && !calmo(), afundou = t.afundados[de].length > Number(lado.dataset.afundados || 0)
+    lado.dataset.afundados = t.afundados[de].length
     const chave = `${t.afundados[de].length}${t.fim}${frota.length}`
-    if (el.dataset.navios !== chave) {
-      el.dataset.navios = chave
-      el.querySelector('.navios').innerHTML = frota.map((s, n) => {
-        const foi = t.afundados[de].includes(n)
-        return foi || dono === eu() || t.fim || el.closest('.revela') ? navio(s, foi ? 'afundado' : '') : ''
-      }).join('')
+    if (lado.dataset.navios !== chave) {
+      lado.dataset.navios = chave
+      const mostrar = () => {
+        el.querySelector('.navios').innerHTML = frota.map((s, n) => {
+          const foi = t.afundados[de].includes(n)
+          return foi || dono === eu() || t.fim || el.closest('.revela') ? navio(s, foi ? `afundado ${anima && afundou && n === t.afundados[de].at(-1) ? 'recem' : ''}` : '') : ''
+        }).join('')
+        lado.querySelectorAll('[data-n]').forEach((s, n) => s.classList.toggle('foi', t.afundados[de].includes(n)))
+      }
+      if (anima) setTimeout(mostrar, QUEDA + novos.length * 70)
+      else mostrar()
     }
-    el.querySelectorAll(':scope > button, :scope > span').forEach((c, k) => {
-      const r = t.tiros[de][k]
-      if (!r || c.dataset.r) return
+    if (!novos.length) return
+    const acertou = novos.some((k) => t.tiros[de][k] === 'fogo')
+    novos.forEach((k, n) => {
+      const c = el.querySelector(`[data-casa="${k}"]`), r = t.tiros[de][k]
       c.dataset.r = r
-      c.classList.add(r)
-      if (!viu) return
-      c.classList.add('novo')
-      som(r)
-      if (r === 'fogo') { navigator.vibrate?.(de === eu() ? 40 : [30, 40, 60]); if (!calmo()) el.animate([{ transform: 'none' }, { transform: 'translate(4px,-3px)' }, { transform: 'translate(-4px,2px)' }, { transform: 'translate(2px,2px)' }, { transform: 'none' }], 260) }
+      if (!anima) { c.classList.add(r); return }
+      const bala = document.createElement('i')
+      bala.className = 'bala'
+      bala.style.animationDelay = `${n * 70}ms`
+      c.append(bala)
+      setTimeout(() => {
+        bala.remove()
+        c.classList.add(r, 'novo')
+        if (n && r === 'agua') return
+        som(r)
+      }, QUEDA + n * 70)
     })
+    if (!viu) return
+    if (!anima) return som(acertou ? 'fogo' : 'agua')
+    som('cai')
+    // a vez só passa depois de dar tempo de ver onde caiu
+    seguraAte = performance.now() + QUEDA + novos.length * 70 + (acertou && !t.fim ? 250 : 1000)
+    setTimeout(() => {
+      const g = lado.querySelector('.grito-mar')
+      g.textContent = afundou ? 'Afundou!' : acertou ? 'Fogo!' : 'Água'
+      g.className = `grito-mar ${afundou ? 'afundou' : acertou ? 'acertou-tiro' : ''}`
+      g.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.4)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.12)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%,-50%)', offset: 0.75 }, { opacity: 0, transform: 'translate(-50%,-80%)' }], { duration: afundou ? 1300 : 750, easing: 'ease-out' })
+      if (afundou) som('afunda')
+      if (!acertou) return
+      navigator.vibrate?.(de === eu() ? 40 : [30, 40, 60])
+      const f = afundou ? 2 : 1
+      el.animate([{ transform: 'none' }, { transform: `translate(${4 * f}px,${-3 * f}px)` }, { transform: `translate(${-4 * f}px,${2 * f}px)` }, { transform: `translate(${2 * f}px,${2 * f}px)` }, { transform: 'none' }], 200 + 120 * f)
+    }, QUEDA + 30)
   }
   const agora0 = (el, total) => { if (el.dataset.lance !== String(total)) { el.dataset.lance = total; el.dataset.em = performance.now() } return Number(el.dataset.em) }
 
   const quemJoga = (t) => (t.fim ? faixa('neutro', '&nbsp;', 'Fim da partida') : t.total < 0 ? faixa('neutro', 'Preparando o mar', 'Quase') : null)
   const instrucao = {
     ligue: () => 'Toque numa coluna', velha: (t) => (t.na[eu()].length === 3 ? 'Ponha uma, a clarinha sai' : 'Escolha uma casa'), pontinhos: () => 'Ligue dois pontos',
-    pares: (t) => (t.primeira === null ? 'Vire uma carta' : 'Agora ache o par'), batalha: () => `Atire no mar de ${O()}`,
+    pares: (t) => (t.primeira === null ? 'Vire uma carta' : 'Agora ache o par'), batalha: () => 'Escolha onde atirar',
   }
   const COM_PLACAR = { pontinhos: 'quadrados', pares: 'pares', batalha: 'navios' }
   const placarMesa = (f, t) => (COM_PLACAR[f.tipo] ? `<p class="placar-mesa"><span class="meu">Você <b>${t.pontos[eu()]}</b></span><small>${COM_PLACAR[f.tipo]}</small><span class="dele"><b>${t.pontos[outro()]}</b> ${O()}</span></p>` : `<p class="legenda"><span><i class="meu"></i>Você</span><span><i class="dele"></i>${O()}</span></p>`)
@@ -343,15 +415,22 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
     const viu = el.dataset.pronta === '1'
     pintar[f.tipo](el.firstElementChild, t, viu, performance.now())
     el.dataset.pronta = '1'
+    if (f.tipo === 'batalha' && performance.now() < seguraAte) return
     const minha = t.vez === eu()
     const sinal = `${t.total}/${t.vez}/${t.fim}/${JSON.stringify(t.pontos)}`
     if (el.dataset.sinal === sinal) return
     el.dataset.sinal = sinal
     app.querySelector('.faixa').outerHTML = quemJoga(t) || faixa(minha ? 'eu' : 'outro', minha ? instrucao[f.tipo](t) : 'Espere a jogada', minha ? 'Sua vez' : `Vez de ${O()}`)
-    app.querySelector('[data-placar]').innerHTML = placarMesa(f, t)
+    app.querySelector('[data-placar]').innerHTML = f.tipo === 'batalha' ? arsenal(t, minha) : placarMesa(f, t)
+    if (f.tipo === 'batalha') { mirar(false); if (!t.fim) el.firstElementChild.classList.toggle('foco-seu', !minha) }
   }
-  const telaMesa = (f, i) => `<section class="tela mesa m-${f.tipo}">${faixa('neutro', '&nbsp;', '&nbsp;')}<div class="folha" data-mesa="${i}">${montar[f.tipo](f)}</div>
-    ${f.tipo === 'batalha' ? `<div class="meu-mar"><p>Seu mar<br><small>onde ${O()} atira</small></p><div class="mar mar-meu">${mar(false)}</div></div>` : ''}<div data-placar></div></section>`
+  const arsenal = (t, minha) => `<button class="btn fantasma largo bomba" data-acao="bomba" aria-pressed="false" ${t.bombas[eu()] || !minha || t.fim || t.total < 0 ? 'disabled' : ''}><b>${t.bombas[eu()] ? 'Bomba já usada' : 'Usar a bomba'}</b><small>Pega cinco casas, em cruz</small></button>`
+  function mirar(sim) {
+    mira = sim
+    app.querySelector('.mares')?.classList.toggle('mirando', sim)
+    app.querySelector('.bomba')?.setAttribute('aria-pressed', sim)
+  }
+  const telaMesa = (f, i) => `<section class="tela mesa m-${f.tipo}">${faixa('neutro', '&nbsp;', '&nbsp;')}<div class="folha" data-mesa="${i}">${montar[f.tipo](f)}</div><div data-placar></div></section>`
 
   // ---------- jogos ao mesmo tempo
   const ritmo = (r) => { // barras dos dois, ao vivo
@@ -398,8 +477,8 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
     ...Object.fromEntries(MESAS.map((t) => [t, telaMesa])),
     arma(f, i) {
       const e = rascunho(i, { n: sortearFrota() })
-      return `<section class="tela mesa m-batalha">${faixa('eu', 'Escolha onde ficam', 'Seus navios')}
-        <div class="folha"><div class="tampo mar" style="--r:1"><div class="navios">${e.n.map((s) => navio(s, 'chega')).join('')}</div>${'<span></span>'.repeat(MAR * MAR)}</div></div>
+      return `<section class="tela mesa m-batalha">${faixa('eu', 'Arraste pra mover, toque pra girar', 'Seus navios')}
+        <div class="folha"><div class="tampo mar" style="--r:1"><div class="navios mexe" data-i="${i}">${e.n.map((s, n) => navio(s, 'chega', `data-navio="${n}"`)).join('')}</div>${'<span></span>'.repeat(MAR * MAR)}</div></div>
         <div class="pe"><div class="par"><button class="btn fantasma" data-acao="misturar" data-i="${i}">Mudar de lugar</button><button class="btn" data-acao="zarpar" data-i="${i}">Pronto</button></div></div></section>`
     },
     cores(f, i, st) {
@@ -419,7 +498,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
       e.salvo = e.t
       return `<section class="tela puxa">${faixa('neutro', `Você está na esquerda, ${O()} na direita`, 'Puxe a corda')}
         ${corda(i)}<p class="grito" data-grito>Prepara</p>
-        <button class="puxador" data-mudo data-puxa data-i="${i}" disabled><span>Espera</span></button></section>`
+        <button class="puxador" data-mudo data-puxa data-i="${i}" disabled><span>Espera</span></button><p class="dica-teclado">Clique ou use a barra de espaço</p></section>`
     },
   }
 
@@ -450,6 +529,51 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
   }
   const andar = (el, a) => { const d = Math.max(-1, Math.min(1, ((a[outro()]?.t || 0) - (a[eu()]?.t || 0)) / FORCA)); el?.style.setProperty('--anda', `${d * 38}px`) }
 
+  // com a bomba na mão, mostra as cinco casas que ela pega
+  app.addEventListener('pointerover', (ev) => {
+    if (!mira) return
+    const c = ev.target.closest('.mar-alvo [data-casa]'), pega = c && !c.disabled ? cruz(Number(c.dataset.casa)) : []
+    app.querySelectorAll('.mar-alvo [data-casa]').forEach((x, k) => x.classList.toggle('mira', pega.includes(k)))
+  })
+  // arrumar os navios: arrasta pra mover, toque sem arrastar gira
+  app.addEventListener('pointerdown', (ev) => {
+    const el = ev.target.closest('[data-navio]'), caixa = el?.closest('.mexe'), e = caixa && meu(Number(caixa.dataset.i))
+    if (!e || ev.button) return
+    ev.preventDefault()
+    const n = Number(el.dataset.navio), casa = caixa.getBoundingClientRect().width / MAR, x0 = ev.clientX, y0 = ev.clientY
+    let dx = 0, dy = 0, andou = false
+    el.classList.remove('chega'); el.classList.add('na-mao')
+    const mover = (m) => {
+      if (m.pointerId !== ev.pointerId) return
+      dx = m.clientX - x0; dy = m.clientY - y0
+      andou ||= Math.hypot(dx, dy) > 8
+      if (andou) el.style.transform = `translate(${dx}px,${dy}px) scale(1.06)`
+    }
+    const largar = (m) => {
+      if (m.pointerId !== ev.pointerId) return
+      for (const [t, fn] of [['pointermove', mover], ['pointerup', largar], ['pointercancel', largar]]) removeEventListener(t, fn)
+      if (!app.contains(el)) return
+      const [x, y, d, t] = e.n[n]
+      const novo = m.type === 'pointercancel' ? null : andou ? encaixar(e.n, n, [x + dx / casa, y + dy / casa, d, t]) : encaixar(e.n, n, [d ? x + 1 : x - 1, d ? y - 1 : y + 1, d ? 0 : 1, t])
+      if (novo) { e.n[n] = novo; som('peca') } else if (m.type !== 'pointercancel') som('erro')
+      el.outerHTML = navio(e.n[n], novo ? 'pousa' : 'treme', `data-navio="${n}"`)
+    }
+    for (const [t, fn] of [['pointermove', mover], ['pointerup', largar], ['pointercancel', largar]]) addEventListener(t, fn)
+  })
+  // no computador a barra de espaço também puxa a corda
+  addEventListener('keydown', (ev) => {
+    const b = ev.code === 'Space' && !ev.target.closest?.('input, textarea') && app.querySelector('[data-puxa]')
+    if (!b) return
+    ev.preventDefault()
+    if (!ev.repeat) puxar(b)
+  })
+  function puxar(b) {
+    const e = meu(Number(b.dataset.i))
+    if (!e?.ja || b.disabled) return
+    e.t++
+    som('toque')
+    if (!calmo()) b.animate([{ transform: 'scale(.93)' }, { transform: 'none' }], 110)
+  }
   // toques rápidos: pointerdown responde antes do click
   app.addEventListener('pointerdown', (ev) => {
     const b = ev.target.closest('[data-tinta], [data-pad], [data-puxa]')
@@ -458,10 +582,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
     const i = Number(b.dataset.i), e = meu(i)
     if (!e) return
     if ('puxa' in b.dataset) {
-      if (!e.ja) return
-      e.t++
-      som('toque')
-      if (!calmo()) b.animate([{ transform: 'scale(.93)' }, { transform: 'none' }], 110)
+      puxar(b)
       return
     }
     if ('tinta' in b.dataset) {
@@ -524,17 +645,19 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
       if (c) andar(c, st.resp[f.ref] || {})
     },
     clique(acao, el, st) {
-      if (acao === 'misturar') { const e = meu(Number(el.dataset.i)); e.n = sortearFrota(); app.querySelector('.navios').innerHTML = e.n.map((s) => navio(s, 'chega')).join(''); return true }
+      if (acao === 'misturar') { const e = meu(Number(el.dataset.i)); e.n = sortearFrota(); app.querySelector('.navios').innerHTML = e.n.map((s, n) => navio(s, 'chega', `data-navio="${n}"`)).join(''); return true }
       if (acao === 'zarpar') { umaVez(Number(el.dataset.i), { n: meu(Number(el.dataset.i)).n }); return true }
+      if (acao === 'bomba') { mirar(!mira); return true }
       if (acao !== 'lance') return false
       const f = st.f, i = st.ev?.i, a = st.resp[i] || {}
       if (!f || !ESTADO[f.tipo]) return true
-      const t = ESTADO[f.tipo](f, a), m = [...(a[eu()]?.m || []), Number(el.dataset.k)]
+      const t = ESTADO[f.tipo](f, a), m = [...(a[eu()]?.m || []), Number(el.dataset.k) + (f.tipo === 'batalha' && mira ? BOMBA : 0)]
       if (t.fim || t.total < 0 || t.vez !== eu()) return true
       // só vale se a partida refeita aceitar o lance
       if (ESTADO[f.tipo](f, { ...a, [eu()]: { ...a[eu()], m } }).total === t.total) return true
       const { _v, _em, ...antes } = a[eu()] || {}
       gravar(i, { ...antes, m })
+      if (mira) { mirar(false); app.querySelectorAll('.mira').forEach((x) => x.classList.remove('mira')) }
       navigator.vibrate?.(12)
       return true
     },

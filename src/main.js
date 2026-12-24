@@ -1433,7 +1433,7 @@ app.addEventListener('click', async (ev) => {
     enviados.add(st.ev.i)
     return enviar({ validas: validasAtuais(fases[st.ev.i], st) })
   }
-  if ((el.dataset.i != null || acao === 'lance') && novos.clique(acao, el, estado())) return
+  if ((el.dataset.i != null || ['lance', 'bomba'].includes(acao)) && novos.clique(acao, el, estado())) return
   if (acao === 'recomecar-sim') return votar(true, el.dataset.modo)
   if (acao === 'recomecar-nao') return votar(false)
   if (acao === 'sair') return sair()

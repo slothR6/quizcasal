@@ -41,8 +41,14 @@ export function telaEntrada(passo, { esc, cod, modoConvite, apelido, ultima, mod
 
   return `
     <section class="tela inicio">
+      <div class="abre">
       <h1>Quem conhece <em>quem</em>?</h1>
-      <p class="lead">Jogos ao vivo pra duas pessoas, cada uma no seu celular.</p>
+      <p class="lead">Jogos ao vivo pra duas pessoas, cada uma no seu celular ou computador.</p>
+      <ol class="como"><li>Crie a sala</li><li>Mande o código</li><li>Votem nos jogos</li></ol>
+      <button class="link" data-acao="som">Música e sons</button>
+      ${modoLocal ? '<p class="aviso">Modo de teste: sem Supabase configurado, a partida só funciona entre abas deste navegador.</p>' : ''}
+      </div>
+      <div class="escolhe">
       ${ultima ? `<button class="volta-sala" data-acao="voltar-sala"><span><b>Voltar pra sala ${esc(ultima.codigo)}</b><small>Com ${esc(ultima.com)}, no modo ${esc(MODOS[ultima.modo]?.nome.toLowerCase() || '')}</small></span></button>` : ''}
       <h2>Com quem você vai jogar?</h2>
       <div class="cartoes">
@@ -50,8 +56,6 @@ export function telaEntrada(passo, { esc, cod, modoConvite, apelido, ultima, mod
       </div>
       <button class="btn largo fantasma" data-acao="ir" data-ir="entrar">Já tenho um código</button>
       ${erro}
-      <ol class="como"><li>Crie a sala</li><li>Mande o código</li><li>Votem nos jogos</li></ol>
-      <button class="link" data-acao="som">Música e sons</button>
-      ${modoLocal ? '<p class="aviso">Modo de teste: sem Supabase configurado, a partida só funciona entre abas deste navegador.</p>' : ''}
+      </div>
     </section>`
 }

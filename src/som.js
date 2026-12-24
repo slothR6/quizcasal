@@ -1,8 +1,13 @@
 // Música de fundo (uma por modo) e efeitos. Os efeitos são feitos na hora pelo navegador, com Web Audio.
 const CHAVE = 'quiz-casal:som'
-const PADRAO = { musica: 0.6, efeitos: 0.7, musicaLigada: true, efeitosLigados: true }
+const PADRAO = { v: 2, musica: 0.35, efeitos: 0.7, musicaLigada: true, efeitosLigados: true }
 let ajuste = { ...PADRAO }
-try { ajuste = { ...PADRAO, ...JSON.parse(localStorage.getItem(CHAVE)) } } catch {}
+try {
+  const salvo = JSON.parse(localStorage.getItem(CHAVE)) || {}
+  // a música vinha em 60% de fábrica: quem nunca mexeu nela passa pro volume novo
+  if (!salvo.v && salvo.musica === 0.6) delete salvo.musica
+  ajuste = { ...PADRAO, ...salvo, v: 2 }
+} catch {}
 
 const Contexto = window.AudioContext || window.webkitAudioContext
 let ctx = null, volMusica = null, volEfeitos = null
@@ -42,7 +47,7 @@ async function acertarMusica() {
   fonte.buffer = trecho; fonte.loop = true
   fonte.loopStart = INICIO; fonte.loopEnd = INICIO + MUSICAS[quer]
   vol.gain.value = 0
-  vol.gain.setTargetAtTime(1, ctx.currentTime, 1.2)
+  vol.gain.setTargetAtTime(1, ctx.currentTime, 2.5)
   fonte.connect(vol).connect(volMusica)
   fonte.start()
   tocando = { modo: quer, fonte, vol }
@@ -69,6 +74,8 @@ const EFEITOS = {
   peca: [[52, 0, 0.1, 0.3, 'sine'], [64, 0, 0.05, 0.1, 'triangle']],
   agua: [[50, 0, 0.12, 0.2, 'sine'], [43, 0.05, 0.25, 0.22, 'sine'], [86, 0.02, 0.05, 0.05, 'triangle']],
   fogo: [[38, 0, 0.35, 0.4, 'triangle'], [31, 0.03, 0.5, 0.4, 'sine'], [45, 0, 0.12, 0.25, 'square']],
+  cai: [[91, 0, 0.12, 0.05, 'sine'], [86, 0.09, 0.12, 0.05, 'sine'], [81, 0.18, 0.12, 0.05, 'sine'], [76, 0.27, 0.1, 0.05, 'sine']],
+  afunda: [[45, 0, 0.3, 0.3, 'triangle'], [40, 0.16, 0.3, 0.3, 'triangle'], [33, 0.32, 0.8, 0.4, 'sine'], [76, 0.3, 0.12, 0.14, 'triangle'], [81, 0.42, 0.4, 0.14, 'triangle']],
   stop: [[57, 0, 0.7, 0.24, 'triangle'], [64, 0, 0.7, 0.16, 'triangle'], [69, 0, 0.9, 0.16, 'sine']],
   vitoria: [[72, 0, 0.2, 0.2, 'triangle'], [76, 0.13, 0.2, 0.2, 'triangle'], [79, 0.26, 0.2, 0.2, 'triangle'], [84, 0.39, 0.9, 0.22, 'triangle'], [76, 0.39, 0.9, 0.12, 'sine']],
   derrota: [[72, 0, 0.25, 0.15, 'triangle'], [69, 0.18, 0.25, 0.15, 'triangle'], [65, 0.36, 0.7, 0.16, 'triangle']],
