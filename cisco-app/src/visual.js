@@ -8,8 +8,8 @@ import molduraCisco from './gato/moldura.svg?raw'
 
 // ------------------------------------------------------------------ temas
 export const TEMAS = {
-  cisco: { nome: 'Cisco', fundo: '#1f1e25', painel: '#2c2a33', destaque: '#f4a6b5', padrao: 'cisco', fonte: 'redonda', raio: 22 },
-  ciscoDia: { nome: 'Cisco de dia', fundo: '#fbe2ea', painel: '#ffffff', destaque: '#2c2a33', padrao: 'cisco', fonte: 'redonda', raio: 22 },
+  cisco: { nome: 'Cisco', fundo: '#16171b', painel: '#22242b', destaque: '#9fd14a', padrao: 'cisco', fonte: 'redonda', raio: 18 },
+  ciscoDia: { nome: 'Cisco de dia', fundo: '#eceee8', painel: '#ffffff', destaque: '#4f7a1f', padrao: 'cisco', fonte: 'redonda', raio: 18 },
   noite: { nome: 'Noite', fundo: '#12141a', painel: '#1b1e27', destaque: '#ff7a66', padrao: 'nenhum', fonte: 'sistema', raio: 14 },
   claro: { nome: 'Dia', fundo: '#f1f3f5', painel: '#ffffff', destaque: '#1f7a63', padrao: 'nenhum', fonte: 'sistema', raio: 14 },
   rosa: { nome: 'Rosa', fundo: '#ffe3ee', painel: '#fff5f9', destaque: '#e0387b', padrao: 'coracoes', fonte: 'redonda', raio: 20 },
@@ -60,7 +60,11 @@ function imagemPadrao(chave, cor) {
   return `url("data:image/svg+xml,${encodeURIComponent(s).replaceAll("'", '%27')}")`
 }
 
+// Quem salvou um tema do Cisco na 1.2.0 ficou com as cores antigas gravadas
+const ANTIGAS = { cisco: '#1f1e25#2c2a33#f4a6b5', ciscoDia: '#fbe2ea#ffffff#2c2a33' }
+
 export function normalizarTema(t) {
+  if (t && ANTIGAS[t.base] === `${t.fundo}${t.painel}${t.destaque}`) t = { base: t.base, imagem: t.imagem, veu: t.veu }
   const base = TEMAS[t?.base] ?? TEMAS.noite
   return {
     base: TEMAS[t?.base] ? t.base : 'noite',

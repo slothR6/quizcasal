@@ -1,10 +1,10 @@
 {
-  "version": "1.2.0",
-  "notes": "Visual novo, animações e o gato Cisco.",
-  "pub_date": "2026-12-24T08:17:51.355Z",
+  "version": "1.2.1",
+  "notes": "Cisco de fone na logo, no rosto e nos temas, agora sem rosa.",
+  "pub_date": "2026-12-24T08:36:26.445Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN24zNmNTeUxQbnl2dmc0TkhyZ0ltRGkwQ1JaeGdSUVBIQUp6blVSeVg5d3htOGYxdXVKN1FkZFZDT2wzQTc5RFdNVWR5Q1M2Mm5aWGc2Q3hUakhXU1FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTAwMjcxCWZpbGU6Q2lzY28gVm9pY2VfMS4yLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMi4wCjVhbDlMbXZpcDAzVW5XOUpKdTlwSmNCeDhDRHZRNHlLMmhZL2VDTFhVQm1ibmhHc2ZudWdSL3hRc3QxRWduYTd5MjJsNHVsaFpob21BaThvTFZjZERRPT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN3BBWVRXeFVYcWxZeDhhd01CcEt0eEhtOGdWcHFWc04rV1FpelZFVGdwMWNJSUtFYW04T3BZQnBVOHFyTTRUVDBVVDhSU2x0R0w4L1VENzFJUm80TXdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTAxMzg2CWZpbGU6Q2lzY28gVm9pY2VfMS4yLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMi4xCk5KdnZMUnZPRTVQWCszcUhJR0FnaDNFbXd5NE1KYmgzbHIrM2dZUDFJKzJhV3d3RW56NHZOaG14SzNERW9JNmc5YnZQYXFoOG9CWVZza0doY2pkOURnPT0K",
       "url": "https://quizcasal.vercel.app/cisco/CiscoVoice-Instalador.exe"
     }
   }
