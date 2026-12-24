@@ -4,9 +4,11 @@ import '@fontsource/press-start-2p'
 import '@fontsource/bangers/latin-400.css'
 import '@fontsource/caveat/latin-700.css'
 import '@fontsource/orbitron/latin-700.css'
+import '@fontsource/jetbrains-mono/latin-600.css'
 import './style.css'
 import './ferramentas.css'
 import './conversa.css'
+import './casa.css'
 import deitado from './gato/deitado.svg?raw'
 import * as nuvem from './nuvem.js'
 import { $, $$, esc, ler, gravar, svg, toast, logo } from './util.js'
@@ -70,7 +72,8 @@ async function telaPrincipal(meuId) {
   app.innerHTML = `
     <div class="casa">
       <aside>
-        <div class="rumo">${[['inicio', 'casa', 'Início'], ['amigos', 'pessoa', 'Amigos'], ['loja', 'loja', 'Loja de decorações', 'Loja'], ['jogos', 'jogo', 'Minigames']].map(([k, i, n, curto]) => `<button data-tela="${k}">${svg(i)}<span>${n}</span>${curto ? `<span class="curto">${curto}</span>` : ''}</button>`).join('')}</div>
+        <div class="marca-casa">${logo}<b>Cisco Voice</b></div>
+        <div class="rumo">${[['inicio', 'casa', 'Início'], ['conversas', 'papo', 'Conversas'], ['amigos', 'pessoa', 'Amigos'], ['loja', 'loja', 'Loja'], ['jogos', 'jogo', 'Minigames', 'Jogos']].map(([k, i, n, curto]) => `<button data-tela="${k}">${svg(i)}<span>${n}</span>${curto ? `<span class="curto">${curto}</span>` : ''}</button>`).join('')}</div>
         <div class="lado">
         <header><h2>Amigos</h2><button class="ctl" id="btAdicionar" aria-label="Adicionar amigo" title="Adicionar amigo">${svg('mais')}</button></header>
         <nav id="pessoas" aria-label="Amigos"></nav>
@@ -100,7 +103,7 @@ async function telaPrincipal(meuId) {
     const classe = (p) => (conhecidos && !conhecidos.has(p.id + p.laco) ? 'novo' : '')
     const pedido = (p, botoes) => `<div class="pedido ${classe(p)}">${avatar(p, { tamanho: 'p' })}<span class="txt">${nomeEnfeitado(p)}<small>@${esc(p.usuario)}</small></span>${botoes}</div>`
     const novas = (p) => papos[p.id]?.novas ?? 0
-    const amigo = (p) => `<button data-id="${esc(p.id)}" class="amigo ${novas(p) ? 'com-novas' : ''} ${(tela === 'amigo' || tela === 'perfil') && p.id === escolhido ? 'aqui' : ''} ${online.has(p.id) ? '' : 'fora'} ${classe(p)}">${placa(p)}
+    const amigo = (p) => `<button data-id="${esc(p.id)}" title="${esc(p.nome)}" class="amigo ${novas(p) ? 'com-novas' : ''} ${(tela === 'amigo' || tela === 'perfil') && p.id === escolhido ? 'aqui' : ''} ${online.has(p.id) ? '' : 'fora'} ${classe(p)}">${placa(p)}
       <span class="com-ponto">${avatar(p, { tamanho: 'm' })}<i class="ponto ${online.has(p.id) ? 'on' : ''}"></i></span>
       <span class="txt">${nomeEnfeitado(p)}<small>${esc(ligacao.atual?.com === p.id && ligacao.atual.fase === 'call' ? 'Em ligação com você' : novas(p) ? (sala?.transmitindo() ? 'Mensagem nova' : resumir(papos[p.id])) : p.frase || (online.has(p.id) ? 'Online' : 'Offline'))}</small></span>${novas(p) ? `<b class="novas-n" aria-label="${novas(p)} não lidas">${novas(p) > 99 ? '99+' : novas(p)}</b>` : ''}</button>`
     const grupo = (titulo, gente, linha) => (gente.length ? `<h3>${titulo}</h3>${gente.map(linha).join('')}` : '')
@@ -112,7 +115,8 @@ async function telaPrincipal(meuId) {
       grupo('Online', amigos.filter((p) => online.has(p.id)), amigo) +
       grupo('Offline', amigos.filter((p) => !online.has(p.id)), amigo) +
       grupo('Pedidos enviados', com('enviado'), (p) => pedido(p, `
-        <button class="ctl mini" data-remove="${esc(p.id)}" aria-label="Cancelar pedido para ${esc(p.nome)}" title="Cancelar pedido">${svg('fechar')}</button>`)))
+        <button class="ctl mini" data-remove="${esc(p.id)}" aria-label="Cancelar pedido para ${esc(p.nome)}" title="Cancelar pedido">${svg('fechar')}</button>`)) +
+      `<button class="dock-mais" data-adicionar aria-label="Adicionar amigo" title="Adicionar amigo">${svg('mais')}</button>`)
     conhecidos = new Set(lista.map((p) => p.id + p.laco))
     desenhar($('#btEu'), `<span class="com-ponto">${avatar(eu(), { tamanho: 'p' })}<i class="ponto ${ligado ? 'on' : ''}"></i></span><span class="txt">${nomeEnfeitado(eu())}<small>${ligado ? '@' + esc(eu().usuario) : 'Conectando'}</small></span>`)
     const minha = placa(eu())
@@ -120,18 +124,20 @@ async function telaPrincipal(meuId) {
     $('.eu').classList.toggle('com-placa', !!minha)
     desenhar($('#minhaPlaca'), minha)
     $$('[data-tela]').forEach((b) => {
-      b.classList.toggle('aqui', b.dataset.tela === tela && !sala)
+      b.classList.toggle('aqui', (b.dataset.tela === tela || (b.dataset.tela === 'conversas' && tela === 'amigo')) && !sala)
       b.disabled = !!sala && b.dataset.tela === 'inicio'
     })
     $('.casa').classList.toggle('lista', tela === 'amigos')
     $('[data-tela=amigos]').classList.toggle('tem', !!com('recebido').length || amigos.some(novas))
     sala?.papoNovo(novas(achar(ligacao.atual?.com) ?? {}))
     jogos?.amigos()
+    if (!sala && tela === 'inicio' && $('#centro .inicio')) pintarCentro() // o início mostra presença e mensagens novas
   }
   $('#pessoas').onclick = (e) => {
     const b = e.target.closest('button')
     if (!b) return
     const { id, aceita, remove } = b.dataset
+    if ('adicionar' in b.dataset) return adicionar()
     if (id && sala) return id === ligacao.atual?.com ? sala.abrirPapo() : verPerfil(id)
     if (id) return conversar(id)
     b.disabled = true
@@ -327,7 +333,7 @@ async function telaPrincipal(meuId) {
 
   function pintarInicio(el) {
     const entrando = !el.feito
-    if (!desenhar(el, telaInicio(eu(), com('amigo'), online))) return
+    if (!desenhar(el, telaInicio(eu(), com('amigo'), online, papos, resumir))) return
     if (entrando) el.firstElementChild.classList.add('sobe')
     el.firstElementChild.onclick = (e) => {
       const d = e.target.closest('button')?.dataset
@@ -361,7 +367,13 @@ async function telaPrincipal(meuId) {
   }
   $('.rumo').onclick = (e) => {
     const b = e.target.closest('[data-tela]')
-    if (b) ir(b.dataset.tela)
+    if (!b) return
+    if (b.dataset.tela !== 'conversas') return ir(b.dataset.tela)
+    // a última conversa, ou alguém online, ou o primeiro da lista
+    const amigos = com('amigo')
+    if (!amigos.length) return adicionar()
+    const recente = amigos.map((p) => p.id).filter((id) => papos[id]).sort((a, b) => new Date(papos[b].criada) - new Date(papos[a].criada))[0]
+    conversar(recente ?? amigos.find((p) => online.has(p.id))?.id ?? amigos[0].id)
   }
 
   function loja(el, item) {
