@@ -1,6 +1,7 @@
 // A tela da ligação: palco, mic, som, transmissão. A conexão fica em call.js.
 import { criarCall, PRESETS, MIC, TELA, SOM_TELA } from './call.js'
 import { $, esc, ler, gravar, svg, toast } from './util.js'
+import { criarMusica } from './musica.js'
 import { avatar, estiloCapa, nomeEnfeitado, normalizarVisual } from './visual.js'
 
 const TEXTOS = {
@@ -21,6 +22,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
   let surdo = false
   let fechada = false
   let remoto = { mudo: false, tela: false }
+  let musica = null
 
   const pessoa = (p, id) => {
     const v = normalizarVisual(p.visual)
@@ -43,6 +45,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
         <button class="bt-cheia" id="cheia" aria-label="Tela cheia">${svg('cheia')}</button>
       </div>
       <div class="tiles">${pessoa(outro, 'tOutro')}${pessoa(eu, 'tEu')}</div>
+      <section class="musica" id="musica" aria-label="Música juntos" hidden></section>
       <div class="controles">
         <button class="ctl" id="bMic"></button>
         <button class="ctl" id="bFone"></button>
@@ -52,6 +55,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
             .map(([k, p]) => `<option value="${k}" ${k === presetAtual ? 'selected' : ''}>${p.nome}</option>`)
             .join('')}</select>
         </div>
+        <button class="ctl largo" id="bMusica">${svg('nota')}<span>Música</span></button>
         <label class="vol" title="Volume da voz">${svg('som')}<span>Voz</span><input type="range" id="volVoz" min="0" max="1" step="0.01" value="${ler('volVoz', 1)}"></label>
         <label class="vol" id="lVolTela" hidden title="Volume do som da tela">${svg('tela')}<span>Tela</span><input type="range" id="volTela" min="0" max="1" step="0.01" value="${ler('volTela', 1)}"></label>
         <button class="ctl desligar" id="bSair" aria-label="Desligar" title="Desligar">${svg('desligar')}</button>
@@ -84,6 +88,8 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
         $('#tOutro', el).classList.toggle('mudo', remoto.mudo)
         palco()
       },
+      abriu: () => musica?.reenviar(),
+      musica: (m) => !fechada && musica.receber(m),
       faixaRemota(i, faixa) {
         fluxos[i].getTracks().forEach((t) => fluxos[i].removeTrack(t))
         if (faixa) fluxos[i].addTrack(faixa)
@@ -93,6 +99,18 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
       caiu: () => !fechada && aoCair(),
     },
   })
+
+  musica = criarMusica($('#musica', el), {
+    nomeOutro: outro.nome,
+    enviar: call.enviar,
+    outroTem: () => remoto.v >= 2,
+    prioridade: call.tenhoPrioridade,
+    aoMudar: () => {
+      $('.sala', el).classList.toggle('com-musica', musica.aberta)
+      $('#bMusica', el).classList.toggle('ligado', musica.tocando)
+    },
+  })
+  $('#bMusica', el).onclick = musica.alternar
 
   function palco() {
     const mudar = () => {
@@ -143,6 +161,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     const calado = mudo || surdo
     if (mic) mic.enabled = !calado
     aVoz.muted = aTela.muted = surdo
+    musica.setSurdo(surdo)
     botao('#bMic', calado ? 'micOff' : 'mic', calado ? 'Ligar microfone' : 'Desligar microfone', calado)
     botao('#bFone', surdo ? 'foneOff' : 'fone', surdo ? 'Voltar a ouvir' : 'Parar de ouvir', surdo)
     $('#tEu', el).classList.toggle('mudo', calado)
@@ -285,6 +304,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
       if (document.fullscreenElement) document.exitFullscreen()
       mic?.stop()
       pararTela()
+      musica.fechar()
       call.desligar()
       // devolve a tela já parada, para quem chamou animar a saída
       const resto = $('.sala', el)
