@@ -1,0 +1,56 @@
+# Gera o Cisco Voice num Windows de verdade, instala, abre, confere janela, aviso, atalhos e memória, e se atualiza sozinho.
+name: Cisco Voice (Windows)
+on:
+  pull_request:
+    paths: ["cisco-app/**", ".github/workflows/cisco-app.yml"]
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: cisco-app
+    shell: bash
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Endereço falso: aqui só interessa o programa, não a conta
+      VITE_CISCO_URL: https://teste.supabase.co
+      VITE_CISCO_KEY: sb_publishable_teste
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # libayatana só satisfaz uma checagem do Tauri em Linux; não vai no programa de Windows
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mingw-w64 nsis libayatana-appindicator3-dev
+      - run: rustup target add x86_64-pc-windows-gnu
+      - run: npm ci
+      # Duas versões, assinadas com uma chave que só vale para este teste: a segunda é a "atualização"
+      - run: |
+          npx tauri signer generate --ci -p '' -w "$RUNNER_TEMP/chave"
+          export TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/chave")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=''
+          for v in 1.1.0 9.9.9; do
+            printf '{"version":"%s","plugins":{"updater":{"pubkey":"%s","endpoints":["http://127.0.0.1:8787/versao.json"],"dangerousInsecureTransportProtocol":true}}}' "$v" "$(cat "$RUNNER_TEMP/chave.pub")" > "$RUNNER_TEMP/$v.json"
+            npx tauri build --target x86_64-pc-windows-gnu --features teste --config "$RUNNER_TEMP/$v.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-de-teste
+          path: cisco-app/src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/*
+  testar:
+    needs: gerar
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: instalador-de-teste
+          path: cisco-app/instalador
+      - run: npm i --no-save --ignore-scripts playwright-core
+      - run: node testes/windows.mjs instalador
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: cisco-app/capturas

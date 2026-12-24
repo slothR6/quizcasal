@@ -1,0 +1,179 @@
+// Tudo que fala com o Supabase: conta, perfis, fotos, e o canal "cv-geral"
+// (quem está online e os toques de ligação). A call em si não passa por aqui.
+import { createClient } from '@supabase/supabase-js'
+
+const env = import.meta.env
+export const temServidor = !!(env.VITE_CISCO_URL && env.VITE_CISCO_KEY)
+
+export const sb = temServidor
+  ? createClient(env.VITE_CISCO_URL, env.VITE_CISCO_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+      // worker: mantém o canal vivo com a janela escondida na bandeja, para o toque chegar
+      realtime: { worker: true },
+    })
+  : null
+
+const falha = (msg) => {
+  throw new Error(msg)
+}
+
+export async function sessaoAtual() {
+  const { data } = await sb.auth.getSession()
+  return data.session?.user ?? null
+}
+
+export async function entrar(email, senha) {
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: senha })
+  if (error) {
+    if (error.code === 'invalid_credentials') falha('E-mail ou senha não conferem.')
+    if (error.code === 'email_not_confirmed') falha('Essa conta ainda não foi confirmada. Abra o link que chegou no e-mail.')
+    falha(error.name === 'AuthRetryableFetchError' ? 'Sem conexão com o servidor. Confira a internet e tente de novo.' : 'Não deu para entrar: ' + error.message)
+  }
+  return data.user
+}
+
+export async function criarConta({ email, senha, nome, usuario }) {
+  const { data: situacao, error: e1 } = await sb.rpc('cv_cadastro_situacao', { p_usuario: usuario })
+  if (e1) falha('Sem conexão com o servidor. Confira a internet e tente de novo.')
+  if (situacao === 'cheio') falha('O Cisco Voice chegou no limite de contas por enquanto. Fale com quem te convidou.')
+  if (situacao === 'usado') falha('Esse nome de usuário já está em uso. Escolha outro.')
+  const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: { nome, usuario } } })
+  if (error) {
+    if (error.code === 'user_already_exists') falha('Já existe uma conta com esse e-mail. Use "Já tenho conta".')
+    if (error.code === 'weak_password') falha('Senha fraca. Use pelo menos 6 caracteres.')
+    falha('Não deu para criar a conta: ' + error.message)
+  }
+  if (!data.session) falha('Conta criada. Falta confirmar pelo link que chegou no seu e-mail e depois entrar.')
+  return data.user
+}
+
+export const sairDaConta = () => sb.auth.signOut({ scope: 'local' })
+
+export async function trocarSenha(senha) {
+  const { error } = await sb.auth.updateUser({ password: senha })
+  if (error) falha(error.code === 'same_password' ? 'Essa já é a sua senha atual.' : 'Não deu para trocar a senha: ' + error.message)
+}
+
+// Eu, os amigos e os pedidos. laco: 'amigo' | 'recebido' (falta eu aceitar) | 'enviado' (falta a pessoa)
+export async function pessoas(eu) {
+  const [p, a] = await Promise.all([sb.from('cv_perfis').select('*').order('nome'), sb.from('cv_amizades').select('*')])
+  if (p.error || a.error) falha('Não consegui carregar os seus amigos.')
+  const laco = new Map(a.data.map((m) => [m.a === eu ? m.b : m.a, m.aceita ? 'amigo' : m.pediu === eu ? 'enviado' : 'recebido']))
+  return p.data.map((x) => ({ ...x, laco: x.id === eu ? 'eu' : laco.get(x.id) })).filter((x) => x.laco)
+}
+
+export async function pedirAmizade(usuario) {
+  const { data, error } = await sb.rpc('cv_pedir_amizade', { p_quem: usuario })
+  if (error) falha('Não consegui enviar o pedido. Confira a internet e tente de novo.')
+  return data
+}
+const mudarAmizade = (funcao) => async (id) => {
+  const { error } = await sb.rpc(funcao, { p_outro: id })
+  if (error) falha('Não deu certo agora. Confira a internet e tente de novo.')
+}
+export const aceitarAmizade = mudarAmizade('cv_aceitar_amizade')
+export const removerAmizade = mudarAmizade('cv_remover_amizade')
+
+export async function salvarPerfil(id, dados) {
+  const { data, error } = await sb.from('cv_perfis').update({ ...dados, atualizado: new Date().toISOString() }).eq('id', id).select().single()
+  if (error) falha('Não consegui salvar o perfil: ' + error.message)
+  return data
+}
+
+export async function lerTema(id) {
+  const { data } = await sb.from('cv_temas').select('tema').eq('id', id).maybeSingle()
+  return data?.tema ?? null
+}
+export async function salvarTema(id, tema) {
+  const { error } = await sb.from('cv_temas').upsert({ id, tema })
+  if (error) falha('Não consegui salvar o tema na conta.')
+}
+
+// ---------------------------------------------------------------- arquivos
+export const urlArquivo = (caminho) => (caminho && /^[\w-]+\/[\w.-]+$/.test(caminho) ? sb.storage.from('cv-perfis').getPublicUrl(caminho).data.publicUrl : null)
+
+export async function enviarArquivo(id, tipo, blob) {
+  const ext = { 'image/gif': 'gif', 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }[blob.type]
+  const caminho = `${id}/${tipo}-${Date.now()}.${ext}`
+  const { error } = await sb.storage.from('cv-perfis').upload(caminho, blob, { contentType: blob.type, cacheControl: '31536000' })
+  if (error) falha('Não consegui enviar a imagem: ' + error.message)
+  return caminho
+}
+export const apagarArquivo = (caminho) => caminho && sb.storage.from('cv-perfis').remove([caminho]).catch(() => {})
+
+// ---------------------------------------------------------------- canais ao vivo
+// O nome do canal dos dois é igual para os dois lados
+export const par = (x, y) => [x, y].sort().join('-')
+
+// Canal que se refaz sozinho quando a internet cai
+function canalVivo(topico, { chave, onOnline, onMsg, onLigado }) {
+  let canal = null
+  let morto = false
+  let espera = null
+  const abrir = async () => {
+    await sb.realtime.setAuth()
+    if (morto) return
+    const c = (canal = sb.channel(topico, { config: { private: true, broadcast: { self: false }, presence: { key: chave ?? '' } } }))
+    if (onOnline) c.on('presence', { event: 'sync' }, () => onOnline(Object.keys(c.presenceState())))
+    c.on('broadcast', { event: 'm' }, ({ payload }) => onMsg(payload)).subscribe((s) => {
+      if (morto || c !== canal) return
+      onLigado?.(s === 'SUBSCRIBED')
+      if (s === 'SUBSCRIBED') {
+        if (onOnline) c.track({ em: Date.now() })
+        return
+      }
+      onOnline?.([])
+      clearTimeout(espera)
+      espera = setTimeout(async () => {
+        canal = null
+        await sb.removeChannel(c)
+        if (!morto) abrir()
+      }, 4000)
+    })
+  }
+  abrir()
+  return {
+    enviar: (payload) => canal?.send({ type: 'broadcast', event: 'm', payload }),
+    sair() {
+      morto = true
+      clearTimeout(espera)
+      if (canal) sb.removeChannel(canal)
+    },
+  }
+}
+
+// Um canal só meu, para avisos de amizade, e um com cada amigo, para presença e toques
+export function conectar(eu, { onOnline, onMsg, onLigado, onAmizades }) {
+  const online = new Set()
+  const amigos = new Map()
+  const meu = canalVivo('cv-u-' + eu, { onMsg: onAmizades, onLigado })
+  return {
+    sincronizar(ids) {
+      for (const [id, c] of amigos) {
+        if (ids.includes(id)) continue
+        c.sair()
+        amigos.delete(id)
+        online.delete(id)
+      }
+      for (const id of ids) {
+        if (amigos.has(id)) continue
+        amigos.set(id, canalVivo('cv-par-' + par(eu, id), {
+          chave: eu,
+          onOnline(chaves) {
+            const antes = online.has(id)
+            if (chaves.includes(id)) online.add(id)
+            else online.delete(id)
+            if (antes !== online.has(id)) onOnline(online)
+          },
+          onMsg: (m) => (m.de === id || m.de === eu) && onMsg(m),
+        }))
+      }
+    },
+    enviar: (m) => amigos.get(m.para)?.enviar({ ...m, de: eu }),
+    enviarATodos: (m) => amigos.forEach((c, id) => c.enviar({ ...m, de: eu, para: id })),
+    sair() {
+      meu.sair()
+      amigos.forEach((c) => c.sair())
+    },
+  }
+}

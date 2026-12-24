@@ -1,0 +1,11 @@
+* { box-sizing: border-box; margin: 0; }
+body { height: 100vh; background: #17191f; color: #fff; font: 15px/1.35 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; overflow: hidden; border-left: 6px solid var(--cor); user-select: none; }
+#aviso { height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+p { flex: 1; min-width: 0; }
+b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+span { color: #b9bdc9; }
+button { width: 46px; height: 46px; border: 0; border-radius: 50%; color: #fff; display: grid; place-items: center; cursor: pointer; }
+.ic { width: 22px; }
+#sim { background: #1f9d55; }
+#nao { background: #d63c45; }
+button:hover { filter: brightness(1.12); }
