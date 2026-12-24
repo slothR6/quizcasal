@@ -108,13 +108,16 @@ const voz = await p.evaluate(async () => {
 ok('grava e abre mensagem de voz', voz.abriu && voz.bytes > 1000, JSON.stringify(voz))
 
 // baixar um anexo: ele é decifrado aqui dentro, então sai de um endereço blob:
+// (o Playwright desvia os downloads para uma pasta dele: volta ao normal antes)
+await (await nav.newBrowserCDPSession()).send('Browser.setDownloadBehavior', { behavior: 'default' }).catch((e) => console.log('      download:', e.message))
+p.on('download', (d) => console.log('      download começou:', d.suggestedFilename()))
 await p.evaluate(() => {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob(['conteúdo'], { type: 'application/octet-stream' }))
   a.download = 'Relatório final (2).pdf'
   a.click()
 })
-await espera(2500)
+await espera(4000)
 const baixado = join(process.env.USERPROFILE, 'Downloads', 'Relatório final (2).pdf')
 ok('baixar anexo salva em Downloads com o nome certo', existsSync(baixado) && readFileSync(baixado, 'utf8') === 'conteúdo', readdirSync(join(process.env.USERPROFILE, 'Downloads')).join(', '))
 captura('2-baixou')
