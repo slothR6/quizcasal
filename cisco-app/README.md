@@ -19,3 +19,7 @@ npm ci && npx tauri build --target x86_64-pc-windows-gnu
 Publicar uma versão: `./publicar.sh CHAVE "o que mudou"`, commit e merge na main. A chave privada de atualização **nunca** entra no repositório; sem ela os programas instalados não aceitam versões novas.
 
 Testes: `testes/banco.mjs`, `testes/app.cjs`, `testes/musica.cjs` e `testes/atualizar.cjs` num Supabase local (`npx vite build --mode teste` com `.env.teste.local`); `testes/windows.mjs` roda sozinho no GitHub Actions.
+
+## Versão web (celular)
+
+`npm run web` gera `public/cisco/app/`, que vai ao ar em https://ciscovoice.vercel.app/cisco/app/ quando chega na main. É o mesmo programa, com `src/web.css` para telas pequenas. Usa `.env.web.local` (mesmos nomes do `.env.example`), e **só a chave publicável** do Supabase pode ir ali, porque o resultado é público. Rode de novo a cada versão, para o celular não ficar para trás. Teste: `testes/celular.cjs`.

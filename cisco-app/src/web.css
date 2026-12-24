@@ -1,0 +1,105 @@
+/* Só na versão web: celular em pé e deitado. No computador vale o style.css. */
+.sem-tela :is(.junto, .rapida) { display: none !important; }
+
+@media (max-width: 760px), (max-height: 480px) {
+  html, body { overscroll-behavior: none; }
+  body { -webkit-tap-highlight-color: transparent; }
+  input, select, textarea { font-size: 16px !important; } /* menor que isso o iPhone dá zoom */
+  h1 { font-size: 1.6em; }
+  #toast { inset-inline: 12px !important; width: fit-content; max-width: none; margin-inline: auto; translate: none; bottom: calc(84px + env(safe-area-inset-bottom)) !important; border-radius: 20px; padding: 11px 18px; }
+
+  .casa { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0; padding: env(safe-area-inset-top) 0 0; }
+  .casa > aside { display: contents; }
+  .casa > .fantasma { inset: 0; }
+  #centro, .lado { grid-area: 1 / 1; border-radius: 0; }
+  .lado { display: none; background: var(--painel); z-index: 2; }
+  .lista .lado { display: flex; animation: surgir 0.2s; }
+  .rumo { grid-area: 2 / 1; display: flex; gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--painel); border-top: 1px solid var(--borda); z-index: 3; }
+  .rumo button { flex: 1; min-width: 0; min-height: 50px; flex-direction: column; justify-content: center; gap: 2px; padding: 0; font-size: 12px; position: relative; }
+  .rumo .aqui, .rumo .aqui:hover:not(:disabled) { background: none; color: var(--destaque); }
+  [data-tela='amigos'] { display: flex !important; }
+  .rumo span:has(+ .curto) { display: none; }
+  .curto { display: inline !important; }
+  .rumo .tem::after { content: ''; position: absolute; top: 5px; left: calc(50% + 9px); width: 11px; height: 11px; border-radius: 50%; background: var(--destaque); }
+  .casa:has(.sala:not(.fantasma)) :is(.rumo, .lado) { display: none; }
+
+  .conta { grid-template-columns: 1fr; }
+  .cena { display: none; }
+  .lado-form { padding: 24px 22px calc(20px + env(safe-area-inset-bottom)); }
+  .sozinho { margin: 90px 16px 0; padding: 30px 22px; }
+  .inicio { padding: 0 18px 26px; gap: 28px; }
+  .inicio > header { margin: 0 -18px; padding: 26px 18px 0; gap: 10px; }
+  .inicio > header > div { padding-bottom: 24px; }
+  .inicio > header .deitado { width: 116px; }
+  .presentes { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .pagina > .capa { height: 170px; }
+  .topo-pagina { flex-wrap: wrap; padding: 0 18px; gap: 10px; }
+  .topo-pagina .quem { padding-left: 0; flex: 1 1 calc(100% - 160px); }
+  .titulo { justify-content: space-between; }
+  .titulo p { flex: 1 1 100%; order: 1; }
+  .topo-pagina > .bt { flex: 1; }
+  .topo-pagina > :is(.bt, .ctl) { margin-top: 4px; }
+  .sobre { padding: 22px 18px 30px; }
+  .cartaz { padding: 34px 22px; min-height: 0; }
+  .chamar { padding: 26px 22px 8px; }
+  .tipos { padding: 18px 22px 30px; }
+
+  .loja { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .prateleiras { padding: 0 16px 24px; }
+  .prateleiras > header { margin: 0 -16px 18px; padding: 18px 16px 12px; }
+  .prateleiras > header .sub { margin: 4px 0 12px; }
+  .filtros { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; scrollbar-width: none; }
+  .filtros button { flex: none; }
+  .itens { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
+  .provador { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px !important; border-top: 1px solid var(--borda); overflow: hidden; }
+  .provador .espelho, .provador .sub { display: none; }
+  .provador .na-lista { flex: 1 1 100%; }
+  .provador .compra { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .provador .compra h2 { flex: 1 1 auto; font-size: 1.05em; }
+  .provador .compra .bt { width: auto; margin: 0; min-height: 44px; padding-inline: 16px; }
+  .por-cima { width: 100vw; height: 100%; max-width: none; max-height: none; border-radius: 0; }
+
+  .ajustes[open] { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  .ajustes nav { flex-direction: row; overflow-x: auto; gap: 4px; padding: calc(10px + env(safe-area-inset-top)) 10px 10px 12px; margin-right: 58px; scrollbar-width: none; background: none; }
+  .ajustes nav h2 { display: none; }
+  .ajustes nav button { flex: none; padding: 0 13px; }
+  .ajustes nav .ic { display: none; }
+  .ajustes nav .fim { margin: 0; }
+  #fecha { right: 10px; top: calc(10px + env(safe-area-inset-top)); }
+  #aba { padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); }
+  .salvar { padding-left: 14px; }
+
+  .sala { gap: 8px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+  .sala-topo { flex-wrap: wrap; gap: 2px 10px; padding: 8px 14px 8px 10px; }
+  .ping { display: none; }
+  .tiles { grid-template: 1fr 1fr / minmax(0, 1fr); gap: 8px; }
+  .com-tela .tiles, .com-musica .tiles { grid-template: auto / 1fr 1fr; }
+  .tile { min-width: 0; }
+  .controles { width: 100%; gap: 10px; }
+  .controles .vol { display: none; }
+  .controles .ctl { width: 54px; height: 54px; padding: 0; border-radius: 50%; }
+  .controles .ctl.largo span { display: none; }
+  .controles .desligar { width: 74px; border-radius: 99px; }
+  .junto { flex-wrap: wrap; }
+  #preset { display: none; }
+  .bt-cheia, .bt-palco { opacity: 1; }
+  .ferramentas { max-width: calc(100% - 12px); bottom: 6px; gap: 2px; }
+  .ferramentas :is([data-fica], [data-limpar]) { font-size: 0; gap: 0; }
+  .ferramentas button { min-width: 38px; }
+  .desenhando .bt-cheia { display: none; }
+  .desenhando #lousa { touch-action: none; }
+}
+/* deitado: a tela transmitida ocupa tudo */
+@media (max-height: 480px) {
+  .tiles { grid-template: 1fr / 1fr 1fr; }
+  .tile { gap: 8px; }
+  .tile .avatar { --t: 72px; }
+  .com-tela { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 70px; }
+  .com-tela :is(.sala-topo, .tiles) { display: none; }
+  .com-tela .controles { width: auto; flex-direction: column; flex-wrap: nowrap; padding: 6px; }
+  .com-tela .controles .ctl, .com-tela .controles .desligar { width: 50px; height: 50px; }
+}
+@media (hover: none) {
+  .palco :is(.bt-cheia, .bt-palco) { opacity: 1; }
+  .m-tira { opacity: 1; }
+}

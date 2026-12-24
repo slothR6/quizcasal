@@ -44,8 +44,9 @@ header a { margin-left:auto; font-size:16px; font-weight:700; min-height:44px; d
 .bt:hover { filter:brightness(1.08); }
 .bt svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 .mini { font-size:15px; }
-.celular { display:none; background:var(--painel); color:var(--texto); border-radius:16px; padding:14px 18px; }
-.no-celular .celular { display:block; }
+.so-celular, .celular .so-pc { display:none; }
+.celular .so-celular { display:inline-flex; }
+.mini a { color:inherit; }
 
 .janela { border-radius:14px; overflow:hidden; background:var(--painel); box-shadow:0 2px 0 #0002, 0 34px 70px -24px #0007; }
 .barra { height:36px; display:flex; align-items:center; gap:8px; padding-left:14px; color:var(--texto); font-size:13px; font-weight:700; }
@@ -117,9 +118,10 @@ footer .dentro { display:flex; flex-wrap:wrap; gap:8px 32px; justify-content:spa
       <h1>Ligue para seus amigos e mostre a sua tela</h1>
       <div>
         <p>Um programa de Windows bem leve para conversar enquanto joga ou assistir junto, com perfil e cores do seu jeito.</p>
-        <p class="celular">Você está no celular. O Cisco Voice é para computador com Windows: mande este link para você mesmo e abra lá.</p>
-        <a class="bt" href="/cisco/CiscoVoice-Instalador.exe" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Baixar para Windows</a>
-        <p class="mini">Grátis, 2 MB, para Windows 10 e 11</p>
+        <a class="bt so-celular" href="/cisco/app/">Abrir no celular</a>
+        <p class="mini so-celular">Abre aqui mesmo, sem instalar. No computador, baixe o programa por este mesmo endereço.</p>
+        <a class="bt so-pc" href="/cisco/CiscoVoice-Instalador.exe" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Baixar para Windows</a>
+        <p class="mini so-pc">Grátis, menos de 3 MB, para Windows 10 e 11. <a href="/cisco/app/">Usar no celular</a></p>
       </div>
     </section>
     <div class="com-gato"><svg class="deitado" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 90"><g class="rabo"><path d="M174 76 Q192 74 190 56 Q188 42 177 40" fill="none" stroke="#f4eef2" stroke-width="13" stroke-linecap="round"/><path d="M174 76 Q192 74 190 56 Q188 42 177 40" fill="none" stroke="#2c2a33" stroke-width="9" stroke-linecap="round"/></g><path d="M40 89 Q38 52 92 46 Q150 40 178 62 Q190 76 180 89 Z" fill="#ffffff" stroke="#d8d2d6" stroke-width="1.5"/><path d="M96 46 Q150 40 176 60 Q166 64 150 60 Q136 56 126 62 Q112 60 104 54 Q98 50 96 46 Z" fill="#2c2a33"/><ellipse cx="150" cy="86" rx="16" ry="5" fill="#ffffff" stroke="#d8d2d6" stroke-width="1.5"/><g class="orelha-e"><path d="M18 44 Q14 24 20 12 Q32 18 40 28 Z" fill="#2c2a33" stroke="#f4eef2" stroke-width="2" stroke-linejoin="round"/><path d="M22 36 Q21 26 24 20 Q30 24 34 29 Z" fill="#57494e"/></g><g class="orelha-d"><path d="M78 44 Q82 24 76 12 Q64 18 56 28 Z" fill="#2c2a33" stroke="#f4eef2" stroke-width="2" stroke-linejoin="round"/><path d="M74 36 Q75 26 72 20 Q66 24 62 29 Z" fill="#57494e"/></g><ellipse cx="48" cy="54" rx="34" ry="28" fill="#ffffff" stroke="#d8d2d6" stroke-width="1.5"/><path d="M14.5 50 A34 28 0 0 1 81.6 58 Q78 49 70 45 Q62 42 56 42 Q52 40 50 37.5 L48 35.8 L46 37.5 Q44 40 38 42 Q28 43 20 46 Q16 48 14.5 50 Z" fill="#2c2a33" stroke="#2c2a33" stroke-width="1" stroke-linejoin="round"/><g class="olhos"><path d="M28 56 Q34 51 40 56" fill="none" stroke="#2c2a33" stroke-width="3" stroke-linecap="round"/><path d="M56 56 Q62 51 68 56" fill="none" stroke="#2c2a33" stroke-width="3" stroke-linecap="round"/></g><path d="M44 61 Q48 59.5 52 61 Q51.5 64.5 48 66 Q44.5 64.5 44 61 Z" fill="#c48f96"/><path d="M48 66 Q45 70 41.5 68" fill="none" stroke="#8a6670" stroke-width="1.4" stroke-linecap="round"/><path d="M48.5 66.8 Q55 65 60.5 66 Q65 67.2 66 70.8 Q61.5 69.6 57 70.2 Q52 70.8 49.8 69.8 Q47.8 68.6 48.5 66.8 Z" fill="#1f1e24"/><ellipse cx="34" cy="85" rx="12" ry="5" fill="#ffffff" stroke="#d8d2d6" stroke-width="1.5"/><ellipse cx="62" cy="85" rx="12" ry="5" fill="#ffffff" stroke="#d8d2d6" stroke-width="1.5"/><ellipse cx="64" cy="86.5" rx="5" ry="2.4" fill="#1f1e24"/></svg><div class="janela">
@@ -224,7 +226,7 @@ footer .dentro { display:flex; flex-wrap:wrap; gap:8px 32px; justify-content:spa
     caixa.append(b)
   }
   usar('ciscoDia')
-  if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) document.body.classList.add('no-celular')
+  if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) document.body.classList.add('celular')
 }
 </script>
 </body>

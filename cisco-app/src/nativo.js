@@ -9,6 +9,7 @@ import { getVersion } from '@tauri-apps/api/app'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
 export const noApp = isTauri()
+export const naWeb = import.meta.env.MODE.startsWith('web') // versão do celular e do navegador, ver web.js
 
 export const mostrarAviso = (nome, cor) => noApp && invoke('mostrar_aviso', { nome, cor }).catch(() => {})
 export const fecharAviso = () => noApp && invoke('fechar_aviso').catch(() => {})
