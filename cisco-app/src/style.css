@@ -169,6 +169,13 @@ body:has(.sala) #toast { bottom: 108px; }
 .sol { fill: color-mix(in oklab, var(--destaque) 10%, #fff3d2); }
 .m1 { fill: color-mix(in oklab, var(--destaque) 50%, #5b3b86); }
 .m2 { fill: var(--noite); }
+/* Nos temas do Cisco o verde misturado apagava a cena, então ela tem cores próprias */
+:is([data-base='cisco'], [data-base='ciscoDia']) .cena { --a: #10303f; --b: #3f9a7a; --c: #e3e79a; --d: #1f5f5c; --e: #0d2229; }
+[data-base='ciscoDia'] .cena { --a: #3f8fa6; --b: #8fcfa8; --c: #f6efb8; --d: #4a9479; --e: #1f5449; }
+:is([data-base='cisco'], [data-base='ciscoDia']) {
+  .c1 { stop-color: var(--a); } .c2 { stop-color: var(--b); } .c3 { stop-color: var(--c); }
+  .m1 { fill: var(--d); } .m2 { fill: var(--e); } .sol { fill: #fff6d0; }
+}
 .luz { fill: #fff3d2; opacity: 0.38; }
 .ondas { stroke: #fff3d2; stroke-width: 6; stroke-linecap: round; opacity: 0.6; animation: ondear 5s ease-in-out infinite alternate; }
 @keyframes ondear { from { transform: translateX(-26px); } to { transform: translateX(26px); } }
