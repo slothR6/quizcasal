@@ -1,10 +1,10 @@
 {
-  "version": "1.4.0",
-  "notes": "Tela de início, loja de decorações grátis, minigames e estatísticas de cada dupla.",
-  "pub_date": "2026-12-24T16:40:56.476Z",
+  "version": "1.5.0",
+  "notes": "Transmita a Netflix, o Valorant e o que estiver aberto com um clique, e desenhe em cima da tela do outro.",
+  "pub_date": "2026-12-24T17:07:37.570Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN2p1QW5sOTFFViszQWZuYUw1U0ovcE8yT2lQaDBVUHp5R2FCWjJHRHpaV0VwYUZCNzJ0U2ZBUnlzQ3l4MUJhL1VkTFNBWFdhcXFaZjJKNEVzQXVSdHdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTMwNDU2CWZpbGU6Q2lzY28gVm9pY2VfMS40LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuNC4wClZmTDRKNzJCcnc5TU1wNW91enNpSDlhbWg5emtjUTE0bE9zb29KaUNGTU12dno4RGlFUDV6S3RoUjdQaVBLRFFqMFUyeVNkLzdyTGZXcDQzckxKSkJBPT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN3V5Wk1KbDByMVBYdm1YTmRlRTVtdDRIdlRaQWdTeWQ4MkFhNENSWkZlc0RCNkd6aDFnLzZ3em9UamhQb1dsM2p0WWI4OXJ3ZmZIanJ2UVVkZjdxNEE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTMyMDU3CWZpbGU6Q2lzY28gVm9pY2VfMS41LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuNS4wCko2SHo1c3ptR2JBYUlWRlMvZUFVRmgrdnZ1ekhWbW9DOGFMdkFncVVsOGdHc3BRM3dZVDN3eFZuVEJpZWFOZytOUjlBNVhEZGtMa3kvaG4wb2ZWOEFnPT0K",
       "url": "https://quizcasal.vercel.app/cisco/CiscoVoice-Instalador.exe"
     }
   }
