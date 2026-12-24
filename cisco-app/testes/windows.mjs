@@ -1,4 +1,4 @@
-// Roda no Windows (GitHub Actions), node testes/windows.mjs PASTA_DO_INSTALADOR: instala em silêncio, abre o programa e conversa com ele pelo CDP do WebView2.
+// Roda no Windows (GitHub Actions), node testes/windows.mjs PASTA_DO_INSTALADOR (gerado com --features teste): instala em silêncio, abre o programa e conversa com ele pelo CDP do WebView2.
 import { execFileSync, spawn } from 'node:child_process'
 import { readdirSync, readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -22,8 +22,7 @@ const destino = join(process.env.LOCALAPPDATA, 'Cisco Voice')
 const exe = join(destino, 'cisco-voice.exe')
 ok('instalou sem pedir administrador', existsSync(exe), readdirSync(destino).join(', '))
 
-// O valor vindo do ambiente é somado aos argumentos do programa
-const abrir = (...a) => spawn(exe, a, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' }, stdio: 'ignore' })
+const abrir = (...a) => spawn(exe, a, { stdio: 'ignore' })
 const proc = abrir()
 let nav
 for (let i = 0; i < 40 && !nav; i++) {

@@ -12,9 +12,17 @@ use tauri::{
 const ESCONDIDO: &str = "--escondido";
 
 // Os três primeiros são os que o wry já usa; o resto mantém o toque e a call vivos com a janela escondida.
+#[cfg(not(feature = "teste"))]
 const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
     --autoplay-policy=no-user-gesture-required \
     --disable-background-timer-throttling --disable-renderer-backgrounding";
+
+// Só no programa gerado para o teste automático: abre a porta de depuração.
+#[cfg(feature = "teste")]
+const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+    --autoplay-policy=no-user-gesture-required \
+    --disable-background-timer-throttling --disable-renderer-backgrounding \
+    --remote-debugging-port=9333";
 
 fn abrir(app: &AppHandle) {
     if let Some(j) = app.get_webview_window("main") {

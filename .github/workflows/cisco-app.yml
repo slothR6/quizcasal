@@ -25,7 +25,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq mingw-w64 nsis libayatana-appindicator3-dev
       - run: rustup target add x86_64-pc-windows-gnu
       - run: npm ci
-      - run: npx tauri build --target x86_64-pc-windows-gnu
+      - run: npx tauri build --target x86_64-pc-windows-gnu --features teste
       - uses: actions/upload-artifact@v4
         with:
           name: instalador-de-teste

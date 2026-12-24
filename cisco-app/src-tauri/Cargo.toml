@@ -3,6 +3,9 @@ name = "cisco-voice"
 version = "1.0.0"
 edition = "2021"
 
+[features]
+teste = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
