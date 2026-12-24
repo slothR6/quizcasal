@@ -162,14 +162,16 @@ export const numeroCom = async (x) => (await Promise.all([marca(x.id, x.acordo, 
 
 // "Sou eu" num aparelho meu: assina por ele, e os amigos passam a confiar sozinhos. Num amigo: só confia aqui.
 export async function confiarEm(dono, ids) {
+  const este = linhas.find((x) => x.id === meu.id)
   for (const x of pendentes(dono).filter((x) => ids.includes(x.id))) {
+    // só o mais antigo assina pelo mais novo, para um não virar fiador do outro em círculo
+    if (dono === eu && x.criado > este.criado) {
+      const sig = b64(await subtle.sign(SHA, meu.assina.privateKey, dizer(x)))
+      const { error } = await sb.rpc('cv_aparelho_avalizar', { p_id: x.id, p_por: meu.id, p_sig: sig })
+      if (error) falha('Não deu certo agora. Confira a internet e tente de novo.') // continua pendente: dá para tentar outra vez
+    }
     confia[dono] = { ...confia[dono], [x.id]: { a: x.acordo, s: x.assina } }
     segredos.delete(x.id)
-    // só o mais antigo assina pelo mais novo, para um não virar fiador do outro em círculo
-    if (dono !== eu || x.criado < linhas.find((y) => y.id === meu.id).criado) continue
-    const sig = b64(await subtle.sign(SHA, meu.assina.privateKey, dizer(x)))
-    const { error } = await sb.rpc('cv_aparelho_avalizar', { p_id: x.id, p_por: meu.id, p_sig: sig })
-    if (error) falha('Não deu certo agora. Confira a internet e tente de novo.')
   }
   await porCofre('confia-' + eu, confia)
   await atualizarCofre()

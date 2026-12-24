@@ -12,8 +12,11 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   for (const [k, v] of Object.entries({ nome: 'Theo', usuario: 't' + s, email: s + '@teste.dev', senha: 'curta123' })) await a.fill(`[name=${k}]`, v)
   await a.click('.bt.cheio'); ok('senha curta não cria conta', (await a.textContent('#erro')).includes('10 caracteres'))
   await a.fill('[name=senha]', 'senha-antiga-1'); await a.click('.bt.cheio'); await a.waitForSelector('.casa')
-  const c = await abrir(); await entrar(c, 'senha-antiga-1'); await c.waitForSelector('.casa')
-  ok('a conta avisa do aparelho novo', await a.waitForSelector('.seguranca [data-sim]').then((x) => x.click()).then(() => true, () => false))
+  // o segundo aparelho entra enquanto o primeiro está sem internet
+  await a.context().setOffline(true); await a.evaluate(() => dispatchEvent(new Event('offline')))
+  const c = await abrir(); await entrar(c, 'senha-antiga-1'); await c.waitForSelector('.casa'); await c.waitForTimeout(1500)
+  console.log('      aviso antes de voltar:', await a.isVisible('.seguranca')); await a.context().setOffline(false)
+  ok('ao voltar a internet, avisa do aparelho novo', await a.waitForSelector('.seguranca [data-sim]', { timeout: 45000 }).then((x) => x.click()).then(() => true, () => false))
   await a.waitForSelector('.seguranca', { state: 'detached' })
   await a.click('#btAjustes'); await a.click('[data-aba=app]')
   const antigo = await c.evaluate(() => JSON.parse(localStorage[Object.keys(localStorage).find((x) => x.endsWith('auth-token'))]).refresh_token)
