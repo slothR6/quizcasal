@@ -55,7 +55,13 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   await a.click('.amigo'); await ultima(a, 'antes da hora'); await a.hover('.msg'); await a.click('.msg [data-a=apagar]'); await a.click('[data-sim]')
   await c2.tap('[data-voltar]')
   await a.waitForSelector('.msg-vazio'); await a.keyboard.press('Escape'); await a.click('[data-tela=inicio]').catch(() => {})
-  await c.reload(); await c.waitForSelector('.casa')
+  // um arquivo de antes da criptografia, aberto no servidor, é apagado por quem mandou
+  const [ta, tc] = await Promise.all([a, c].map((p) => p.evaluate(() => JSON.parse(localStorage[Object.keys(localStorage).find((x) => x.endsWith('auth-token'))]))))
+  const velho = [ta.user.id, tc.user.id].sort().join('_') + '/' + tc.user.id + '/velha.png'
+  const loja = (m, corpo) => fetch('http://127.0.0.1:54321/storage/v1/object/' + (m === 'POST' ? '' : 'authenticated/') + 'cv-anexos/' + velho, { method: m, headers: { authorization: 'Bearer ' + tc.access_token, 'content-type': 'image/png' }, body: corpo })
+  const subiu = (await loja('POST', 'aberta')).ok
+  await c.reload(); await c.waitForSelector('.casa'); await c.waitForTimeout(700)
+  ok('arquivo de antes da criptografia some do servidor', subiu && !(await loja('GET')).ok)
 
   // abrir e escrever
   await a.click('.amigo')

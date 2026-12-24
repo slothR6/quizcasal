@@ -706,6 +706,7 @@ async function telaPrincipal(meuId) {
   pintarCentro()
   lerNumeros()
   perguntarAparelhos(meuId, aparelhosMudaram)
+  for (const x of lista) if (x.id !== meuId) nuvem.limparAnexosAbertos(meuId, x.id).catch(() => {})
 }
 
 async function foraDaConta() {

@@ -170,6 +170,13 @@ export async function enviarAnexo(eu, com, blob, andou) {
   return caminho
 }
 export const apagarAnexo = (caminho) => sb.storage.from('cv-anexos').remove([caminho]).catch(() => {})
+// Os arquivos que mandei antes da criptografia estão abertos no servidor, e a mensagem que levava até eles já não existe
+export async function limparAnexosAbertos(eu, com) {
+  const pasta = sb.storage.from('cv-anexos')
+  const { data } = await pasta.list(pastaDe(eu, com), { limit: 1000 })
+  const abertos = (data ?? []).filter((x) => !x.name.endsWith('.bin') || x.metadata?.mimetype !== 'application/octet-stream')
+  if (abertos.length) await pasta.remove(abertos.map((x) => `${pastaDe(eu, com)}/${x.name}`))
+}
 
 // Os anexos são privados: cada um precisa de um endereço assinado, que vale um dia.
 // Guardar o endereço faz o mesmo arquivo sair do cache, sem gastar o tráfego do plano grátis.
