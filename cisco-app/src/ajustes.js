@@ -4,7 +4,7 @@ import * as nuvem from './nuvem.js'
 import { $, $$, esc, ler, gravar, svg, toast } from './util.js'
 import { FONTES, PADROES, soMeus, aplicarTema, normalizarTema, normalizarVisual, avatar, cartaoPerfil, amostraEfeito, amostraTema, placa, prepararImagem } from './visual.js'
 import { janela, confirmar } from './dialogos.js'
-import { noApp, abreComWindows, setAbreComWindows, versaoAtual } from './nativo.js'
+import { noApp, naWeb, abreComWindows, setAbreComWindows, versaoAtual } from './nativo.js'
 
 const opcoes = (mapa, atual) => Object.entries(mapa).map(([k, v]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${v.nome ?? v}</option>`).join('')
 const campoCor = (nome, rotulo, valor) => `<label class="cor"><input type="color" name="${nome}" value="${valor}">${rotulo}</label>`
@@ -26,7 +26,7 @@ export function abrirAjustes(abaInicial, ctx) {
     d.classList.toggle('sujo', v)
   }
   $('#fecha', d).onclick = fechar
-  $('#sair', d).onclick = async () => (await confirmar('Sair da sua conta?', 'Você deixa de receber ligações neste computador até entrar de novo.', 'Sair da conta')) && ctx.sairDaConta()
+  $('#sair', d).onclick = async () => (await confirmar('Sair da sua conta?', 'Você deixa de receber ligações neste aparelho até entrar de novo.', 'Sair da conta')) && ctx.sairDaConta()
   const abas = { perfil, tema, audio, app: aplicativo }
   const abrir = (k) => {
     aoSairDaAba()
@@ -286,7 +286,7 @@ export function abrirAjustes(abaInicial, ctx) {
         fluxo = f
       } catch {
         if (id) return medir()
-        return toast('Não consegui usar o microfone. Confira em Configurações do Windows > Privacidade > Microfone.', 9000)
+        return toast(naWeb ? 'Não consegui usar o microfone. Libere o microfone para este site nas permissões do navegador.' : 'Não consegui usar o microfone. Confira em Configurações do Windows > Privacidade > Microfone.', 9000)
       }
       ctxAudio = new AudioContext()
       const an = ctxAudio.createAnalyser()
@@ -304,7 +304,7 @@ export function abrirAjustes(abaInicial, ctx) {
     const lista = await navigator.mediaDevices.enumerateDevices()
     const encher = (sel, tipo, atual) => {
       sel.innerHTML =
-        '<option value="">Padrão do Windows</option>' +
+        `<option value="">Padrão do ${naWeb ? 'aparelho' : 'Windows'}</option>` +
         lista.filter((x) => x.kind === tipo && !['default', 'communications', ''].includes(x.deviceId)).map((x) => `<option value="${esc(x.deviceId)}">${esc(x.label)}</option>`).join('')
       sel.value = atual
       if (sel.selectedIndex < 0) sel.value = ''
@@ -329,19 +329,19 @@ export function abrirAjustes(abaInicial, ctx) {
     const auto = await abreComWindows()
     const versao = await versaoAtual()
     el.innerHTML = `<div class="coluna"><h1>Aplicativo</h1>
-      <fieldset><legend>Windows</legend>
+      ${naWeb ? '<p class="dica">No navegador, as ligações só tocam com esta página aberta na tela. Transmitir com um clique e desenhar por cima da própria tela ficam no programa do Windows.</p>' : `<fieldset><legend>Windows</legend>
         <label class="chave"><input type="checkbox" id="auto" ${auto ? 'checked' : ''} ${noApp ? '' : 'disabled'}><span>Abrir junto com o Windows, escondido perto do relógio</span></label>
         <p class="dica">Deixe ligado para o toque chegar sempre. Fechar no X não encerra o programa: para sair de verdade, use o ícone perto do relógio.</p>
       </fieldset>
       <fieldset><legend>Atalhos que funcionam dentro do jogo</legend>
         ${Object.entries(linhas).map(([k, n]) => `<label class="atalho">${n}<input readonly data-atalho="${k}" value="${esc(a[k])}"></label>`).join('')}
         <p class="dica">Clique no campo e aperte a combinação. Backspace deixa sem atalho.</p>
-      </fieldset>
+      </fieldset>`}
       <fieldset><legend>Senha</legend>
         <form id="fs" class="linha"><label>Nova senha<input type="password" id="senha" autocomplete="new-password"></label><button class="bt">Trocar senha</button></form>
       </fieldset>
-      <p class="dica">Cisco Voice ${esc(versao)}. Quando sair uma versão nova, aparece um aviso para atualizar.</p></div>`
-    $('#auto', el).onchange = async (e) => {
+      <p class="dica">${naWeb ? 'Cisco Voice no navegador. Ele se atualiza sozinho quando a página abre.' : `Cisco Voice ${esc(versao)}. Quando sair uma versão nova, aparece um aviso para atualizar.`}</p></div>`
+    if (!naWeb) $('#auto', el).onchange = async (e) => {
       try {
         await setAbreComWindows(e.target.checked)
       } catch {

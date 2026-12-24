@@ -725,3 +725,7 @@ body:has(.rapida:not([hidden])) #toast { bottom: 156px; }
 .o-que h3 { padding: 6px 12px; font-size: 1em; }
 .o-que .abertas { max-height: min(340px, 50vh); overflow: auto; }
 .o-que b { font-weight: 600; }
+
+/* No computador a lista de amigos fica sempre ao lado; "Amigos" como lugar só existe na versão web estreita (web.css) */
+.lado { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+[data-tela='amigos'], .curto { display: none !important; }

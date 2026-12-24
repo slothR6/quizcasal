@@ -49,7 +49,7 @@ async function telaPrincipal(meuId) {
   let sala = null
   let inicio = 0
   let aoAcabar = () => {}
-  let tela = 'inicio' // o que está no centro: 'inicio' | 'amigo' | 'loja' | 'jogos'
+  let tela = 'inicio' // o que está no centro: 'inicio' | 'amigo' | 'loja' | 'jogos'. No celular também 'amigos', a lista
   let escolhido = null // o amigo aberto, quando a tela é 'amigo'
   let jogos = null
   let numeros = null // estatísticas com cada amigo, do banco
@@ -63,7 +63,8 @@ async function telaPrincipal(meuId) {
   app.innerHTML = `
     <div class="casa">
       <aside>
-        <div class="rumo">${[['inicio', 'casa', 'Início'], ['loja', 'loja', 'Loja de decorações'], ['jogos', 'jogo', 'Minigames']].map(([k, i, n]) => `<button data-tela="${k}">${svg(i)}${n}</button>`).join('')}</div>
+        <div class="rumo">${[['inicio', 'casa', 'Início'], ['amigos', 'pessoa', 'Amigos'], ['loja', 'loja', 'Loja de decorações', 'Loja'], ['jogos', 'jogo', 'Minigames']].map(([k, i, n, curto]) => `<button data-tela="${k}">${svg(i)}<span>${n}</span>${curto ? `<span class="curto">${curto}</span>` : ''}</button>`).join('')}</div>
+        <div class="lado">
         <header><h2>Amigos</h2><button class="ctl" id="btAdicionar" aria-label="Adicionar amigo" title="Adicionar amigo">${svg('mais')}</button></header>
         <nav id="pessoas" aria-label="Amigos"></nav>
         <div id="atualiza"></div>
@@ -71,6 +72,7 @@ async function telaPrincipal(meuId) {
         <div class="eu"><span id="minhaPlaca"></span>
           <button id="btEu" title="Ver meu perfil"></button>
           <button class="ctl" id="btAjustes" aria-label="Configurações" title="Configurações">${svg('ajustes')}</button>
+        </div>
         </div>
       </aside>
       <main id="centro"></main>
@@ -113,6 +115,8 @@ async function telaPrincipal(meuId) {
       b.classList.toggle('aqui', b.dataset.tela === tela && !sala)
       b.disabled = !!sala && b.dataset.tela === 'inicio'
     })
+    $('.casa').classList.toggle('lista', tela === 'amigos')
+    $('[data-tela=amigos]').classList.toggle('tem', !!com('recebido').length)
     jogos?.amigos()
   }
   $('#pessoas').onclick = (e) => {
@@ -176,9 +180,9 @@ async function telaPrincipal(meuId) {
       el.feito = tela
       return tela === 'loja' ? loja(el) : minigames(el)
     }
-    if (tela === 'inicio' && com('amigo').length) return pintarInicio(el)
+    if ((tela === 'inicio' || tela === 'amigos') && com('amigo').length) return pintarInicio(el)
     if (!p) {
-      const espera = com('recebido').length ? 'Você tem um pedido de amizade esperando aqui do lado.' : com('enviado').length ? 'Pedido enviado. Quando a pessoa aceitar, ela aparece aqui para você ligar.' : 'Adicione alguém pelo nome de usuário, ou passe o seu para te adicionarem.'
+      const espera = com('recebido').length ? 'Você tem um pedido de amizade esperando na lista de amigos.' : com('enviado').length ? 'Pedido enviado. Quando a pessoa aceitar, ela aparece aqui para você ligar.' : 'Adicione alguém pelo nome de usuário, ou passe o seu para te adicionarem.'
       if (!desenhar(el, `<div class="sozinho sobe"><span class="deitado" aria-hidden="true">${deitado}</span><h1>Chame alguém para conversar</h1>
         <p>${espera}</p>
         <button class="meu-arroba" title="Copiar meu usuário"><b>@${esc(eu().usuario)}</b>${svg('copiar')}</button>

@@ -3,7 +3,7 @@ import { criarCall, PRESETS, MIC, TELA, SOM_TELA } from './call.js'
 import { $, esc, ler, gravar, svg, toast } from './util.js'
 import { criarLousa, ligarCaneta, criarFerramentas } from './lousa.js'
 import { menuDeTransmissao, reconhecer } from './transmitir.js'
-import { janelasAbertas, escolherNoSeletor, criarRisco } from './nativo.js'
+import { naWeb, janelasAbertas, escolherNoSeletor, criarRisco } from './nativo.js'
 import { criarMusica } from './musica.js'
 import { avatar, estiloCapa, nomeEnfeitado, normalizarVisual } from './visual.js'
 
@@ -179,7 +179,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
       $('#lVolTela', el).hidden = !remoto.tela
     }
     // os dois quadros deslizam para o lugar novo quando a tela entra ou sai
-    if ($('.sala', el).classList.contains('com-tela') !== remoto.tela && document.hasFocus() && !document.fullscreenElement) document.startViewTransition(mudar).finished.catch(() => {})
+    if ($('.sala', el).classList.contains('com-tela') !== remoto.tela && document.hasFocus() && !document.fullscreenElement && document.startViewTransition) document.startViewTransition(mudar).finished.catch(() => {})
     else mudar()
     if (!remoto.tela) {
       caneta(false)
@@ -209,7 +209,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
       pintarMic()
     } catch {
       if (deviceId) return abrirMic()
-      toast('Não consegui usar o microfone. Confira em Configurações do Windows > Privacidade > Microfone.', 9000)
+      toast(naWeb ? 'Não consegui usar o microfone. Libere o microfone para este site nas permissões do navegador.' : 'Não consegui usar o microfone. Confira em Configurações do Windows > Privacidade > Microfone.', 9000)
     }
   }
   const botao = (id, icone, dica, ruim) => {
@@ -351,7 +351,11 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
   }
   call.setPreset(PRESETS[presetAtual])
 
-  const cheia = () => (document.fullscreenElement ? document.exitFullscreen() : $('#palco', el).requestFullscreen())
+  const cheia = () => {
+    if (document.fullscreenElement) return document.exitFullscreen()
+    const p = $('#palco', el)
+    p.requestFullscreen ? p.requestFullscreen() : video.webkitEnterFullscreen?.() // iPhone só abre o vídeo
+  }
   $('#cheia', el).onclick = cheia
   video.ondblclick = cheia
   $('#bSair', el).onclick = aoSumir
@@ -386,6 +390,17 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     }
   }, 400)
 
+  // No celular a tela apagaria no meio da ligação, e o navegador corta o som junto
+  let acesa = null
+  const acender = async () => {
+    if (!naWeb || fechada || document.hidden) return
+    acesa = await navigator.wakeLock?.request('screen').catch(() => null)
+    if (fechada) acesa?.release()
+  }
+  document.addEventListener('visibilitychange', acender)
+  if (naWeb) el.addEventListener('pointerdown', tocarTudo, { once: true }) // se o navegador segurou o som, um toque solta
+  acender()
+
   pintarMic()
   pintarTela()
   abrirMic(ler('mic', ''))
@@ -400,6 +415,8 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
       fechada = true
       clearInterval(timer)
       clearInterval(olhar)
+      document.removeEventListener('visibilitychange', acender)
+      acesa?.release()
       medir.disconnect()
       removeEventListener('keydown', escSai)
       if (document.fullscreenElement) document.exitFullscreen()
