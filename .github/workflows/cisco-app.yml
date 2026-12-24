@@ -5,14 +5,14 @@ on:
     paths: ["cisco-app/**", ".github/workflows/cisco-app.yml"]
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: cisco-app
+    shell: bash
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: cisco-app
-        shell: bash
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       # Endereço falso: aqui só interessa o programa, não a conta
       VITE_CISCO_URL: https://teste.supabase.co
@@ -21,11 +21,27 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      # libayatana só satisfaz uma checagem do Tauri em Linux; não vai no programa de Windows
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mingw-w64 nsis libayatana-appindicator3-dev
       - run: rustup target add x86_64-pc-windows-gnu
       - run: npm ci
       - run: npx tauri build --target x86_64-pc-windows-gnu
-      - run: npm i --no-save playwright-core
-      - run: node testes/windows.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-de-teste
+          path: cisco-app/src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/*.exe
+  testar:
+    needs: gerar
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: instalador-de-teste
+          path: cisco-app/instalador
+      - run: npm i --no-save --ignore-scripts playwright-core
+      - run: node testes/windows.mjs instalador
       - if: always()
         uses: actions/upload-artifact@v4
         with:

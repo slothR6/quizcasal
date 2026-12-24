@@ -1,4 +1,4 @@
-// Roda no Windows (GitHub Actions): instala em silêncio, abre o programa e conversa com ele pelo CDP do WebView2.
+// Roda no Windows (GitHub Actions), node testes/windows.mjs PASTA_DO_INSTALADOR: instala em silêncio, abre o programa e conversa com ele pelo CDP do WebView2.
 import { execFileSync, spawn } from 'node:child_process'
 import { readdirSync, mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,7 +11,7 @@ const ps = (c) => execFileSync('powershell', ['-NoProfile', '-Command', c], { en
 const captura = (n) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("${join(process.cwd(), 'capturas', n + '.png')}")`)
 mkdirSync('capturas', { recursive: true })
 
-const pasta = 'src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis'
+const pasta = process.argv[2]
 execFileSync(join(pasta, readdirSync(pasta).find((f) => f.endsWith('.exe'))), ['/S'])
 const destino = join(process.env.LOCALAPPDATA, 'Cisco Voice')
 const exe = join(destino, 'cisco-voice.exe')
