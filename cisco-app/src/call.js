@@ -47,7 +47,7 @@ function preferirH264(transceiver) {
   } catch {}
 }
 
-export function criarCall({ canalDaCall, eventos }) {
+export function criarCall({ canalDaCall, contas, eventos }) {
   const eu = { id: crypto.randomUUID(), desde: Date.now() }
   const faixas = [null, null, null] // faixas locais por trilho
   let preset = PRESETS.filme
@@ -62,7 +62,7 @@ export function criarCall({ canalDaCall, eventos }) {
 
   const souQuemLiga = () => outro && eu.id < outro.id
 
-  const sinal = conectarSinal(canalDaCall, eu, {
+  const sinal = conectarSinal(canalDaCall, eu, contas, {
     onStatus(s) {
       if (s === 'SUBSCRIBED' && !outro) eventos.status?.('esperando')
       if ((s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') && pc?.connectionState !== 'connected') eventos.status?.('erro-sinal')

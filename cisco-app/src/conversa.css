@@ -52,7 +52,25 @@ time.msg-av { font-size: 11px; line-height: 23px; opacity: 0; }
 
 .msg-foto { display: block; max-width: 100%; max-height: 340px; border-radius: calc(var(--raio) * 0.6); overflow: hidden; background: var(--campo); cursor: zoom-in; }
 .msg-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.msg-video { display: block; max-width: 100%; max-height: 340px; border-radius: calc(var(--raio) * 0.6); background: #000; }
+.msg-fechada { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 14px 24px; color: var(--fraco); font-size: 0.9em; text-align: center; }
+.msg-fechada .ic { flex: none; width: 17px; height: 17px; }
+.quebrada img { visibility: hidden; }
+button.msg-video { position: relative; display: grid; place-items: center; min-width: 200px; min-height: 120px; color: #fff; }
+button.msg-video .ic { width: 54px; height: 54px; padding: 13px; border-radius: 50%; background: #fff3; }
+button.msg-video small { position: absolute; right: 10px; bottom: 8px; color: #fffc; }
+.baixando .ic { animation: gravando 0.6s ease-in-out infinite alternate; }
+.msg-cadeado.conferido { color: var(--on); }
+.msg-cofre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 14px; margin-bottom: 4px; background: color-mix(in srgb, var(--destaque) 16%, var(--painel)); border-radius: calc(var(--raio) * 0.7); }
+.msg-cofre p { flex: 1 1 240px; margin: 0; }
+.msg-cofre p:not(:last-of-type) { flex-basis: 100%; }
+.msg-cofre .numero { flex-basis: 240px !important; font-variant-numeric: tabular-nums; }
+.seguranca h2 { display: flex; align-items: center; gap: 10px; }
+.seguranca .codigo { display: block; margin: 4px 0 14px; padding: 14px; text-align: center; font-size: 1.35em; font-weight: 700; letter-spacing: 0.04em; word-spacing: 0.35em; white-space: pre-line; font-variant-numeric: tabular-nums; background: var(--campo); border-radius: calc(var(--raio) * 0.7); user-select: text; }
+.seguranca .dois { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+.seguranca h3 { font-size: 0.95em; margin: 0 0 4px; }
+.seguranca ul { margin: 0; padding: 0; list-style: none; color: var(--fraco); font-size: 0.93em; }
+.seguranca li b { color: var(--texto); }
+video.msg-video { display: block; max-width: 100%; max-height: 340px; border-radius: calc(var(--raio) * 0.6); background: #000; }
 .msg-arq { display: flex; align-items: center; gap: 13px; width: min(100%, 360px); padding: 10px 10px 10px 14px; background: var(--campo); border-radius: calc(var(--raio) * 0.7); }
 .msg-arq > .ic { flex: none; width: 26px; height: 26px; }
 .msg-arq .txt { flex: 1; }
