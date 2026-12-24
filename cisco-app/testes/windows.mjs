@@ -1,6 +1,6 @@
 // Roda no Windows (GitHub Actions), node testes/windows.mjs PASTA_DO_INSTALADOR: instala em silêncio, abre o programa e conversa com ele pelo CDP do WebView2.
 import { execFileSync, spawn } from 'node:child_process'
-import { readdirSync, mkdirSync, existsSync } from 'node:fs'
+import { readdirSync, readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 
@@ -8,7 +8,12 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms))
 let falhas = 0
 const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : 'FALHOU', n, extra) }
 const ps = (c) => execFileSync('powershell', ['-NoProfile', '-Command', c], { encoding: 'utf8' }).trim()
-const captura = (n) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("${join(process.cwd(), 'capturas', n + '.png')}")`)
+// Captura vai para o log em JPEG (base64), além do arquivo
+const captura = (n) => {
+  const arq = join(process.cwd(), 'capturas', n)
+  ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("${arq}.jpg",[Drawing.Imaging.ImageFormat]::Jpeg)`)
+  console.log(`IMAGEM ${n} ${readFileSync(arq + '.jpg').toString('base64')}`)
+}
 mkdirSync('capturas', { recursive: true })
 
 const pasta = process.argv[2]
@@ -26,7 +31,13 @@ for (let i = 0; i < 40 && !nav; i++) {
   nav = await chromium.connectOverCDP('http://127.0.0.1:9333').catch(() => null)
 }
 ok('abriu e o WebView2 respondeu', nav)
-if (!nav) { captura('nao-abriu'); process.exit(1) }
+if (!nav) {
+  console.log('saída do processo:', proc.exitCode, proc.signalCode)
+  console.log(ps("Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'cisco|webview' } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List | Out-String -Width 1200"))
+  console.log(ps("Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 4 -ErrorAction SilentlyContinue | Format-List Message | Out-String -Width 400"))
+  captura('nao-abriu')
+  process.exit(1)
+}
 const ctx = nav.contexts()[0]
 const p = ctx.pages().find((x) => !x.url().includes('aviso'))
 const erros = []
