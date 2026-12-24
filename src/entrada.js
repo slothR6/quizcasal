@@ -51,6 +51,7 @@ export function telaEntrada(passo, { esc, cod, modoConvite, apelido, ultima, mod
       <button class="btn largo fantasma" data-acao="ir" data-ir="entrar">Já tenho um código</button>
       ${erro}
       <ol class="como"><li>Crie a sala</li><li>Mande o código</li><li>Votem nos jogos</li></ol>
+      <button class="link" data-acao="som">Música e sons</button>
       ${modoLocal ? '<p class="aviso">Modo de teste: sem Supabase configurado, a partida só funciona entre abas deste navegador.</p>' : ''}
     </section>`
 }

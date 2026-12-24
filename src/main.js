@@ -8,6 +8,7 @@ import { TEMPO_NOVOS, TIPOS_NOVOS, REGRAS_NOVOS, fasesNovas, pontosNovos, comple
 import { apurar, telaVotacao, limparVotacao, filtrar } from './votacao.js'
 import { MODOS, arteModo, telaEntrada } from './entrada.js'
 import { criarPresenca } from './presenca.js'
+import { som, musica, controlesDeSom, ligarControles, estadoDoSom } from './som.js'
 
 // Tempo de cada parte, em segundos
 const TEMPO = { ...TEMPO_NOVOS, termo: 25, contagem: 4, intro: 8, introjogo: 9, conhece: 30, euvoce: 30, memoria: 60, nota: 25, revela: 9, stop: 90, parou: 3, stopnota: 40, anagrama: 30, reflexo: 4, curta: 5 }
@@ -468,11 +469,18 @@ function tique() {
   if (rel) {
     rel.style.setProperty('--p', f.dur ? resta / f.dur : 0)
     const n = rel.querySelector('b')
-    if (n) n.textContent = f.dur ? Math.ceil(resta) : ''
+    const s = f.dur ? String(Math.ceil(resta)) : ''
+    if (n && n.textContent !== s) {
+      n.textContent = s
+      if (ehPergunta(f) && resta > 0 && resta <= 5 && 'fgs'.includes(chaveTela[0])) som('tique')
+    }
     rel.classList.toggle('acabando', ehPergunta(f) && resta <= 5)
   }
   const c = app.querySelector('.contagem-num')
-  if (c) c.textContent = resta > 1 ? Math.ceil(resta - 1) : 'Vai'
+  if (c) {
+    const s = resta > 1 ? String(Math.ceil(resta - 1)) : 'Vai'
+    if (c.textContent !== s || !c.dataset.tocou) { c.dataset.tocou = '1'; c.textContent = s; som(s === 'Vai' ? 'vai' : 'conta') }
+  }
 
   // memória: se o tempo acabar com texto digitado, manda o que tiver
   if (f.tipo === 'memoria' && resta < 1.2) {
@@ -1156,6 +1164,11 @@ semRede.className = 'sem-rede'
 semRede.hidden = true
 semRede.textContent = 'Internet instável. Tentando de novo...'
 document.body.append(semRede)
+ligarControles(folha)
+function abrirSom() {
+  folha.innerHTML = `<p class="sobretitulo">Som</p>${controlesDeSom()}<button class="btn largo" data-m="voltar">Pronto</button>`
+  folha.showModal()
+}
 function abrirMenu() {
   const st = estado()
   const jogando = st.ev && fases[st.ev.i]?.tipo !== 'final'
@@ -1163,6 +1176,7 @@ function abrirMenu() {
     <p class="sobretitulo">Sala ${esc(sessao.codigo)} · modo ${modo() === 'amigos' ? 'amigos' : 'casal'}</p>
     <button class="btn largo" data-m="voltar">${jogando ? 'Continuar jogando' : 'Voltar'}</button>
     ${jogando ? `<button class="btn largo fantasma" data-m="encerrar">Encerrar este jogo</button><p class="contexto">${esc(nome(outro()))} precisa aceitar. Depois vocês votam em outros jogos.</p>` : ''}
+    ${controlesDeSom()}
     <button class="link" data-m="sair">Sair da sala</button>`
   folha.showModal()
 }
@@ -1232,6 +1246,28 @@ function decidirTela() {
   return [`a${i}`, f, () => telaAguardando(f)]
 }
 
+// o som de cada virada de tela
+let pontosAntes = 0
+function soarTela(chave, antes, f, st) {
+  const era = antes.split('|')[0]
+  if (chave === 'saiu') return som('saiu')
+  if (era === 'saiu' || (era === 'espera' && chave.startsWith('pronto'))) return som('entrou')
+  if (!f || !era) return
+  if (f.tipo === 'contagem') { pontosAntes = 0; soou = -1; return }
+  if (f.tipo === 'final') { const v = vencedorDaPartida(st); return som(v ? (v === eu() ? 'vitoria' : 'derrota') : fases.jogo.tipo === 'sintonia' || fases.jogo.tipo === 'quiz' ? 'vitoria' : 'empate') }
+  if (f.tipo === 'parou') return som('stop')
+  if (f.tipo === 'revela') {
+    const p = ehTermo(fases.jogo.tipo) ? 0 : placar(st.resp, st.ev.i).pts[eu()]
+    som(p > pontosAntes ? 'certo' : 'virada')
+    pontosAntes = p
+    return
+  }
+  if (f.tipo === 'intro' || f.tipo === 'introjogo') return som('passa')
+  // só quando a pergunta é nova, não quando a mesma muda de etapa
+  if (ehPergunta(f) && chave[0] !== 'a' && soou !== st.ev.i) { soou = st.ev.i; som('pergunta') }
+}
+let soou = -1
+
 let anotadas = new Set() // cartas do termômetro que já apareceram de verdade
 function desenhar(forcar = false) {
   const [chave, f, fn] = decidirTela()
@@ -1242,7 +1278,9 @@ function desenhar(forcar = false) {
     // o que vem depois da barra vertical na chave atualiza a tela sem pular pro topo nem animar de novo
     const mudouTela = chave.split('|')[0] !== chaveTela.split('|')[0]
     const rolagem = app.querySelector('main')?.scrollTop || 0, rolagemPagina = scrollY
+    const antes = chaveTela
     chaveTela = chave
+    if (mudouTela) soarTela(chave, antes, f, st)
     rascunho = mudouTela ? {} : rascunho
     app.innerHTML = cabecalho(f, st) + `<div id="presenca"></div><main class="${mudouTela ? '' : 'parado'}">${fn()}</main><div id="barra"></div>`
     chaveBarra = ''
@@ -1261,6 +1299,7 @@ function desenhar(forcar = false) {
     if (el) el.innerHTML = htmlBarra
   }
   if (f?.tipo === 'termo' && !anotadas.has(st.ev.i)) { anotadas.add(st.ev.i); anotarUsados({ usados: { [fases.jogo.tipo]: [f.s] } }) }
+  musica(dados?.sala ? modo() : null)
   tique()
 }
 
@@ -1306,9 +1345,11 @@ app.addEventListener('submit', async (ev) => {
       if (normalizar(d.palpite).replace(/ /g, '') === normalizar(fases[i].w.p).replace(/ /g, '')) {
         enviar({ ok: true })
         navigator.vibrate?.(40)
+        som('certo')
       } else if (d.palpite.trim()) {
         app.querySelector('.dica').textContent = `${d.palpite.trim()} não é. Tente de novo.`
         inp.value = ''
+        som('erro')
         inp.classList.remove('treme'); void inp.offsetWidth; inp.classList.add('treme')
         inp.focus()
       }
@@ -1344,6 +1385,7 @@ app.addEventListener('click', async (ev) => {
   }
   if (acao === 'pronto') return gravar(P_PRONTO, { lista: estado().lista.join() })
   if (acao === 'ir') return irNoInicio(el.dataset.ir)
+  if (acao === 'som') return abrirSom()
   if (acao === 'filtrar') { filtrar(el.dataset.tipo); desenhar(true); return app.querySelector('.ancora')?.scrollIntoView({ block: 'start' }) }
   if (acao === 'nao-esperar') { naoEsperar = true; return tique() }
   if (acao === 'voltar-sala') {
@@ -1424,6 +1466,7 @@ app.addEventListener('pointerdown', (ev) => {
   const ms = Math.round(performance.now() - reflexoInicio)
   if (ja) alvo.querySelector('span').textContent = ms + ' ms'
   else { alvo.classList.add('queimou'); alvo.querySelector('span').textContent = 'Queimou!' }
+  som(ja ? 'certo' : 'erro')
   const valor = ja ? { ms } : { queimou: true }
   setTimeout(() => enviar(valor), ja ? 0 : 600)
 })
@@ -1460,3 +1503,4 @@ novos.ligarCanvas()
 // ------------------------------------------------------------ início
 if (sessao) conectar(sessao)
 else desenhar(true)
+if (modoLocal) window.__som = estadoDoSom // só pros testes

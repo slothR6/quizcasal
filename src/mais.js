@@ -1,5 +1,6 @@
 // Jogos: Sintonia fina, Só emoji, Lista relâmpago, Verdade ou desafio, Quatro em linha.
 // Mesma ideia de novos.js: cada tipo de fase tem tela, resultado, regra de fim e o que mandar quando o tempo acaba.
+import { som } from './som.js'
 import { mesma } from './jogos.js'
 
 export const TEMPO_MAIS = { dica: 50, mira: 35, emoji: 70, adivinha: 60, lista: 40, corta: 25, vdescolhe: 20, vdfaz: 120, ligue: 240 }
@@ -268,7 +269,7 @@ export function criarMais({ app, esc, nome, eu, outro, gravar, faixa, rascunho, 
       if (acao === 'fugir') { umaVez(i, { fugiu: true }); return true }
       if (acao === 'soltar') {
         const f = st.f, t = tabuleiro(f, st.resp[i])
-        if (t.vez === eu() && !t.fim && t.g[k].length < LIN) { gravar(i, { m: [...(st.resp[i]?.[eu()]?.m || []), k] }); navigator.vibrate?.(15) }
+        if (t.vez === eu() && !t.fim && t.g[k].length < LIN) { gravar(i, { m: [...(st.resp[i]?.[eu()]?.m || []), k] }); navigator.vibrate?.(15); som('peca') }
         return true
       }
       return false

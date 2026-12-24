@@ -1,5 +1,6 @@
 // Jogos: Cinco coisas, Desenha aí, Duas verdades e uma mentira, Mesma palavra.
 // Cada tipo de fase diz como desenhar a tela, quando está completa e o que mandar sozinha quando o tempo acaba.
+import { som } from './som.js'
 import { parecida, normalizar } from './jogos.js'
 import { TEMPO_MAIS, REGRAS_MAIS, fasesMais, pontosMais, completoMais, acabouMais, criarMais } from './mais.js'
 
@@ -317,8 +318,8 @@ export function criarNovos({ app, esc, nome, eu, outro, gravar, transmitir, faix
       gravar(i, { chutes: e.chutes, ok: certo, fim: certo, rapido: !e.dica })
     }
     lista.scrollTop = lista.scrollHeight
-    if (certo) navigator.vibrate?.(40)
-    else { inp.classList.remove('treme'); void inp.offsetWidth; inp.classList.add('treme') }
+    if (certo) { navigator.vibrate?.(40); som('certo') }
+    else { som('erro'); inp.classList.remove('treme'); void inp.offsetWidth; inp.classList.add('treme') }
   }
 
   const camposDe = (i, n) => Array.from({ length: n }, (_, k) => (meu[i]?.[k] || '').trim())

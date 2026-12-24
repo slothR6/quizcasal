@@ -12,6 +12,7 @@ Cores: azul é sempre você; o outro é vinho no modo casal (papel creme) e lara
 - `src/main.js`: sala, sincronia, relógio e os jogos mais antigos. `src/novos.js` e `src/mais.js`: os outros jogos.
 - `src/entrada.js`: tela inicial e os dois modos. `src/presenca.js`: aviso de quem saiu, trocou de app ou ficou sem sinal.
 - `src/votacao.js`: votação, com os jogos separados por tipo (`TIPOS` em `src/jogos.js`). `src/chat.js`: conversa. `src/tela.js`: tamanho da tela e teclado do celular.
+- `src/som.js`: música, efeitos e os controles de volume. As músicas são próprias, feitas em `ferramentas/compor.js`.
 - `src/backend.js`: Supabase. Cada jogada aparece na hora, vai direto pro outro celular (Realtime Broadcast) e é gravada no banco em seguida. Se a transmissão direta falhar, os avisos do banco e uma conferência a cada 2,5 s seguram.
 
 Pra testar rápido: `?teste-rapido` encurta os tempos e `?lento=800` (só sem Supabase) simula internet ruim.

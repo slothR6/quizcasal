@@ -1,6 +1,7 @@
 // Conversa da partida. Fica fora da área do jogo, então não some quando a tela muda.
 // No celular ela divide a tela: jogo em cima, conversa embaixo (ou do lado, com o celular deitado).
 import { backend, passoDeChat } from './backend.js'
+import { som } from './som.js'
 
 const RAPIDAS = { casal: ['kkkkkk', 'roubou!', 'mentira', 'essa foi fácil', 'te amo'], amigos: ['kkkkkk', 'roubou!', 'mentira', 'essa foi fácil', 'chora'] }
 
@@ -40,6 +41,7 @@ export function criarChat({ esc, aoMudarTamanho, aoContar }) {
     previa.innerHTML = `<small>${esc(nomes(m.jogador))}</small>${esc(m.valor.m)}`
     previa.hidden = false
     navigator.vibrate?.(20)
+    som('mensagem')
     clearTimeout(timerPrevia)
     timerPrevia = setTimeout(() => (previa.hidden = true), 5000)
   }

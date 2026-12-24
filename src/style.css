@@ -279,9 +279,21 @@ div.cartao-modo .arte { width: 36px; height: 36px; }
 .barra p { margin: 0; font-size: 16px; line-height: 1.35; }
 .barra .link { padding: 4px 0; }
 .folha-menu { border: 1px solid var(--tinta); border-radius: 0; background: var(--papel); color: var(--tinta); padding: 20px; width: min(400px, calc(100vw - 32px)); }
+.folha-menu { max-height: calc(100dvh - 24px); overflow-y: auto; }
 .folha-menu[open] { display: grid; gap: 12px; }
 .folha-menu::backdrop { background: rgb(31 26 23 / 0.5); }
 .folha-menu .contexto { margin: -4px 0 0; }
+.som { border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha); padding: 10px 0 4px; }
+.som-linha { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.som-linha b { font: 400 19px/1.2 var(--serif); }
+.som-liga { appearance: none; cursor: pointer; min-width: 96px; min-height: 40px; border: 1px solid var(--tinta); background: var(--tinta); color: var(--papel); font: 600 14px/1 var(--sans); }
+.som-liga[aria-pressed=false] { background: none; color: var(--tinta); }
+.som-linha input[type=range] { grid-column: 1 / -1; height: 48px; }
+.som-linha.mudo input { opacity: 0.4; }
+.som input[type=range]::-webkit-slider-runnable-track { height: 6px; background: var(--linha); }
+.som input[type=range]::-moz-range-track { height: 6px; background: var(--linha); }
+.som input[type=range]::-webkit-slider-thumb { width: 26px; height: 30px; margin-top: -12px; }
+.som input[type=range]::-moz-range-thumb { width: 22px; height: 26px; }
 .sem-rede { position: fixed; z-index: 30; top: 0; left: 0; right: 0; margin: 0; padding: 8px; text-align: center; font-size: 14px; background: var(--vinho); color: var(--papel); }
 
 /* ---------- telas de jogo */
