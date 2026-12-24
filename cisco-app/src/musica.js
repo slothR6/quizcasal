@@ -56,6 +56,7 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
   let procurando = false
   let quadro = null // o iframe
   let pronto = false
+  let tocadas = 0 // só o número, para as estatísticas da dupla
   let carregado = null // n do item que está no tocador
   let local = { s: -1, pos: 0, dur: 0 }
   let ajustado = 0
@@ -143,6 +144,7 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     if (!pronto) return
     if (carregado !== m.atual.n) {
       carregado = m.atual.n
+      tocadas++
       ajustado = Date.now()
       local = { s: -1, pos: 0, dur: 0 }
       mandar({ cmd: 'carregar', id: m.atual.id, pos: dono() ? m.pos : alvo(), tocar: m.tocando })
@@ -470,6 +472,9 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     reenviar: () => dono() && contar(),
     get aberta() {
       return aberta
+    },
+    get tocadas() {
+      return tocadas
     },
     get tocando() {
       return !!papel

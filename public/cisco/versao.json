@@ -1,10 +1,10 @@
 {
-  "version": "1.3.0",
-  "notes": "Ouvir música juntos na ligação, com fila para os dois.",
-  "pub_date": "2026-12-24T09:05:08.914Z",
+  "version": "1.4.0",
+  "notes": "Tela de início, loja de decorações grátis, minigames e estatísticas de cada dupla.",
+  "pub_date": "2026-12-24T16:40:56.476Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN2g0Y0JFWEl2b1BGdWxHemdvdnhRYXdIR3JyYlRic3B6VHU1b0xhTnBSV3BKTzlXeCtCaUMwRGh4L3ZGWThrM25DaStPV1JJZkNvcEg0MFBaNEZvZ0F3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTAzMTA4CWZpbGU6Q2lzY28gVm9pY2VfMS4zLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMy4wCjFsclpvY3kxZ3k2SWlaQkprc2FMMEY1eDVzWisvQStieFJhL1QrYmEyczhJRFo1RGRYZ2pyd1N4SE9mSjFKS01TTHlaTHhwK2l0cTVTbVRtT1RubUJBPT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN2p1QW5sOTFFViszQWZuYUw1U0ovcE8yT2lQaDBVUHp5R2FCWjJHRHpaV0VwYUZCNzJ0U2ZBUnlzQ3l4MUJhL1VkTFNBWFdhcXFaZjJKNEVzQXVSdHdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTMwNDU2CWZpbGU6Q2lzY28gVm9pY2VfMS40LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuNC4wClZmTDRKNzJCcnc5TU1wNW91enNpSDlhbWg5emtjUTE0bE9zb29KaUNGTU12dno4RGlFUDV6S3RoUjdQaVBLRFFqMFUyeVNkLzdyTGZXcDQzckxKSkJBPT0K",
       "url": "https://quizcasal.vercel.app/cisco/CiscoVoice-Instalador.exe"
     }
   }

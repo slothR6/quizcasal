@@ -56,5 +56,21 @@ ok('não envia HTML', (await a.storage.from('cv-perfis').upload(`${ia}/x.html`, 
 ok('apaga o seu', (await a.storage.from('cv-perfis').remove([`${ia}/avatar-1.gif`])).data?.length === 1)
 ok('anônimo não entra em canal', (await canal(anon, 'cv-par-' + par(ia, ib)))[0] !== 'SUBSCRIBED')
 ok('canal fora do cv- recusado', (await canal(b, 'outro'))[0] !== 'SUBSCRIBED')
+
+// estatísticas da dupla (ana e bia são amigas; caio não é de ninguém)
+const anotar = (s, id, com, n) => s.rpc('cv_anotar_ligacao', { p_id: id, p_com: com, p_segundos: n[0], p_tela: n[1], p_musicas: n[2] })
+const numeros = async (s, de) => (await s.rpc('cv_estatisticas', de ? { p_de: de } : {})).data
+const [l1, l2] = [crypto.randomUUID(), crypto.randomUUID()]
+await anotar(a, l1, ib, [100, 30, 2]); await anotar(b, l1, ia, [103, 0, 2]); await anotar(a, l1, ib, [90, 40, 1]); await anotar(b, l2, ia, [600, 50, 0])
+const na = (await numeros(a))?.[ib]
+const nb = (await numeros(b))?.[ia]
+ok('a mesma ligação dos dois lados conta uma vez', na?.ligacoes === 2 && na.segundos === 703 && na.maior === 600 && na.musicas === 2 && na.dias >= 1)
+ok('cada um com a sua tela', na?.tela_eu === 40 && na.tela_outro === 50 && nb?.tela_eu === 50 && nb.tela_outro === 40)
+ok('dá para pedir só um período', !Object.keys(await numeros(a, '2999-01-01')).length)
+await anotar(c, crypto.randomUUID(), ia, [50, 0, 0])
+ok('quem não é amigo não anota nem vê', !(await c.from('cv_ligacoes').select()).data?.length && !Object.keys(await numeros(c)).length)
+ok('não grava estatística direto', (await a.from('cv_ligacoes').insert({ id: l2, quem: ia, com: ib })).error)
+ok('número absurdo recusado', (await anotar(a, l2, ib, [-5, 0, 0])).error)
+ok('anônimo não anota', (await anotar(anon, l2, ib, [5, 0, 0])).error)
 console.log(falhas ? `${falhas} falhas` : 'tudo certo')
 process.exit(falhas ? 1 : 0)

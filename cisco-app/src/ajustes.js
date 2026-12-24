@@ -2,7 +2,7 @@
 import cisco from './gato/rosto.svg?raw'
 import * as nuvem from './nuvem.js'
 import { $, $$, esc, ler, gravar, svg, toast } from './util.js'
-import { TEMAS, FONTES, PADROES, MOLDURAS, EFEITOS, aplicarTema, normalizarTema, normalizarVisual, avatar, cartaoPerfil, amostraEfeito, amostraPadrao, prepararImagem } from './visual.js'
+import { FONTES, PADROES, soMeus, aplicarTema, normalizarTema, normalizarVisual, avatar, cartaoPerfil, amostraEfeito, amostraTema, placa, prepararImagem } from './visual.js'
 import { janela, confirmar } from './dialogos.js'
 import { noApp, abreComWindows, setAbreComWindows, versaoAtual } from './nativo.js'
 
@@ -85,10 +85,12 @@ export function abrirAjustes(abaInicial, ctx) {
           <label>Frase do momento<input name="frase" maxlength="80" value="${esc(p.frase)}" placeholder="O que você está fazendo?"></label>
           <label>Bio<textarea name="bio" maxlength="300" rows="4" placeholder="Conte um pouco sobre você">${esc(p.bio)}</textarea></label>
         </fieldset>
-        <fieldset><legend>Letra do nome</legend>${escolhas('fonteNome', FONTES, p.visual.fonteNome, (k) => `<b style="font-family:${esc(FONTES[k].css)}">Aa</b>`)}</fieldset>
+        <fieldset><legend>Letra do nome</legend>${escolhas('fonteNome', soMeus(p.visual, 'fonteNome'), p.visual.fonteNome, (k) => `<b style="font-family:${esc(FONTES[k].css)}">Aa</b>`)}</fieldset>
         <fieldset><legend>Cores</legend><div class="linha">${campoCor('cor1', 'Principal', p.visual.cor1)}${campoCor('cor2', 'Segunda', p.visual.cor2)}</div></fieldset>
-        <fieldset><legend>Moldura da foto</legend><div id="molduras">${escolhas('moldura', MOLDURAS, p.visual.moldura, () => '')}</div></fieldset>
-        <fieldset><legend>Efeito no perfil</legend><div id="efeitos">${escolhas('efeito', EFEITOS, p.visual.efeito, amostraEfeito)}</div></fieldset>
+        <fieldset><legend>Moldura da foto</legend><div id="molduras">${escolhas('moldura', soMeus(p.visual, 'moldura'), p.visual.moldura, () => '')}</div></fieldset>
+        <fieldset><legend>Efeito no perfil</legend><div id="efeitos">${escolhas('efeito', soMeus(p.visual, 'efeito'), p.visual.efeito, amostraEfeito)}</div></fieldset>
+        <fieldset><legend>Placa na lista de amigos</legend><div id="placas">${escolhas('placa', soMeus(p.visual, 'placa'), p.visual.placa, () => '')}</div></fieldset>
+        <button type="button" class="pronta" data-loja>${svg('loja')} Ver mais na loja, tudo grátis</button>
         ${barraSalvar('perfil')}
       </form>
       <div class="previa"><div class="quadro"><div id="previa"></div>
@@ -105,6 +107,7 @@ export function abrirAjustes(abaInicial, ctx) {
     const pintar = () => {
       $('#previa', el).innerHTML = cartaoPerfil(p, { avatarSrc: src('avatar'), capaSrc: src('capa') })
       $$('#molduras input', el).forEach((i) => (i.nextElementSibling.innerHTML = avatar({ ...p, visual: { ...p.visual, moldura: i.value } }, { src: src('avatar') })))
+      $$('#placas input', el).forEach((i) => (i.nextElementSibling.innerHTML = placa({ visual: { ...p.visual, placa: i.value } })))
       $('#efeitos', el).style.setProperty('--c1', p.visual.cor1)
       const tem = (k) => (k in novas ? !!novas[k] : !!p[k])
       $('.altura', el).hidden = !tem('capa')
@@ -116,6 +119,12 @@ export function abrirAjustes(abaInicial, ctx) {
       else p[name] = value
       marcarSujo(true)
       pintar()
+    }
+    $('[data-loja]', el).onclick = async () => {
+      if (!(await podeSair())) return
+      marcarSujo(false)
+      fechar()
+      ctx.verLoja()
     }
     const soltar = (k) => novas[k]?.url && URL.revokeObjectURL(novas[k].url)
     $$('[data-img]', el).forEach((b) => (b.onclick = () => {
@@ -180,8 +189,8 @@ export function abrirAjustes(abaInicial, ctx) {
     const desenhar = () => {
       const rolagem = el.scrollTop
       el.innerHTML = `<div class="coluna"><h1>Tema do programa</h1><p class="sub">Só você vê. Clique para experimentar na hora.</p>
-        <fieldset><legend>Prontos</legend><div class="temas">${Object.entries(TEMAS)
-          .map(([k, x]) => `<button data-tema="${k}" class="${t.base === k ? 'aqui' : ''}"><i style="background:${x.fundo};--p:${x.painel};--d:${x.destaque};--r:${Math.min(x.raio, 12)}px"><u style='background-image:${amostraPadrao(x.padrao, x.destaque)}'></u><b></b><b><s></s></b></i>${x.nome}</button>`)
+        <fieldset><legend>Prontos</legend><div class="temas">${Object.entries(soMeus(ctx.perfil.visual, 'tema', t.base))
+          .map(([k, x]) => `<button data-tema="${k}" class="${t.base === k ? 'aqui' : ''}">${amostraTema(x)}${x.nome}</button>`)
           .join('')}</div></fieldset>
         <form id="f"><fieldset><legend>Do seu jeito</legend>
           <div class="linha">${campoCor('fundo', 'Fundo', t.fundo)}${campoCor('painel', 'Painéis', t.painel)}${campoCor('destaque', 'Destaque', t.destaque)}</div>

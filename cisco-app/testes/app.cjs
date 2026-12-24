@@ -51,7 +51,11 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   await foto(c, '04-pedido')
   await c.click('[data-remove]')
   ok('recusar some dos dois lados', await a.waitForFunction(() => !document.querySelector('.pedido')).then(() => true, () => false))
+  const abrirAmigo = (p, nome) => p.click(`#pessoas [data-id]:has-text("${nome}")`)
   await pedir(a, 'bia' + s); await c.click('[data-aceita]')
+  ok('abre no início, sem perfil de ninguém', (await tem(a, '.inicio .presentes [data-liga]')) && !(await a.$('.pagina')))
+  await foto(a, '04b-inicio')
+  await abrirAmigo(a, 'Bia'); await abrirAmigo(c, 'Pedro')
   ok('aceitou: vira amigo nos dois', (await tem(a, '#ligar')) && (await tem(c, '#ligar')))
   ok('online dos dois lados', (await tem(a, '.presenca.on')) && (await tem(c, '.presenca.on')))
 
@@ -77,6 +81,19 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   await a.waitForTimeout(500)
   await foto(a, '06-perfil-do-outro')
 
+  // loja: resgatar, usar, e o outro vê
+  await c.click('#fecha'); await c.click('[data-tela=loja]')
+  await c.click('[data-tipo=moldura][data-k=fogo]'); await c.click('[data-resgatar]'); await c.click('[data-usar]')
+  ok('resgatou e está usando', (await tem(c, '[data-tirar]')) && (await tem(c, '.item[data-k=fogo][data-tipo=moldura] .usando')))
+  await c.click('[data-levar="2"]'); await texto(c, '#toast', 'resgatado')
+  await c.click('[data-tipo=placa][data-k=varal]'); await c.click('[data-usar]')
+  ok('moldura e placa chegam no outro', (await tem(a, '.pagina .mold-fogo')) && (await tem(a, '#pessoas .amigo .placa')))
+  await foto(c, '06b-loja')
+  await c.reload(); await c.waitForSelector('.casa'); await c.click('[data-tela=loja]'); await c.click('[data-filtro=meus]')
+  ok('o que resgatou volta da conta', (await tem(c, '.item[data-k=natal]')) && !(await c.$('.item[data-k=aura]')))
+  await c.click('#btAjustes')
+  ok('o resgatado aparece no editor de perfil', (await tem(c, 'label:has([name=moldura][value=gorro])')) && !(await c.$('[name=moldura][value=aura]')))
+
   // tema
   await c.click('[data-aba=tema]')
   await c.click('[data-tema=lacinho]')
@@ -86,6 +103,11 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   await foto(c, '08-lacinho')
   await c.evaluate(() => localStorage.removeItem('cv-tema')); await c.reload(); await c.waitForSelector('.casa')
   ok('tema volta da conta', await c.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--destaque') === 'rgb(217, 32, 62)', null, { timeout: 5000 }).then(() => true, () => false))
+
+  // minigames: convite chega e é confirmado
+  await tem(a, '.presenca.on'); await a.click('[data-tela=jogos]'); await a.fill('[name=codigo]', 'https://quizcasal.vercel.app/?sala=ab3d&modo=casal'); await a.click('.chamar .cheio')
+  ok('convite para o jogo chega', (await texto(c, '.convite', 'AB3D')) && (await texto(a, '#toast', 'Convite entregue')))
+  await c.click('.convite [data-nao]'); await abrirAmigo(a, 'Bia'); await abrirAmigo(c, 'Pedro')
 
   // ligar com os ajustes abertos do outro lado, atender
   await tem(a, '.presenca.on'); await c.click('#btAjustes')
@@ -104,9 +126,13 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   await a.hover('#palco'); await a.waitForTimeout(300)
   await foto(a, '11-tela')
   console.log('      recebendo:', await a.textContent('#infoTela'), '|', await a.textContent('#ping'))
+  await a.click('[data-tela=loja]'); ok('loja abre por cima da ligação', await tem(a, '.por-cima .loja')); await a.click('.por-cima .fecha')
   await c.click('#bTela'); ok('parar a tela limpa o palco', await a.waitForSelector('.sala:not(.com-tela)').then(() => true, () => false))
   await c.click('#bSair')
   ok('desligar encerra nos dois', (await tem(a, '#ligar')) && (await tem(c, '#ligar')))
+
+  ok('estatísticas aparecem nos dois', (await texto(a, '.nos-dois', 'Bia transmitiu')) && (await texto(c, '.nos-dois', 'Você transmitiu')))
+  await foto(a, '11b-estatisticas')
 
   // recusar, cancelar, os dois ao mesmo tempo
   await a.click('#ligar'); await c.click('#nao')
@@ -119,7 +145,7 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   // outra dupla, com outra call ao mesmo tempo
   const d = await abrir('C'); await criar(d, 'Caio', 'caio' + s)
   const e = await abrir('D'); await criar(e, 'Duda', 'duda' + s)
-  await pedir(d, 'duda' + s); await e.click('[data-aceita]')
+  await pedir(d, 'duda' + s); await e.click('[data-aceita]'); await abrirAmigo(d, 'Duda')
   await tem(d, '.presenca.on'); await tem(e, '.presenca.on'); await d.click('#ligar'); await e.click('#sim')
   ok('segunda dupla conecta', (await conectado(d)) && (await conectado(e)))
   await a.waitForTimeout(3000)

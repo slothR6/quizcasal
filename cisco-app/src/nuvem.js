@@ -89,6 +89,13 @@ export async function salvarTema(id, tema) {
   if (error) falha('Não consegui salvar o tema na conta.')
 }
 
+// ---------------------------------------------------------------- estatísticas da dupla (só números)
+export const anotarLigacao = (id, com, { segundos, tela, musicas }) => sb.rpc('cv_anotar_ligacao', { p_id: id, p_com: com, p_segundos: segundos, p_tela: tela, p_musicas: musicas }).then(({ error }) => !error, () => false)
+export async function estatisticas() {
+  const { data, error } = await sb.rpc('cv_estatisticas', { p_fuso: Intl.DateTimeFormat().resolvedOptions().timeZone })
+  return error ? null : data
+}
+
 // ---------------------------------------------------------------- arquivos
 export const urlArquivo = (caminho) => (caminho && /^[\w-]+\/[\w.-]+$/.test(caminho) ? sb.storage.from('cv-perfis').getPublicUrl(caminho).data.publicUrl : null)
 

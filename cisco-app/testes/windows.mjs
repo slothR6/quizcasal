@@ -19,7 +19,7 @@ mkdirSync('capturas', { recursive: true })
 
 const pasta = process.argv[2]
 const arquivo = (fim) => join(pasta, readdirSync(pasta).find((f) => f.endsWith(fim)))
-execFileSync(arquivo('1.3.0_x64-setup.exe'), ['/S'])
+execFileSync(arquivo('1.4.0_x64-setup.exe'), ['/S'])
 const destino = join(process.env.LOCALAPPDATA, 'Cisco Voice')
 const exe = join(destino, 'cisco-voice.exe')
 ok('instalou sem pedir administrador', existsSync(exe), readdirSync(destino).join(', '))
@@ -110,6 +110,30 @@ captura('3-reaberto')
 console.log('      memória privada com a janela aberta:', mb(), 'MB')
 ok('sem erro no console', !erros.filter((e) => !/teste\.supabase\.co|ERR_NAME/.test(e)).length, erros.join('\n'))
 
+// Escolha do que transmitir: o que a janelinha do Windows mostra
+const bloco = spawn('notepad.exe', { stdio: 'ignore' })
+await espera(2500)
+await p.evaluate(() => {
+  window.faixa = null
+  const b = document.createElement('button')
+  b.id = 'testeTela'
+  b.style = 'position:fixed;left:0;top:60px;z-index:99;width:80px;height:40px'
+  b.onclick = () => navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'window' }, audio: true, selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include' }).then((f) => (window.faixa = f.getVideoTracks()[0].label + ' ' + JSON.stringify(f.getVideoTracks()[0].getSettings())), (e) => (window.faixa = 'erro ' + e))
+  document.body.append(b)
+})
+await p.click('#testeTela')
+await espera(4000)
+captura('4-seletor')
+console.log(ps(`Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+$raiz=[Windows.Automation.AutomationElement]::RootElement; $a=[Windows.Automation.TreeWalker]::ControlViewWalker
+function Mostrar($e,$n){ if($n -gt 14){return}; $c=$e.Current; $pad=' '*$n; "$pad$($c.ControlType.ProgrammaticName) [$($c.Name)] $($c.ClassName) $($c.ProcessId) on=$($c.IsEnabled) $($e.GetSupportedPatterns().ProgrammaticName -join ',')"; $f=$a.GetFirstChild($e); while($f){ Mostrar $f ($n+1); $f=$a.GetNextSibling($f) } }
+$j=$a.GetFirstChild($raiz); while($j){ if($j.Current.ClassName -match 'Chrome|Tauri|Window Class|Notepad'){ Mostrar $j 0 }; $j=$a.GetNextSibling($j) }`))
+console.log('      faixa:', await p.evaluate(() => window.faixa))
+ps("(New-Object -ComObject WScript.Shell).SendKeys('{ESC}')")
+await espera(800)
+console.log('      depois do Esc:', await p.evaluate(() => (document.querySelector('#testeTela').remove(), window.faixa)))
+bloco.kill()
+
 // Música juntos: o tocador da web dentro do programa, com o YouTube de verdade. Se o YouTube barrar o servidor do GitHub, só fica no registro.
 const { GET } = await import('../../api/musica.js')
 for (const q of ['v=aqz-KE-bpKQ', 'lista=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI']) console.log('      ', q, (await (await GET(new Request('http://x/?' + q))).text()).slice(0, 220))
@@ -139,7 +163,7 @@ site.close()
 
 // Atualização de verdade: acha a versão nova, baixa, confere a assinatura, instala e abre de novo
 const versao = () => ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`)
-let assinatura = readFileSync(arquivo('1.3.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
+let assinatura = readFileSync(arquivo('1.4.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
 const servidor = createServer((q, r) => {
   if (q.url === '/versao.json') return r.end(JSON.stringify({ version: '9.9.9', platforms: { 'windows-x86_64': { url: 'http://127.0.0.1:8787/novo.exe', signature: assinatura } } }))
   r.end(readFileSync(arquivo('9.9.9_x64-setup.exe')))
@@ -151,7 +175,7 @@ const atualizar = () => p.evaluate(async () => {
   return I.invoke('plugin:updater|download_and_install', { rid: nova.rid, onEvent: '__CHANNEL__:' + I.transformCallback(() => {}) }).then(() => 'instalou', (e) => 'erro: ' + e)
 }).catch((e) => 'fechou: ' + e.message.split('\n')[0])
 const recusa = await atualizar()
-ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.3.0'), recusa)
+ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.4.0'), recusa)
 assinatura = readFileSync(arquivo('9.9.9_x64-setup.exe.sig'), 'utf8')
 console.log('      atualizar:', await atualizar())
 const processos = () => ps("(Get-Process cisco-voice -ErrorAction SilentlyContinue | ForEach-Object Id) -join ','")
