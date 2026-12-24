@@ -10,6 +10,7 @@
     "global-shortcut:allow-register",
     "global-shortcut:allow-unregister-all",
     "updater:default",
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://quizcasal.vercel.app/*" }] },
     "core:app:allow-version",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",

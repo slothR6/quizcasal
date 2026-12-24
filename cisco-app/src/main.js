@@ -1,16 +1,22 @@
 import '@fontsource-variable/nunito'
 import '@fontsource/pacifico'
 import '@fontsource/press-start-2p'
+import '@fontsource/bangers/latin-400.css'
+import '@fontsource/caveat/latin-700.css'
+import '@fontsource/orbitron/latin-700.css'
 import './style.css'
 import deitado from './gato/deitado.svg?raw'
 import * as nuvem from './nuvem.js'
 import { $, $$, esc, ler, gravar, svg, toast, logo } from './util.js'
-import { aplicarTema, cartaoPerfil, avatar, efeito, estiloCapa, normalizarVisual, nomeEnfeitado } from './visual.js'
+import { aplicarTema, cartaoPerfil, avatar, efeito, placa, normalizarTema, estiloCapa, normalizarVisual, nomeEnfeitado } from './visual.js'
 import { janela, menu, confirmar, copiar, semCaraDeNavegador } from './dialogos.js'
 import { telaConta } from './conta.js'
 import { criarLigacao } from './ligacao.js'
 import { abrirSala } from './sala.js'
 import { abrirAjustes } from './ajustes.js'
+import { telaInicio, vocesDois, meuTotal, dia, tempo } from './inicio.js'
+import { abrirLoja } from './loja.js'
+import { abrirJogos, mostrarConvite, codigoOk } from './jogos.js'
 import { bip } from './toque.js'
 import { noApp, minimizar, maximizar, fecharJanela, aoResponderAviso, atalhosGlobais, mostrarJanela, procurarAtualizacao } from './nativo.js'
 
@@ -42,7 +48,11 @@ async function telaPrincipal(meuId) {
   let sala = null
   let inicio = 0
   let aoAcabar = () => {}
-  let escolhido = ler('escolhido', null)
+  let tela = 'inicio' // o que está no centro: 'inicio' | 'amigo' | 'loja' | 'jogos'
+  let escolhido = null // o amigo aberto, quando a tela é 'amigo'
+  let jogos = null
+  let numeros = null // estatísticas com cada amigo, do banco
+  let anotando = 0
 
   const eu = () => lista.find((p) => p.id === meuId)
   const com = (laco) => lista.filter((p) => p.laco === laco)
@@ -52,11 +62,12 @@ async function telaPrincipal(meuId) {
   app.innerHTML = `
     <div class="casa">
       <aside>
+        <div class="rumo">${[['inicio', 'casa', 'Início'], ['loja', 'loja', 'Loja de decorações'], ['jogos', 'jogo', 'Minigames']].map(([k, i, n]) => `<button data-tela="${k}">${svg(i)}${n}</button>`).join('')}</div>
         <header><h2>Amigos</h2><button class="ctl" id="btAdicionar" aria-label="Adicionar amigo" title="Adicionar amigo">${svg('mais')}</button></header>
         <nav id="pessoas" aria-label="Amigos"></nav>
         <div id="atualiza"></div>
         <span class="deitado" aria-hidden="true">${deitado}</span>
-        <div class="eu">
+        <div class="eu"><span id="minhaPlaca"></span>
           <button id="btEu" title="Ver meu perfil"></button>
           <button class="ctl" id="btAjustes" aria-label="Configurações" title="Configurações">${svg('ajustes')}</button>
         </div>
@@ -78,7 +89,7 @@ async function telaPrincipal(meuId) {
     const nav = $('#pessoas')
     const classe = (p) => (conhecidos && !conhecidos.has(p.id + p.laco) ? 'novo' : '')
     const pedido = (p, botoes) => `<div class="pedido ${classe(p)}">${avatar(p, { tamanho: 'p' })}<span class="txt">${nomeEnfeitado(p)}<small>@${esc(p.usuario)}</small></span>${botoes}</div>`
-    const amigo = (p) => `<button data-id="${esc(p.id)}" class="amigo ${p.id === escolhido ? 'aqui' : ''} ${online.has(p.id) ? '' : 'fora'} ${classe(p)}">
+    const amigo = (p) => `<button data-id="${esc(p.id)}" class="amigo ${tela === 'amigo' && p.id === escolhido ? 'aqui' : ''} ${online.has(p.id) ? '' : 'fora'} ${classe(p)}">${placa(p)}
       <span class="com-ponto">${avatar(p, { tamanho: 'm' })}<i class="ponto ${online.has(p.id) ? 'on' : ''}"></i></span>
       <span class="txt">${nomeEnfeitado(p)}<small>${esc(ligacao.atual?.com === p.id && ligacao.atual.fase === 'call' ? 'Em ligação com você' : p.frase || (online.has(p.id) ? 'Online' : 'Offline'))}</small></span></button>`
     const grupo = (titulo, gente, linha) => (gente.length ? `<h3>${titulo}</h3>${gente.map(linha).join('')}` : '')
@@ -93,7 +104,15 @@ async function telaPrincipal(meuId) {
         <button class="ctl mini" data-remove="${esc(p.id)}" aria-label="Cancelar pedido para ${esc(p.nome)}" title="Cancelar pedido">${svg('fechar')}</button>`)))
     conhecidos = new Set(lista.map((p) => p.id + p.laco))
     desenhar($('#btEu'), `<span class="com-ponto">${avatar(eu(), { tamanho: 'p' })}<i class="ponto ${ligado ? 'on' : ''}"></i></span><span class="txt">${nomeEnfeitado(eu())}<small>${ligado ? '@' + esc(eu().usuario) : 'Conectando'}</small></span>`)
-    $('.eu').style.cssText = estiloCapa(eu())
+    const minha = placa(eu())
+    $('.eu').style.cssText = minha ? '--c1:var(--painel);--c2:var(--painel)' : estiloCapa(eu())
+    $('.eu').classList.toggle('com-placa', !!minha)
+    desenhar($('#minhaPlaca'), minha)
+    $$('[data-tela]').forEach((b) => {
+      b.classList.toggle('aqui', b.dataset.tela === tela && !sala)
+      b.disabled = !!sala && b.dataset.tela === 'inicio'
+    })
+    jogos?.amigos()
   }
   $('#pessoas').onclick = (e) => {
     const b = e.target.closest('button')
@@ -102,12 +121,9 @@ async function telaPrincipal(meuId) {
     if (id && sala) return verPerfil(id)
     if (id) {
       escolhido = id
-      gravar('escolhido', id)
-      pintarLado()
-      return pintarCentro()
+      return ir('amigo')
     }
     b.disabled = true
-    if (aceita) escolhido = aceita
     amizade(() => (aceita ? nuvem.aceitarAmizade(aceita) : nuvem.removerAmizade(remove)))
   }
   $('#pessoas').oncontextmenu = (e) => {
@@ -133,7 +149,7 @@ async function telaPrincipal(meuId) {
     const podeLigar = !meu && !ligacao.atual
     const j = janela('ver-perfil', cartaoPerfil(p, {
       online: meu ? ligado : online.has(id),
-      rodape: meu ? `<button class="bt cheio largo" data-editar>${svg('lapis')} Editar perfil</button>` : podeLigar ? `<button class="bt cheio largo" data-ligar>${svg('ligar')} Ligar</button>` : '',
+      rodape: meu ? `${meuTotal(numeros)}<button class="bt cheio largo" data-editar>${svg('lapis')} Editar perfil</button>` : podeLigar ? `<button class="bt cheio largo" data-ligar>${svg('ligar')} Ligar</button>` : '',
     }) + `<button class="ctl fecha" aria-label="Fechar">${svg('fechar')}</button>`)
     $('.fecha', j.el).onclick = j.fechar
     if (meu) $('[data-editar]', j.el).onclick = () => (j.fechar(), ajustes('perfil'))
@@ -148,20 +164,18 @@ async function telaPrincipal(meuId) {
     if (await confirmar(`Desfazer a amizade com ${p.nome}?`, 'Vocês deixam de se ver e de se ligar. Dá para adicionar de novo depois.', 'Desfazer amizade')) amizade(() => nuvem.removerAmizade(p.id))
   }
 
-  const dia = (d) => {
-    const hoje = new Date()
-    const ontem = new Date(hoje - 864e5)
-    d = new Date(d)
-    if (d.toDateString() === hoje.toDateString()) return 'hoje'
-    if (d.toDateString() === ontem.toDateString()) return 'ontem'
-    return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', ...(d.getFullYear() === hoje.getFullYear() ? {} : { year: 'numeric' }) })
-  }
-  const tempo = (s) => (s < 60 ? 'menos de 1 min' : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`)
-
   function pintarCentro() {
     if (sala) return
     const el = $('#centro')
-    const p = com('amigo').find((x) => x.id === escolhido) ?? com('amigo')[0]
+    const p = tela === 'amigo' && com('amigo').find((x) => x.id === escolhido)
+    if (tela === 'amigo' && !p) tela = 'inicio' // a amizade acabou com o perfil aberto
+    if (tela !== 'jogos') jogos = null
+    if (tela === 'loja' || tela === 'jogos') {
+      if (el.feito === tela) return // já montada: quem cuida dela é o próprio arquivo
+      el.feito = tela
+      return tela === 'loja' ? loja(el) : minigames(el)
+    }
+    if (tela === 'inicio' && com('amigo').length) return pintarInicio(el)
     if (!p) {
       const espera = com('recebido').length ? 'Você tem um pedido de amizade esperando aqui do lado.' : com('enviado').length ? 'Pedido enviado. Quando a pessoa aceitar, ela aparece aqui para você ligar.' : 'Adicione alguém pelo nome de usuário, ou passe o seu para te adicionarem.'
       if (!desenhar(el, `<div class="sozinho sobe"><span class="deitado" aria-hidden="true">${deitado}</span><h1>Chame alguém para conversar</h1>
@@ -189,6 +203,7 @@ async function telaPrincipal(meuId) {
       <div class="sobre">
         ${p.frase ? `<p class="frase">${esc(p.frase)}</p>` : ''}
         ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
+        ${vocesDois(p, numeros?.[p.id])}
         <dl><div><dt>Amigos desde</dt><dd>${dia(p.desde)}</dd></div>
         <div><dt>Última ligação</dt><dd>${ultima ? `${dia(ultima.fim)}, ${tempo(ultima.s)}` : 'Vocês ainda não se ligaram'}</dd></div></dl>
       </div></article>`)
@@ -198,6 +213,104 @@ async function telaPrincipal(meuId) {
     $('#verFoto').onclick = () => verPerfil(p.id)
     $('#opcoes').onclick = (e) => menuDoAmigo(e, p)
     $('.pagina').oncontextmenu = (e) => String(getSelection()) || menuDoAmigo(e, p)
+  }
+
+  function pintarInicio(el) {
+    const entrando = !el.feito
+    if (!desenhar(el, telaInicio(eu(), com('amigo'), online))) return
+    if (entrando) el.firstElementChild.classList.add('sobe')
+    el.firstElementChild.onclick = (e) => {
+      const d = e.target.closest('button')?.dataset
+      if (!d) return
+      if (d.liga) ligar(d.liga)
+      else if (d.ver) {
+        escolhido = d.ver
+        ir('amigo')
+      } else if (d.k) ir('loja', [d.tipo, d.k])
+      else if (d.ir === 'adicionar') adicionar()
+      else if (d.ir === 'perfil') ajustes('perfil')
+      else if (d.ir) ir(d.ir)
+    }
+  }
+
+  // Trocar o que está no centro. Na ligação o centro é dela: a loja e os jogos abrem por cima.
+  function ir(para, item) {
+    if (sala) {
+      const j = janela('por-cima', `<div class="miolo-cima"></div><button class="ctl fecha" aria-label="Fechar">${svg('fechar')}</button>`, { aoFechar: () => (jogos = null) })
+      $('.fecha', j.el).onclick = j.fechar
+      return para === 'loja' ? loja($('.miolo-cima', j.el), item) : minigames($('.miolo-cima', j.el))
+    }
+    const c = $('#centro')
+    if (tela !== para) c.quem = c.feito = null
+    tela = para
+    if (item) {
+      loja(c, item)
+      c.feito = 'loja'
+    }
+    pintarLado()
+    pintarCentro()
+  }
+  $('.rumo').onclick = (e) => {
+    const b = e.target.closest('[data-tela]')
+    if (b) ir(b.dataset.tela)
+  }
+
+  function loja(el, item) {
+    const meuTema = () => normalizarTema(ler('tema', { base: 'cisco' }))
+    abrirLoja(el, {
+      perfil: eu,
+      temaAtual: () => meuTema().base,
+      // a pessoa montou alguma coisa em cima do tema pronto? Trocar apaga isso
+      temaMexido() {
+        const t = meuTema()
+        const puro = normalizarTema({ base: t.base })
+        return !!t.imagem || ['fundo', 'painel', 'destaque', 'padrao', 'fonte', 'raio'].some((k) => t[k] !== puro[k])
+      },
+      async salvarVisual(visual) {
+        perfilSalvo(await nuvem.salvarPerfil(meuId, { visual }))
+      },
+      async usarTema(base) {
+        const velha = meuTema().imagem
+        const t = normalizarTema({ base })
+        await nuvem.salvarTema(meuId, t)
+        gravar('tema', t)
+        aplicarTema(t)
+        nuvem.apagarArquivo(velha)
+      },
+      editar: () => ajustes('perfil'),
+    }, item)
+  }
+
+  // ---- minigames
+  let semResposta = null
+  function minigames(el) {
+    jogos = abrirJogos(el, {
+      amigos: () => com('amigo').filter((p) => online.has(p.id)),
+      naCall: () => (ligacao.atual?.fase === 'call' ? ligacao.atual.com : null),
+      convidar(id, codigo) {
+        canal.enviar({ tipo: 'jogo', para: id, codigo })
+        clearTimeout(semResposta)
+        semResposta = setTimeout(() => toast(`O convite não chegou para ${nomeDe(id)}. Pode ser que falte atualizar o Cisco Voice lá.`, 7000), 4000)
+      },
+    })
+  }
+  function conviteDeJogo(m) {
+    if (m.de === meuId || m.para !== meuId || !achar(m.de)) return
+    if (m.tipo === 'jogo-ok') {
+      clearTimeout(semResposta)
+      return toast(`Convite entregue para ${nomeDe(m.de)}.`)
+    }
+    if (!codigoOk(m.codigo)) return
+    canal.enviar({ tipo: 'jogo-ok', para: m.de })
+    $('.convite', document)?.remove() // vale o último
+    bip(true)
+    mostrarConvite(achar(m.de), m.codigo)
+  }
+
+  // ---- números da dupla
+  async function lerNumeros() {
+    numeros = (await nuvem.estatisticas().catch(() => null)) ?? numeros
+    pintarCentro()
   }
 
   // ---- amizades
@@ -290,7 +403,16 @@ async function telaPrincipal(meuId) {
         c.feito = null
         inicio = Date.now()
         const quem = l.com
-        aoAcabar = () => gravar('ligacoes-' + quem, { fim: Date.now(), s: Math.round((Date.now() - inicio) / 1000) })
+        const anotar = async () => {
+          const n = sala?.numeros()
+          if (n) await nuvem.anotarLigacao(l.id, quem, n)
+        }
+        anotando = setInterval(anotar, 120000) // se o PC desligar no meio, perde no máximo dois minutos
+        aoAcabar = () => {
+          clearInterval(anotando)
+          gravar('ligacoes-' + quem, { fim: Date.now(), s: Math.round((Date.now() - inicio) / 1000) })
+          anotar().then(() => setTimeout(lerNumeros, 1500)) // o outro lado anota ao mesmo tempo: espera para ler os dois
+        }
         sala = abrirSala(c, {
           canalDaCall: `cv-call-${nuvem.par(meuId, l.com)}-${l.id}`,
           eu: eu(),
@@ -301,9 +423,11 @@ async function telaPrincipal(meuId) {
         })
       } else if (!l && sala) {
         // a tela da ligação sai de cena por cima da página que volta
+        aoAcabar()
         const fantasma = sala.fechar()
         sala = null
-        aoAcabar()
+        c.quem = null
+        $('.por-cima .fecha', document)?.click()
         pintarCentro()
         $('.casa').append(fantasma)
         setTimeout(() => fantasma.remove(), 380)
@@ -341,6 +465,7 @@ async function telaPrincipal(meuId) {
     },
     onMsg(m) {
       if (m.tipo === 'perfil') return recarregar()
+      if (m.tipo === 'jogo' || m.tipo === 'jogo-ok') return conviteDeJogo(m)
       ligacao.receber(m)
     },
   })
@@ -369,15 +494,21 @@ async function telaPrincipal(meuId) {
   })
 
   // ---- ajustes
+  function perfilSalvo(p) {
+    lista = lista.map((x) => (x.id === p.id ? { ...p, laco: 'eu' } : x))
+    pintarLado()
+    canal.enviarATodos({ tipo: 'perfil' })
+  }
   function ajustes(aba) {
     abrirAjustes(aba, {
       perfil: eu(),
       sala: () => sala,
       ligarAtalhos,
+      verLoja: () => ir('loja'),
       aoSalvarPerfil(p) {
-        lista = lista.map((x) => (x.id === p.id ? { ...p, laco: 'eu' } : x))
-        pintarLado()
-        canal.enviarATodos({ tipo: 'perfil' })
+        perfilSalvo(p)
+        if (tela === 'loja' && !sala) $('#centro').feito = null
+        pintarCentro()
       },
       async sairDaConta() {
         ligacao.encerrar()
@@ -429,6 +560,7 @@ async function telaPrincipal(meuId) {
   canal.sincronizar(com('amigo').map((p) => p.id))
   pintarLado()
   pintarCentro()
+  lerNumeros()
 }
 
 // ------------------------------------------------------------------ início

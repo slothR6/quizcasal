@@ -23,6 +23,9 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
   let fechada = false
   let remoto = { mudo: false, tela: false }
   let musica = null
+  let conectou = 0 // quando a voz conectou, e o tempo de tela transmitida: viram estatística da dupla
+  let telaDesde = 0
+  let telaMs = 0
 
   const pessoa = (p, id) => {
     const v = normalizarVisual(p.visual)
@@ -80,6 +83,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
         const st = $('#status', el)
         st.dataset.s = s
         st.textContent = TEXTOS[s] || s
+        if (s === 'conectado') conectou ||= Date.now()
         if (s !== 'conectado') $('#ping', el).textContent = ''
       },
       remoto(r) {
@@ -220,6 +224,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     }
     if (fechada) return fluxo.getTracks().forEach((t) => t.stop())
     tela = fluxo
+    telaDesde = Date.now()
     const v = tela.getVideoTracks()[0]
     const a = tela.getAudioTracks()[0] || null
     v.contentHint = p.hint
@@ -232,6 +237,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     if (!a) toast('Transmitindo sem som. Para ir com som, marque a opção de compartilhar áudio ao escolher a tela.', 8000)
   }
   function pararTela() {
+    if (tela) telaMs += Date.now() - telaDesde
     tela?.getTracks().forEach((t) => t.stop())
     tela = null
     if (fechada) return
@@ -298,6 +304,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     alternarSom,
     trocarMic: abrirMic,
     usarSaida,
+    numeros: () => conectou && { segundos: Math.round((Date.now() - conectou) / 1000), tela: Math.round((telaMs + (tela ? Date.now() - telaDesde : 0)) / 1000), musicas: musica.tocadas },
     fechar() {
       fechada = true
       clearInterval(timer)
