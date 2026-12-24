@@ -1,7 +1,7 @@
 // Tudo que fala com o Supabase: conta, perfis, fotos, e o canal "cv-geral"
 // (quem está online e os toques de ligação). A call em si não passa por aqui.
 import { createClient } from '@supabase/supabase-js'
-import { ler, gravar } from './util.js'
+import { ler, gravar, apagarSalvos } from './util.js'
 
 const env = import.meta.env
 export const temServidor = !!(env.VITE_CISCO_URL && env.VITE_CISCO_KEY)
@@ -41,18 +41,32 @@ export async function criarConta({ email, senha, nome, usuario }) {
   const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: { nome, usuario } } })
   if (error) {
     if (error.code === 'user_already_exists') falha('Já existe uma conta com esse e-mail. Use "Já tenho conta".')
-    if (error.code === 'weak_password') falha('Senha fraca. Use pelo menos 6 caracteres.')
+    if (error.code === 'weak_password') falha('Senha fraca. Use pelo menos 10 caracteres.')
     falha('Não deu para criar a conta: ' + error.message)
   }
   if (!data.session) falha('Conta criada. Falta confirmar pelo link que chegou no seu e-mail e depois entrar.')
   return data.user
 }
 
-export const sairDaConta = () => sb.auth.signOut({ scope: 'local' })
+// Não deixa neste computador nada da conta que saiu: endereços de anexos e datas de ligações
+export async function sairDaConta() {
+  await sb.auth.signOut({ scope: 'local' })
+  apagarSalvos(/^(urls|ligacoes-)/)
+}
+export async function sairDosOutros() {
+  const { error } = await sb.auth.signOut({ scope: 'others' })
+  if (error) falha('Não deu certo agora. Confira a internet e tente de novo.')
+}
+export const SENHA_MIN = 10
 
-export async function trocarSenha(senha) {
+// Pede a senha atual: quem pega o computador aberto não toma a conta
+export async function trocarSenha(atual, senha) {
+  const { data } = await sb.auth.getUser()
+  const { error: e1 } = await sb.auth.signInWithPassword({ email: data.user?.email ?? '', password: atual })
+  if (e1) falha(e1.code === 'invalid_credentials' ? 'A senha atual não confere.' : 'Não deu para conferir a senha atual. Tente de novo.')
   const { error } = await sb.auth.updateUser({ password: senha })
   if (error) falha(error.code === 'same_password' ? 'Essa já é a sua senha atual.' : 'Não deu para trocar a senha: ' + error.message)
+  await sb.auth.signOut({ scope: 'others' })
 }
 
 // Eu, os amigos e os pedidos. laco: 'amigo' | 'recebido' (falta eu aceitar) | 'enviado' (falta a pessoa)
@@ -112,7 +126,7 @@ export const apagarArquivo = (caminho) => caminho && sb.storage.from('cv-perfis'
 // ---------------------------------------------------------------- conversas
 const rpc = (funcao, erro) => async (dados) => {
   const { data, error } = await sb.rpc(funcao, dados)
-  if (error) falha(error.message === 'nao_amigos' ? 'Vocês não são mais amigos, então a mensagem não foi.' : erro)
+  if (error) falha(error.message === 'nao_amigos' ? 'Vocês não são mais amigos, então a mensagem não foi.' : error.message === 'muito_rapido' ? 'Muitas mensagens de uma vez. Espere alguns segundos.' : erro)
   return data
 }
 const naoFoi = 'Não deu certo agora. Confira a internet e tente de novo.'
@@ -159,9 +173,9 @@ export async function enviarAnexo(eu, com, blob, nome, andou) {
 }
 export const apagarAnexo = (caminho) => sb.storage.from('cv-anexos').remove([caminho]).catch(() => {})
 
-// Os anexos são privados: cada um precisa de um endereço assinado, que vale 7 dias.
+// Os anexos são privados: cada um precisa de um endereço assinado, que vale um dia.
 // Guardar o endereço faz o mesmo arquivo sair do cache, sem gastar o tráfego do plano grátis.
-const SEMANA = 7 * 864e5
+const DIA = 864e5
 let urls = null
 let pedidos = null
 export async function urlAnexo(caminho) {
@@ -170,13 +184,18 @@ export async function urlAnexo(caminho) {
   pedidos ??= { lista: new Set(), pronto: new Promise((r) => setTimeout(r, 30)).then(async () => {
     const lista = [...pedidos.lista]
     pedidos = null
-    const { data } = await sb.storage.from('cv-anexos').createSignedUrls(lista, SEMANA / 1000)
-    for (const d of data ?? []) if (d.signedUrl) urls[d.path] = [d.signedUrl, Date.now() + SEMANA - 36e5]
+    const { data } = await sb.storage.from('cv-anexos').createSignedUrls(lista, DIA / 1000)
+    for (const d of data ?? []) if (d.signedUrl) urls[d.path] = [d.signedUrl, Date.now() + DIA - 36e5]
     gravar('urls', Object.fromEntries(Object.entries(urls).slice(-400)))
   }) }
   pedidos.lista.add(caminho)
   await pedidos.pronto
   return urls[caminho]?.[0] ?? null
+}
+// Para baixar no navegador: o endereço fica no histórico dele, então vale só um minuto
+export async function urlBaixar(caminho, nome) {
+  const { data } = await sb.storage.from('cv-anexos').createSignedUrl(caminho, 60, { download: nome })
+  return data?.signedUrl ?? falha('Não consegui baixar agora. Confira a internet.')
 }
 
 // ---------------------------------------------------------------- canais ao vivo

@@ -99,7 +99,7 @@ async function telaPrincipal(meuId) {
     const novas = (p) => papos[p.id]?.novas ?? 0
     const amigo = (p) => `<button data-id="${esc(p.id)}" class="amigo ${novas(p) ? 'com-novas' : ''} ${(tela === 'amigo' || tela === 'perfil') && p.id === escolhido ? 'aqui' : ''} ${online.has(p.id) ? '' : 'fora'} ${classe(p)}">${placa(p)}
       <span class="com-ponto">${avatar(p, { tamanho: 'm' })}<i class="ponto ${online.has(p.id) ? 'on' : ''}"></i></span>
-      <span class="txt">${nomeEnfeitado(p)}<small>${esc(ligacao.atual?.com === p.id && ligacao.atual.fase === 'call' ? 'Em ligação com você' : novas(p) ? resumir(papos[p.id]) : p.frase || (online.has(p.id) ? 'Online' : 'Offline'))}</small></span>${novas(p) ? `<b class="novas-n" aria-label="${novas(p)} não lidas">${novas(p) > 99 ? '99+' : novas(p)}</b>` : ''}</button>`
+      <span class="txt">${nomeEnfeitado(p)}<small>${esc(ligacao.atual?.com === p.id && ligacao.atual.fase === 'call' ? 'Em ligação com você' : novas(p) ? (sala?.transmitindo() ? 'Mensagem nova' : resumir(papos[p.id])) : p.frase || (online.has(p.id) ? 'Online' : 'Offline'))}</small></span>${novas(p) ? `<b class="novas-n" aria-label="${novas(p)} não lidas">${novas(p) > 99 ? '99+' : novas(p)}</b>` : ''}</button>`
     const grupo = (titulo, gente, linha) => (gente.length ? `<h3>${titulo}</h3>${gente.map(linha).join('')}` : '')
     const amigos = com('amigo')
     desenhar(nav,
@@ -281,8 +281,10 @@ async function telaPrincipal(meuId) {
       if (conversa?.com === com) conversa.receber(aviso) // se a pessoa está olhando, já conta como lida
       if (!minha && !vendo) {
         plim()
-        if (!document.hasFocus()) mostrarRecado(nomeDe(com), normalizarVisual(achar(com).visual).cor1, resumir(papos[com]))
-        else if (sala || tela !== 'amigo' || conversa?.com !== com) toast(`${nomeDe(com)}: ${resumir(papos[com]).slice(0, 90)}`)
+        // transmitindo, quem assiste veria a mensagem na tela: aparece só de quem é
+        const texto = sala?.transmitindo() ? 'Mensagem nova' : resumir(papos[com])
+        if (!document.hasFocus()) mostrarRecado(nomeDe(com), normalizarVisual(achar(com).visual).cor1, texto)
+        else if (sala || tela !== 'amigo' || conversa?.com !== com) toast(`${nomeDe(com)}: ${texto.slice(0, 90)}`)
         ultimoRecado = com
       }
       return pintarLado()

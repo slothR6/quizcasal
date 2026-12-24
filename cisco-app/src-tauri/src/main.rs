@@ -87,6 +87,7 @@ fn no_canto(app: &AppHandle, rotulo: &str, titulo: &str, dados: String) -> tauri
         .skip_taskbar(true)
         .focused(false)
         .focusable(false)
+        .content_protected(true) // não aparece para quem assiste à tela transmitida
         .visible(false)
         .use_https_scheme(true)
         .additional_browser_args(ARGUMENTOS)

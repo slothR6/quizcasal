@@ -12,6 +12,7 @@ export const ler = (k, padrao) => {
   }
 }
 export const gravar = (k, v) => localStorage.setItem('cv-' + k, JSON.stringify(v))
+export const apagarSalvos = (quais) => Object.keys(localStorage).forEach((k) => k.startsWith('cv-') && quais.test(k.slice(3)) && localStorage.removeItem(k))
 
 export const corOk = (c, padrao) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : padrao)
 export const entre = (v, min, max, padrao) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(min, +v)) : padrao)

@@ -9,6 +9,7 @@ Aplicativo de Windows para falar com amigos: ligação a dois de voz e transmiss
 - `supabase/002_amizades.sql`: amizades por nome de usuário; cada um só vê, liga e escuta quem aceitou.
 - `supabase/003_ligacoes.sql`: estatísticas de cada dupla (só números). `cv_estatisticas` aceita um período, para a retrospectiva do ano.
 - `supabase/004_conversas.sql`: chat. Só os dois leem; escrever, só pelas funções `cv_enviar`, `cv_editar`, `cv_apagar` e `cv_fixar`. Anexos no bucket privado `cv-anexos`: 25 MB por arquivo, e a trava `cv_cabe_mais` para em 900 MB (o plano grátis dá 1 GB para o projeto todo).
+- `supabase/005_seguranca.sql`: limite de ritmo e de espaço por conta. `testes/banco.mjs` tem os ataques de um amigo em comum tentando ver a conversa dos outros: rode sempre que mexer no banco. `testes/servir-web.mjs` serve a versão do celular com os cabeçalhos de segurança do `vercel.json`.
 
 Gerar o instalador (Linux com `mingw-w64`, `nsis` e o target `x86_64-pc-windows-gnu`, ou Windows):
 

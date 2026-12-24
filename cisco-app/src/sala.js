@@ -429,6 +429,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     alternarSom,
     trocarMic: abrirMic,
     usarSaida,
+    transmitindo: () => !!tela,
     abrirPapo: () => mostrarPapo(true),
     papoNovo(n) {
       const b = $('#bPapo .novas-n', el)

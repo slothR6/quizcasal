@@ -302,8 +302,7 @@ export function abrirConversa(el, ctx) {
       campo.focus()
     },
     async baixar(m) {
-      const url = await nuvem.urlAnexo(m.anexo.caminho)
-      if (url) abrirSite(`${url}&download=${encodeURIComponent(m.anexo.nome)}`)
+      abrirSite(await nuvem.urlBaixar(m.anexo.caminho, m.anexo.nome))
     },
     async apagar(m) {
       if (!(await confirmar('Apagar esta mensagem?', 'Ela some para vocês dois, e não dá para desfazer.', 'Apagar'))) return
