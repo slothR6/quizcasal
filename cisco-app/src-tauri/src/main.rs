@@ -124,7 +124,9 @@ fn main() {
             tela::escolher_no_seletor,
             tela::abrir_risco,
             tela::riscar,
-            tela::fechar_risco
+            tela::fechar_risco,
+            #[cfg(feature = "teste")]
+            tela::deixar_fotografar
         ])
         .setup(|app| {
             let janela = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
