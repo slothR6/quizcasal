@@ -1,10 +1,10 @@
 {
-  "version": "1.5.0",
-  "notes": "Transmita a Netflix, o Valorant e o que estiver aberto com um clique, e desenhe em cima da tela do outro.",
-  "pub_date": "2026-12-24T17:07:37.570Z",
+  "version": "1.6.0",
+  "notes": "Chegou o chat: mande fotos, vídeos, arquivos e áudios, busque e fixe mensagens. Funciona também durante a ligação.",
+  "pub_date": "2026-12-24T17:44:12.279Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN3V5Wk1KbDByMVBYdm1YTmRlRTVtdDRIdlRaQWdTeWQ4MkFhNENSWkZlc0RCNkd6aDFnLzZ3em9UamhQb1dsM2p0WWI4OXJ3ZmZIanJ2UVVkZjdxNEE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTMyMDU3CWZpbGU6Q2lzY28gVm9pY2VfMS41LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuNS4wCko2SHo1c3ptR2JBYUlWRlMvZUFVRmgrdnZ1ekhWbW9DOGFMdkFncVVsOGdHc3BRM3dZVDN3eFZuVEJpZWFOZytOUjlBNVhEZGtMa3kvaG4wb2ZWOEFnPT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN3NXMmhWcnNZd0RjRGJmYkRaa1ZFYkNjaktaTDQybWxIZ252UGVPbzFSV2lNRnNGYVpLNEh2czRpK09OdmZCcUYwTHdPVmZpSzdiRFM2VjZ6YUVjNndZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTM0MjUyCWZpbGU6Q2lzY28gVm9pY2VfMS42LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuNi4wCmlZVFpGSE9mNjFYV2FnZUVSWDA5a2hiRnl5T2tmSHhiR3hKZ3QxSGdoZ1NGMGtweVUyczF4U1k5WlJuRXdCTFJtaCtHQ2JWVmZmMEZhclFBQlF4TUJnPT0K",
       "url": "https://quizcasal.vercel.app/cisco/CiscoVoice-Instalador.exe"
     }
   }
