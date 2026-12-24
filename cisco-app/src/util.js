@@ -68,6 +68,13 @@ const ic = {
   ajustes: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   cheia: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
   mais: '<circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 14 0M19 8v6M16 11h6"/>',
+  nota: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5Z" fill="currentColor"/>',
+  pausa: '<path d="M8.5 6v12M15.5 6v12" stroke-width="3.2"/>',
+  pular: '<path d="M6 6v12l8.5-6Z" fill="currentColor"/><path d="M18 6v12"/>',
+  voltar: '<path d="M18 6v12l-8.5-6Z" fill="currentColor"/><path d="M6 6v12"/>',
+  lupa: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
+  mais2: '<path d="M12 5v14M5 12h14"/>',
   certo: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
 }

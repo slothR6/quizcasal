@@ -2,7 +2,8 @@
 
 Aplicativo de Windows para falar com amigos: ligação a dois de voz e transmissão de tela direto de um PC para o outro, com perfil e tema personalizáveis.
 
-- `src/`: interface e call (Vite, sem framework). `call.js` é a conexão WebRTC, `ligacao.js` é chamar/tocar/atender, `sala.js` a tela da call, `visual.js` temas e enfeites.
+- `src/`: interface e call (Vite, sem framework). `call.js` é a conexão WebRTC, `ligacao.js` é chamar/tocar/atender, `sala.js` a tela da call, `visual.js` temas e enfeites, `musica.js` a música juntos.
+- `../public/cisco/tocador.html` e `../api/musica.js`: tocador do YouTube e busca, servidos pela Vercel. A busca por nome precisa da variável `YOUTUBE_KEY` na Vercel; colar link funciona sem ela.
 - `src-tauri/`: casca do Windows (Tauri 2, usa o WebView2 que já vem no sistema).
 - `supabase/001_cisco_voice.sql`: contas, perfis, fotos e canais. Já aplicado. A trava de contas fica em `cv_config.max_contas`.
 - `supabase/002_amizades.sql`: amizades por nome de usuário; cada um só vê, liga e escuta quem aceitou.
@@ -16,4 +17,4 @@ npm ci && npx tauri build --target x86_64-pc-windows-gnu
 
 Publicar uma versão: `./publicar.sh CHAVE "o que mudou"`, commit e merge na main. A chave privada de atualização **nunca** entra no repositório; sem ela os programas instalados não aceitam versões novas.
 
-Testes: `testes/banco.mjs`, `testes/app.cjs` e `testes/atualizar.cjs` num Supabase local (`npx vite build --mode teste` com `.env.teste.local`); `testes/windows.mjs` roda sozinho no GitHub Actions.
+Testes: `testes/banco.mjs`, `testes/app.cjs`, `testes/musica.cjs` e `testes/atualizar.cjs` num Supabase local (`npx vite build --mode teste` com `.env.teste.local`); `testes/windows.mjs` roda sozinho no GitHub Actions.

@@ -2,7 +2,7 @@
 name: Cisco Voice (Windows)
 on:
   pull_request:
-    paths: ["cisco-app/**", ".github/workflows/cisco-app.yml"]
+    paths: ["cisco-app/**", "api/**", "public/cisco/tocador.html", ".github/workflows/cisco-app.yml"]
 permissions:
   contents: read
 defaults:
@@ -17,6 +17,7 @@ jobs:
       # Endereço falso: aqui só interessa o programa, não a conta
       VITE_CISCO_URL: https://teste.supabase.co
       VITE_CISCO_KEY: sb_publishable_teste
+      VITE_CISCO_SITE: http://localhost:8788
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,8 +30,9 @@ jobs:
       - run: |
           npx tauri signer generate --ci -p '' -w "$RUNNER_TEMP/chave"
           export TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/chave")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=''
-          for v in 1.2.1 9.9.9; do
-            printf '{"version":"%s","plugins":{"updater":{"pubkey":"%s","endpoints":["http://127.0.0.1:8787/versao.json"],"dangerousInsecureTransportProtocol":true}}}' "$v" "$(cat "$RUNNER_TEMP/chave.pub")" > "$RUNNER_TEMP/$v.json"
+          for v in 1.3.0 9.9.9; do
+            csp=$(node -p "require('./src-tauri/tauri.conf.json').app.security.csp.replaceAll('https://quizcasal.vercel.app', 'http://localhost:8788')")
+            printf '{"version":"%s","plugins":{"updater":{"pubkey":"%s","endpoints":["http://127.0.0.1:8787/versao.json"],"dangerousInsecureTransportProtocol":true}},"app":{"security":{"csp":"%s"}}}' "$v" "$(cat "$RUNNER_TEMP/chave.pub")" "$csp" > "$RUNNER_TEMP/$v.json"
             npx tauri build --target x86_64-pc-windows-gnu --features teste --config "$RUNNER_TEMP/$v.json"
           done
       - uses: actions/upload-artifact@v4

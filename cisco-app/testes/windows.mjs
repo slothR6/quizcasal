@@ -19,7 +19,7 @@ mkdirSync('capturas', { recursive: true })
 
 const pasta = process.argv[2]
 const arquivo = (fim) => join(pasta, readdirSync(pasta).find((f) => f.endsWith(fim)))
-execFileSync(arquivo('1.2.1_x64-setup.exe'), ['/S'])
+execFileSync(arquivo('1.3.0_x64-setup.exe'), ['/S'])
 const destino = join(process.env.LOCALAPPDATA, 'Cisco Voice')
 const exe = join(destino, 'cisco-voice.exe')
 ok('instalou sem pedir administrador', existsSync(exe), readdirSync(destino).join(', '))
@@ -110,9 +110,36 @@ captura('3-reaberto')
 console.log('      memória privada com a janela aberta:', mb(), 'MB')
 ok('sem erro no console', !erros.filter((e) => !/teste\.supabase\.co|ERR_NAME/.test(e)).length, erros.join('\n'))
 
+// Música juntos: o tocador da web dentro do programa, com o YouTube de verdade. Se o YouTube barrar o servidor do GitHub, só fica no registro.
+const { GET } = await import('../../api/musica.js')
+for (const q of ['v=aqz-KE-bpKQ', 'lista=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI']) console.log('      ', q, (await (await GET(new Request('http://x/?' + q))).text()).slice(0, 220))
+const site = createServer((q, r) => r.setHeader('Content-Type', 'text/html').end(readFileSync('../public/cisco/tocador.html'))).listen(8788)
+const antesDaMusica = mb()
+await p.evaluate(() => {
+  const f = document.createElement('iframe')
+  f.allow = 'autoplay; encrypted-media'
+  f.style = 'position:fixed;right:20px;bottom:20px;width:360px;height:202px;z-index:99;border:0'
+  f.src = 'http://localhost:8788/cisco/tocador.html'
+  window.ditos = []
+  addEventListener('message', (e) => e.data?.tocador && ditos.push(e.data))
+  document.body.append(f)
+  const oi = setInterval(() => {
+    if (!ditos.length) return f.contentWindow.postMessage({ cmd: 'oi' }, '*')
+    clearInterval(oi)
+    f.contentWindow.postMessage({ cmd: 'carregar', id: 'aqz-KE-bpKQ', pos: 30, tocar: true }, '*')
+  }, 500)
+})
+await espera(15000)
+const ditos = await p.evaluate(() => window.ditos)
+ok('o tocador do YouTube abre dentro do programa', ditos.some((d) => d.ev === 'pronto'))
+console.log('      YouTube:', JSON.stringify(ditos.filter((d) => d.ev !== 'tique')), JSON.stringify(ditos.at(-1)))
+console.log('      memória antes e com música:', antesDaMusica, mb(), 'MB')
+captura('5-musica')
+site.close()
+
 // Atualização de verdade: acha a versão nova, baixa, confere a assinatura, instala e abre de novo
 const versao = () => ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`)
-let assinatura = readFileSync(arquivo('1.2.1_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
+let assinatura = readFileSync(arquivo('1.3.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
 const servidor = createServer((q, r) => {
   if (q.url === '/versao.json') return r.end(JSON.stringify({ version: '9.9.9', platforms: { 'windows-x86_64': { url: 'http://127.0.0.1:8787/novo.exe', signature: assinatura } } }))
   r.end(readFileSync(arquivo('9.9.9_x64-setup.exe')))
@@ -124,7 +151,7 @@ const atualizar = () => p.evaluate(async () => {
   return I.invoke('plugin:updater|download_and_install', { rid: nova.rid, onEvent: '__CHANNEL__:' + I.transformCallback(() => {}) }).then(() => 'instalou', (e) => 'erro: ' + e)
 }).catch((e) => 'fechou: ' + e.message.split('\n')[0])
 const recusa = await atualizar()
-ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.2.1'), recusa)
+ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.3.0'), recusa)
 assinatura = readFileSync(arquivo('9.9.9_x64-setup.exe.sig'), 'utf8')
 console.log('      atualizar:', await atualizar())
 const processos = () => ps("(Get-Process cisco-voice -ErrorAction SilentlyContinue | ForEach-Object Id) -join ','")

@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Tocador da "música juntos" do Cisco Voice. Fica num endereço da web porque o YouTube não toca em páginas de dentro de programas.
+     Conversa só com o programa (cisco-app/src/musica.js), por postMessage. -->
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Tocador do Cisco Voice</title>
+<style>html, body { margin: 0; height: 100%; background: #000; overflow: hidden } iframe, #yt { display: block; width: 100%; height: 100%; border: 0 }</style>
+<div id="yt"></div>
+<script>
+  const PERMITIDAS = /^(https?:\/\/tauri\.localhost|http:\/\/localhost(:\d+)?)$/
+  let dono = null // origem do programa
+  let yt = null
+  let pronto = false
+  let volume = 100
+  let ultimo = null // pedido que chegou antes de o YouTube carregar
+  const avisar = (m) => dono && parent.postMessage({ tocador: 1, ...m }, dono)
+  const agora = () => ({ s: yt.getPlayerState(), pos: yt.getCurrentTime() || 0, dur: yt.getDuration() || 0 })
+
+  function carregar({ id, pos, tocar }) {
+    yt[tocar ? 'loadVideoById' : 'cueVideoById'](id, pos || 0)
+  }
+  addEventListener('message', ({ source, origin, data: m }) => {
+    if (source !== parent || !PERMITIDAS.test(origin) || !m?.cmd) return
+    dono = origin
+    if (m.cmd === 'oi') return pronto && avisar({ ev: 'pronto' })
+    if (m.cmd === 'volume') volume = m.v
+    if (!pronto) return void (m.cmd === 'carregar' && (ultimo = m))
+    if (m.cmd === 'carregar') carregar(m)
+    else if (m.cmd === 'tocar') yt.playVideo()
+    else if (m.cmd === 'pausar') yt.pauseVideo()
+    else if (m.cmd === 'ir') yt.seekTo(m.pos, true)
+    else if (m.cmd === 'volume') yt.setVolume(volume)
+  })
+  function onYouTubeIframeAPIReady() {
+    yt = new YT.Player('yt', {
+      playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, origin: location.origin },
+      events: {
+        onReady() {
+          pronto = true
+          yt.setVolume(volume)
+          avisar({ ev: 'pronto' })
+          if (ultimo) carregar(ultimo)
+          setInterval(() => avisar({ ev: 'tique', ...agora() }), 1000)
+        },
+        onStateChange: () => avisar({ ev: 'estado', ...agora() }),
+        onError: (e) => avisar({ ev: 'erro', codigo: e.data }),
+      },
+    })
+  }
+</script>
+<script src="https://www.youtube.com/iframe_api" onerror="setTimeout(() => avisar({ ev: 'erro', codigo: 'rede' }), 500)"></script>
+</html>

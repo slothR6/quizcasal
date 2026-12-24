@@ -58,7 +58,7 @@ export function criarCall({ canalDaCall, eventos }) {
   let conexao = null // id desta tentativa de conexão
   let pendentes = []
   let vigia = null
-  let estadoLocal = { mudo: false, tela: false }
+  let estadoLocal = { mudo: false, tela: false, v: 2 } // v: 2 = sabe tocar música junto
 
   const souQuemLiga = () => outro && eu.id < outro.id
 
@@ -132,12 +132,13 @@ export function criarCall({ canalDaCall, eventos }) {
     conexao = id || crypto.randomUUID()
     pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' })
     dc = pc.createDataChannel('estado', { negotiated: true, id: 0 })
-    dc.onopen = () => enviarEstado()
+    dc.onopen = () => (enviarEstado(), eventos.abriu?.())
     dc.onmessage = ({ data }) => {
       try {
         const m = JSON.parse(data)
         if (m.tchau) eventos.desligou?.()
-        else eventos.remoto?.({ mudo: !!m.mudo, tela: !!m.tela })
+        else if (m.musica !== undefined) eventos.musica?.(m.musica)
+        else eventos.remoto?.({ mudo: !!m.mudo, tela: !!m.tela, v: m.v || 1 })
       } catch {}
     }
     pc.onicecandidate = ({ candidate }) => {
@@ -238,6 +239,8 @@ export function criarCall({ canalDaCall, eventos }) {
   return {
     eu,
     trocarFaixa,
+    enviar: (m) => dc?.readyState === 'open' && dc.send(JSON.stringify(m)),
+    tenhoPrioridade: () => souQuemLiga(),
     setEstado(parcial) {
       estadoLocal = { ...estadoLocal, ...parcial }
       enviarEstado()
