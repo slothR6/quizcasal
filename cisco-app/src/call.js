@@ -2,7 +2,7 @@
 // Três "trilhos" fixos criados logo no começo, para nunca precisar renegociar:
 //   0 = microfone, 1 = vídeo da tela, 2 = som da tela
 // Ligar/desligar mic ou tela é só trocar a faixa (replaceTrack): instantâneo e sem travadinha.
-// Um canal de dados P2P leva o estado (mudo, transmitindo, nome).
+// Um canal de dados P2P leva o estado (mudo, transmitindo) e o aviso de desligar.
 import { conectarSinal } from './sinal.js'
 
 const env = import.meta.env
@@ -47,13 +47,14 @@ function preferirH264(transceiver) {
   } catch {}
 }
 
-export function criarCall({ sala, nome, eventos }) {
-  const eu = { id: crypto.randomUUID(), nome, desde: Date.now() }
+export function criarCall({ idCall, eventos }) {
+  const eu = { id: crypto.randomUUID(), desde: Date.now() }
   const faixas = [null, null, null] // faixas locais por trilho
   let preset = PRESETS.filme
   let pc = null
   let dc = null
-  let outro = null // { id, nome }
+  let outro = null // { id }
+  let sumiu = null
   let conexao = null // id desta tentativa de conexão
   let pendentes = []
   let vigia = null
@@ -61,32 +62,31 @@ export function criarCall({ sala, nome, eventos }) {
 
   const souQuemLiga = () => outro && eu.id < outro.id
 
-  const sinal = conectarSinal(sala, eu, {
+  const sinal = conectarSinal(idCall, eu, {
     onStatus(s) {
       if (s === 'SUBSCRIBED' && !outro) eventos.status?.('esperando')
       if ((s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') && pc?.connectionState !== 'connected') eventos.status?.('erro-sinal')
     },
     onPresenca(lista) {
       const dois = [...lista].sort((a, b) => a.desde - b.desde || (a.id < b.id ? -1 : 1)).slice(0, 2)
-      if (!dois.some((p) => p.id === eu.id)) return eventos.status?.('cheia')
+      if (!dois.some((p) => p.id === eu.id)) return eventos.status?.('ocupada')
       const o = dois.find((p) => p.id !== eu.id) || null
       if (!o) {
-        if (outro) fechar()
-        outro = null
-        eventos.outro?.(null)
-        return eventos.status?.('esperando')
+        // O servidor de sinal pode oscilar com a call direta funcionando: só desiste se a call também caiu
+        clearTimeout(sumiu)
+        if (outro) sumiu = setTimeout(() => pc?.connectionState !== 'connected' && eventos.caiu?.(), 20000)
+        return
       }
+      clearTimeout(sumiu)
       if (outro?.id === o.id) return
       outro = o
-      eventos.outro?.(o)
       novaConexao()
       if (souQuemLiga()) ligar()
     },
     async onMsg(m) {
       if (m.tipo === 'oferta') {
         if (outro?.id !== m.de) {
-          outro = { id: m.de, nome: m.nome }
-          eventos.outro?.(outro)
+          outro = { id: m.de }
         }
         if (!pc || conexao !== m.conexao) novaConexao(m.conexao)
         await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp })
@@ -135,7 +135,9 @@ export function criarCall({ sala, nome, eventos }) {
     dc.onopen = () => enviarEstado()
     dc.onmessage = ({ data }) => {
       try {
-        eventos.remoto?.(JSON.parse(data))
+        const m = JSON.parse(data)
+        if (m.tchau) eventos.desligou?.()
+        else eventos.remoto?.({ mudo: !!m.mudo, tela: !!m.tela })
       } catch {}
     }
     pc.onicecandidate = ({ candidate }) => {
@@ -187,7 +189,7 @@ export function criarCall({ sala, nome, eventos }) {
     const oferta = await pc.createOffer(opcoes)
     oferta.sdp = ajustarOpus(oferta.sdp)
     await pc.setLocalDescription(oferta)
-    sinal.enviar({ tipo: 'oferta', para: outro.id, nome: eu.nome, conexao, sdp: pc.localDescription.sdp })
+    sinal.enviar({ tipo: 'oferta', para: outro.id, conexao, sdp: pc.localDescription.sdp })
     // Se em 12 s não conectar, recomeça do zero (o outro pode ter perdido a mensagem)
     clearTimeout(vigia)
     vigia = setTimeout(() => {
@@ -224,7 +226,7 @@ export function criarCall({ sala, nome, eventos }) {
   }
 
   function enviarEstado() {
-    if (dc?.readyState === 'open') dc.send(JSON.stringify({ ...estadoLocal, nome: eu.nome }))
+    if (dc?.readyState === 'open') dc.send(JSON.stringify(estadoLocal))
   }
 
   function trocarFaixa(i, faixa) {
@@ -270,9 +272,12 @@ export function criarCall({ sala, nome, eventos }) {
       })
       return out
     },
-    sair() {
-      fechar()
-      sinal.sair()
+    desligar() {
+      if (dc?.readyState === 'open') dc.send('{"tchau":1}')
+      clearTimeout(sumiu)
+      // um instante para o "tchau" sair antes de fechar
+      const fim = () => (fechar(), sinal.sair())
+      dc?.readyState === 'open' ? setTimeout(fim, 150) : fim()
     },
   }
 }

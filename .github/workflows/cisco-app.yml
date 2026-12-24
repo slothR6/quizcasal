@@ -1,0 +1,33 @@
+# Gera o Cisco Voice num Windows de verdade, instala, abre e confere janela, aviso, atalhos e memória.
+name: Cisco Voice (Windows)
+on:
+  pull_request:
+    paths: ["cisco-app/**", ".github/workflows/cisco-app.yml"]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: cisco-app
+        shell: bash
+    env:
+      # Endereço falso: aqui só interessa o programa, não a conta
+      VITE_CISCO_URL: https://teste.supabase.co
+      VITE_CISCO_KEY: sb_publishable_teste
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: rustup target add x86_64-pc-windows-gnu
+      - run: npm ci
+      - run: npx tauri build --target x86_64-pc-windows-gnu
+      - run: npm i --no-save playwright-core
+      - run: node testes/windows.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: cisco-app/capturas

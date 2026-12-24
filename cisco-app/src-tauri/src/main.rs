@@ -1,0 +1,157 @@
+// Casca do Cisco Voice: janela, ícone perto do relógio, janelinha de ligação e permissão do microfone.
+// A interface e a call ficam em ../src e rodam no WebView2, que já vem no Windows.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+};
+
+/// Passado pelo Windows quando o programa abre junto com o computador.
+const ESCONDIDO: &str = "--escondido";
+
+// Os três primeiros são os que o wry já usa; o resto mantém o toque e a call vivos com a janela escondida.
+const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+    --autoplay-policy=no-user-gesture-required \
+    --disable-background-timer-throttling --disable-renderer-backgrounding";
+
+fn abrir(app: &AppHandle) {
+    if let Some(j) = app.get_webview_window("main") {
+        let _ = j.show();
+        let _ = j.unminimize();
+        let _ = j.set_focus();
+    }
+}
+
+#[tauri::command]
+fn mostrar_janela(app: AppHandle) {
+    abrir(&app);
+}
+
+#[tauri::command]
+fn fechar_aviso(app: AppHandle) {
+    if let Some(a) = app.get_webview_window("aviso") {
+        let _ = a.destroy();
+    }
+}
+
+/// Janelinha por cima de tudo, no canto. Não pega o foco, para não tirar ninguém do jogo.
+// async: criar janela dentro de um comando síncrono trava no Windows
+#[tauri::command]
+async fn mostrar_aviso(app: AppHandle, nome: String, cor: String) -> tauri::Result<()> {
+    if app.get_webview_window("aviso").is_some() {
+        return Ok(());
+    }
+    let codificar = |t: &str| t.bytes().map(|b| format!("%{b:02X}")).collect::<String>();
+    let url = format!("aviso.html?nome={}&cor={}", codificar(&nome), codificar(&cor));
+    let (larg, alt) = (350.0, 92.0);
+    let j = WebviewWindowBuilder::new(&app, "aviso", WebviewUrl::App(url.into()))
+        .title("Ligação")
+        .inner_size(larg, alt)
+        .decorations(false)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focused(false)
+        .focusable(false)
+        .visible(false)
+        .use_https_scheme(true)
+        .additional_browser_args(ARGUMENTOS)
+        .build()?;
+    if let Some(m) = app.primary_monitor()? {
+        let area = m.work_area();
+        let e = m.scale_factor();
+        j.set_position(PhysicalPosition::new(
+            area.position.x + area.size.width as i32 - ((larg + 16.0) * e) as i32,
+            area.position.y + area.size.height as i32 - ((alt + 16.0) * e) as i32,
+        ))?;
+    }
+    j.show()?;
+    if let Some(p) = app.get_webview_window("main") {
+        let _ = p.request_user_attention(Some(tauri::UserAttentionType::Informational));
+    }
+    Ok(())
+}
+
+/// O microfone é a razão de existir do programa: libera sem a pergunta do navegador.
+/// Só para as páginas do próprio app; qualquer outra permissão segue o padrão do WebView2.
+#[cfg(windows)]
+fn liberar_microfone(j: &tauri::WebviewWindow) -> tauri::Result<()> {
+    use webview2_com::{Microsoft::Web::WebView2::Win32::*, PermissionRequestedEventHandler};
+    j.with_webview(|w| unsafe {
+        let Ok(nucleo) = w.controller().CoreWebView2() else { return };
+        let mut ficha = 0;
+        let _ = nucleo.add_PermissionRequested(
+            &PermissionRequestedEventHandler::create(Box::new(|_, pedido| {
+                if let Some(p) = pedido {
+                    let mut tipo = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
+                    p.PermissionKind(&mut tipo)?;
+                    if tipo == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE {
+                        p.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
+                    }
+                }
+                Ok(())
+            })),
+            &mut ficha,
+        );
+    })
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| abrir(app)))
+        .plugin(tauri_plugin_autostart::Builder::new().args([ESCONDIDO]).build())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![mostrar_janela, mostrar_aviso, fechar_aviso])
+        .setup(|app| {
+            let janela = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+                .title("Cisco Voice")
+                .inner_size(1120.0, 740.0)
+                .min_inner_size(760.0, 540.0)
+                .center()
+                .visible(false)
+                .use_https_scheme(true)
+                .additional_browser_args(ARGUMENTOS)
+                .build()?;
+            #[cfg(windows)]
+            liberar_microfone(&janela)?;
+            if !std::env::args().any(|a| a == ESCONDIDO) {
+                janela.show()?;
+            }
+
+            let menu = Menu::with_items(
+                app,
+                &[
+                    &MenuItem::with_id(app, "abrir", "Abrir Cisco Voice", true, None::<&str>)?,
+                    &MenuItem::with_id(app, "sair", "Sair", true, None::<&str>)?,
+                ],
+            )?;
+            TrayIconBuilder::new()
+                .icon(app.default_window_icon().expect("ícone embutido").clone())
+                .tooltip("Cisco Voice")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, e| match e.id.as_ref() {
+                    "abrir" => abrir(app),
+                    "sair" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|icone, e| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                        abrir(icone.app_handle());
+                    }
+                })
+                .build(app)?;
+            Ok(())
+        })
+        // O X só esconde, para o toque continuar chegando. Sair de verdade é pelo ícone perto do relógio.
+        .on_window_event(|j, e| {
+            if let (WindowEvent::CloseRequested { api, .. }, "main") = (e, j.label()) {
+                api.prevent_close();
+                let _ = j.hide();
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("não foi possível abrir o Cisco Voice");
+}
