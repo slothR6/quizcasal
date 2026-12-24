@@ -4,13 +4,14 @@ Jogos ao vivo pra duas pessoas, cada uma no seu celular. Quem cria a sala escolh
 
 Fluxo: os dois votam na galeria (voto dos dois entra, sem voto sai), combinam os jogos que só um escolheu, tocam em "Começar" e jogam na ordem. No fim de cada jogo dá pra seguir pro próximo, jogar de novo, repetir a sequência ou escolher outros, sempre com o ok dos dois. A conversa continua entre um jogo e outro.
 
-Cores: azul é sempre você, vinho é sempre o outro. A faixa no alto da tela diz de quem é a vez ou sobre quem é a pergunta.
+Cores: azul é sempre você; o outro é vinho no modo casal (papel creme) e laranja no modo amigos (papel verde). A faixa no alto da tela diz de quem é a vez ou sobre quem é a pergunta.
 
 ## Onde fica cada coisa
 - `src/conteudo.js`: todas as perguntas, palavras e cartas. `c|` no começo é só do modo casal, `a|` só do modo amigos, sem marca vale pros dois.
 - `src/jogos.js`: lista de jogos e sorteio. Cada celular lembra o que já saiu e só repete quando acabar o que é novo.
 - `src/main.js`: sala, sincronia, relógio e os jogos mais antigos. `src/novos.js` e `src/mais.js`: os outros jogos.
-- `src/votacao.js`: votação. `src/chat.js`: conversa. `src/tela.js`: tamanho da tela e teclado do celular.
+- `src/entrada.js`: tela inicial e os dois modos. `src/presenca.js`: aviso de quem saiu, trocou de app ou ficou sem sinal.
+- `src/votacao.js`: votação, com os jogos separados por tipo (`TIPOS` em `src/jogos.js`). `src/chat.js`: conversa. `src/tela.js`: tamanho da tela e teclado do celular.
 - `src/backend.js`: Supabase. Cada jogada aparece na hora, vai direto pro outro celular (Realtime Broadcast) e é gravada no banco em seguida. Se a transmissão direta falhar, os avisos do banco e uma conferência a cada 2,5 s seguram.
 
 Pra testar rápido: `?teste-rapido` encurta os tempos e `?lento=800` (só sem Supabase) simula internet ruim.

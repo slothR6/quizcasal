@@ -84,22 +84,25 @@ function backendSupabase() {
     //   1. transmissão direta, sem passar pelo banco (a mais rápida)
     //   2. aviso do banco, com a linha pronta
     //   3. conferência de tempos em tempos (celular bloqueado, rede ruim)
-    assinar(codigo, { aoMudar, aoLinha, aoTraco }) {
+    assinar(codigo, { aoMudar, aoLinha, aoTraco, aoVivo }) {
       let vivo = false
+      let desde = 0 // desde quando a ligação está de pé
       const canal = sb
         .channel('sala-' + codigo, { config: { broadcast: { self: false } } })
         .on('broadcast', { event: 'linha' }, ({ payload }) => aoLinha(payload))
         .on('broadcast', { event: 'traco' }, ({ payload }) => aoTraco(payload))
+        .on('broadcast', { event: 'vivo' }, ({ payload }) => aoVivo(payload))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'quiz_respostas', filter: 'sala=eq.' + codigo }, (p) => {
           if (p.new?.passo <= P_CHAT || p.new?.passo <= P_PING) return
           if (p.new?.valor) aoLinha(p.new)
           else aoMudar()
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'quiz_salas', filter: 'codigo=eq.' + codigo }, () => aoMudar())
-        .subscribe((s) => { vivo = s === 'SUBSCRIBED'; if (vivo) aoMudar() })
+        .subscribe((s) => { vivo = s === 'SUBSCRIBED'; desde = vivo ? desde || Date.now() : 0; if (vivo) aoMudar() })
       const timer = setInterval(aoMudar, 2500)
       return {
         parar() { clearInterval(timer); sb.removeChannel(canal) },
+        desde: () => desde,
         transmitir(evento, dados) { if (vivo) canal.send({ type: 'broadcast', event: evento, payload: dados }) },
       }
     },
@@ -146,7 +149,9 @@ function backendLocal() {
     const f = ({ data }) => { if (data?.codigo === codigo) data.evento ? eventos[data.evento]?.(data.dados) : aoMudar() }
     bc?.addEventListener('message', f)
     const timer = setInterval(aoMudar, 2500)
+    const desde = Date.now()
     return {
+      desde: () => desde,
       parar() { bc?.removeEventListener('message', f); clearInterval(timer) },
       transmitir: (evento, dados) => bc?.postMessage({ codigo, evento, dados }),
     }
@@ -193,7 +198,7 @@ function backendLocal() {
         return { ok: true, criada_em }
       })
     },
-    assinar(codigo, { aoMudar, aoLinha, aoTraco }) { return escutar(codigo, aoMudar, { linha: aoLinha, traco: aoTraco }) },
+    assinar(codigo, { aoMudar, aoLinha, aoTraco, aoVivo }) { return escutar(codigo, aoMudar, { linha: aoLinha, traco: aoTraco, vivo: aoVivo }) },
     async mensagens(codigo) {
       await demora()
       return (ler(codigo)?.respostas || []).filter((r) => r.passo <= P_CHAT)

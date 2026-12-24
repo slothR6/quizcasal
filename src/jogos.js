@@ -3,22 +3,27 @@ import * as C from './conteudo.js'
 
 // modos: em quais modos o jogo aparece (sem a chave, nos dois)
 export const JOGOS = {
-  cinco: { nome: 'Cinco coisas', curta: 'Adivinhe as cinco coisas que o outro escreveu sobre você.' },
-  desenho: { nome: 'Desenha aí', curta: 'Um desenha, o outro vê ao vivo e chuta.' },
-  linha: { nome: 'Quatro em linha', curta: 'Junte quatro peças antes do outro.' },
-  dilema: { nome: 'Isso ou aquilo', curta: 'Escolha o seu e adivinhe o do outro.' },
-  escala: { nome: 'Sintonia fina', curta: 'Uma dica, um ponto na escala. Acerte a posição.' },
-  emoji: { nome: 'Só emoji', curta: 'Explique usando só emoji. O outro adivinha.' },
-  lista: { nome: 'Lista relâmpago', curta: 'Escreva o máximo que der. Repetido não vale.' },
-  vd: { nome: 'Verdade ou desafio', curta: 'O clássico. O outro julga se você cumpriu.' },
-  mentira: { nome: 'Duas verdades e uma mentira', curta: 'Ache a mentira no meio das verdades.' },
-  sintonia: { nome: 'Mesma palavra', curta: 'Um tema, uma palavra. Tentem escrever igual.' },
-  quiz: { nome: 'Quem conhece quem', curta: 'Perguntas sobre vocês em três rodadas.' },
-  stop: { nome: 'Stop', curta: 'Uma letra, seis categorias, um grito.' },
-  reflexo: { nome: 'Mão rápida', curta: 'Ficou vermelho, toque. Cuidado com a pegadinha.' },
-  anagrama: { nome: 'Desembaralha', curta: 'Letras bagunçadas, uma palavra escondida.' },
-  ciume: { nome: 'Termômetro do ciúme', curta: 'Quem estourar o termômetro primeiro perde.', modos: ['casal'] },
-  treta: { nome: 'Termômetro da treta', curta: 'Quem perder a paciência primeiro perde.', modos: ['amigos'] },
+  cinco: { tipo: 'conhecer', nome: 'Cinco coisas', curta: 'Adivinhe as cinco coisas que o outro escreveu sobre você.' },
+  desenho: { tipo: 'dupla', nome: 'Desenha aí', curta: 'Um desenha, o outro vê ao vivo e chuta.' },
+  linha: { tipo: 'disputa', nome: 'Quatro em linha', curta: 'Junte quatro peças antes do outro.' },
+  dilema: { tipo: 'conhecer', nome: 'Isso ou aquilo', curta: 'Escolha o seu e adivinhe o do outro.' },
+  escala: { tipo: 'dupla', nome: 'Sintonia fina', curta: 'Uma dica, um ponto na escala. Acerte a posição.' },
+  emoji: { tipo: 'dupla', nome: 'Só emoji', curta: 'Explique usando só emoji. O outro adivinha.' },
+  lista: { tipo: 'disputa', nome: 'Lista relâmpago', curta: 'Escreva o máximo que der. Repetido não vale.' },
+  vd: { tipo: 'conhecer', nome: 'Verdade ou desafio', curta: 'O clássico. O outro julga se você cumpriu.' },
+  mentira: { tipo: 'conhecer', nome: 'Duas verdades e uma mentira', curta: 'Ache a mentira no meio das verdades.' },
+  sintonia: { tipo: 'dupla', nome: 'Mesma palavra', curta: 'Um tema, uma palavra. Tentem escrever igual.' },
+  quiz: { tipo: 'conhecer', nome: 'Quem conhece quem', curta: 'Perguntas sobre vocês em três rodadas.' },
+  stop: { tipo: 'disputa', nome: 'Stop', curta: 'Uma letra, seis categorias, um grito.' },
+  reflexo: { tipo: 'disputa', nome: 'Mão rápida', curta: 'Ficou vermelho, toque. Cuidado com a pegadinha.' },
+  anagrama: { tipo: 'disputa', nome: 'Desembaralha', curta: 'Letras bagunçadas, uma palavra escondida.' },
+  ciume: { tipo: 'conhecer', nome: 'Termômetro do ciúme', curta: 'Quem estourar o termômetro primeiro perde.', modos: ['casal'] },
+  treta: { tipo: 'conhecer', nome: 'Termômetro da treta', curta: 'Quem perder a paciência primeiro perde.', modos: ['amigos'] },
+}
+export const TIPOS = {
+  conhecer: { nome: 'Conhecer', frase: 'Perguntas sobre vocês. Ganha quem conhece mais o outro.' },
+  disputa: { nome: 'Disputa', frase: 'Um contra o outro: rapidez, vocabulário e estratégia.' },
+  dupla: { nome: 'Em dupla', frase: 'Um dá a pista e o outro entende. Vale a sintonia.' },
 }
 export const jogosDoModo = (modo) => Object.keys(JOGOS).filter((id) => !JOGOS[id].modos || JOGOS[id].modos.includes(modo))
 

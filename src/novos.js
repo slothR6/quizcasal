@@ -252,7 +252,7 @@ export function criarNovos({ app, esc, nome, eu, outro, gravar, transmitir, faix
         const ok = acertosCinco(f, i, st.resp, o)
         return `<div class="card"><p class="quem">${esc(nome(j))} escreveu</p><ul class="lista-cinco">${ps.map((p, k) => `<li class="${ok[k] ? 'ok' : ''}">${esc(p) || 'em branco'}</li>`).join('') || '<li>nada</li>'}</ul><p class="rodape-card">${esc(nome(o))} acertou ${ok.filter(Boolean).length}</p></div>`
       }
-      return `<h1 class="pergunta menor">Em vinho, o que foi adivinhado</h1><div class="lado-a-lado sempre">${col(1)}${col(2)}</div>`
+      return `<h1 class="pergunta menor">Em destaque, o que foi adivinhado</h1><div class="lado-a-lado sempre">${col(1)}${col(2)}</div>`
     },
     aovivo(f, i, st) {
       const o = contra(f.artista)

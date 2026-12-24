@@ -2,7 +2,7 @@
 //   1 votar:    os dois marcam ao mesmo tempo e veem o voto do outro na hora
 //   2 combinar: jogo com um voto só vira uma pergunta pra quem não votou, uma por vez
 //   3 jogar:    a lista final, e os dois tocam em Começar
-import { JOGOS } from './jogos.js'
+import { JOGOS, TIPOS } from './jogos.js'
 
 const DESENHOS = {
   cinco: '<path d="M10 12h4M10 22h4M10 32h4M10 42h4M10 52h4M22 12h32M22 22h20M22 32h28M22 42h16"/><path class="cor" d="M22 52h24"/>',
@@ -51,6 +51,9 @@ export function apurar(votos, topa, semente, TODOS) {
   return { ...r, etapa: 3, lista: TODOS.filter((t) => entram.includes(t)) }
 }
 
+let filtro = 'todos' // tipo de jogo aberto na galeria deste celular
+export const filtrar = (t) => { filtro = t }
+
 let vistos = null // votos do outro que já apareceram, pra animar só o que chegou agora
 
 // Em que passo da votação os dois estão. Fica sempre no alto, pra ninguém achar que o jogo já começou.
@@ -71,7 +74,7 @@ export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos }) {
       const votou = st.escolhas[j].jogos.includes(id)
       return `<span class="voto ${j === E ? 'meu' : 'dele'} ${votou ? 'on' : ''} ${j === O && novos.includes(id) ? 'novo' : ''}">${votou ? (j === E ? 'Você' : n(j)) : ''}</span>`
     }
-    const cards = jogos.map((id) => {
+    const card = (id) => {
       const meu = meus.includes(id), del = dele.includes(id)
       return `
       <li><button class="card ${meu ? 'on' : ''} ${meu && del ? 'match' : ''}" data-acao="escolher" data-jogo="${id}" aria-pressed="${meu}" ${fechei ? 'disabled' : ''}
@@ -80,7 +83,14 @@ export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos }) {
         <b>${JOGOS[id].nome}</b><small>${JOGOS[id].curta}</small>
         <span class="votos">${voto(1, id)}${voto(2, id)}</span>
       </button></li>`
-    }).join('')
+    }
+    // quantos votos cada tipo tem, pra ninguém perder o voto do outro numa aba fechada
+    const marcas = (l) => [[meus, 'meu'], [dele, 'dele']].map(([v, c]) => { const q = v.filter((t) => l.includes(t)).length; return q ? `<i class="${c}">${q}</i>` : '' }).join('')
+    const doTipo = (t) => jogos.filter((id) => t === 'todos' || JOGOS[id].tipo === t)
+    const abas = ['todos', ...Object.keys(TIPOS)].map((t) => `<button data-acao="filtrar" data-tipo="${t}" aria-pressed="${filtro === t}"><b>${TIPOS[t]?.nome || 'Todos'}</b><span>${marcas(doTipo(t))}</span></button>`).join('')
+    const grupos = Object.keys(TIPOS).filter((t) => filtro === 'todos' || filtro === t).map((t) => `
+      <h2 class="grupo">${TIPOS[t].nome}<small>${TIPOS[t].frase}</small></h2>
+      <ol class="galeria ${fechei ? 'fechada' : ''}">${doTipo(t).map(card).join('')}</ol>`).join('')
     const situacao = fechei
       ? `<b>Seu voto está guardado.</b> Falta ${n(O)} terminar de escolher.`
       : fechou ? `<b>${n(O)} já terminou.</b> Falta só você.`
@@ -91,7 +101,9 @@ export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos }) {
       <h1>${fechei ? `Esperando ${n(O)}` : 'Marque os jogos que você quer'}</h1>
       <p class="contexto">${fechei ? 'Assim que os dois terminarem, vocês combinam a lista.' : `Pode marcar vários. ${n(O)} está marcando ao mesmo tempo.`}</p>
       ${placar}
-      <ol class="galeria ${fechei ? 'fechada' : ''}">${cards}</ol>
+      <div class="ancora"></div>
+      <div class="abas" role="group" aria-label="Tipo de jogo">${abas}</div>
+      ${grupos}
       <div class="pe">
         <p class="situacao">${situacao}</p>
         ${fechei
@@ -143,4 +155,4 @@ export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos }) {
       </div>
     </section>`
 }
-export const limparVotacao = () => { vistos = null }
+export const limparVotacao = () => { vistos = null; filtro = 'todos' }

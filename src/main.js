@@ -5,7 +5,9 @@ import { medir, vigiarTela, celular } from './tela.js'
 import { TERMO } from './conteudo.js'
 import { JOGOS, jogosDoModo, gerarConteudo, anotarUsados, normalizar } from './jogos.js'
 import { TEMPO_NOVOS, TIPOS_NOVOS, REGRAS_NOVOS, fasesNovas, pontosNovos, completoNovo, acabouNovo, criarNovos } from './novos.js'
-import { apurar, telaVotacao, limparVotacao } from './votacao.js'
+import { apurar, telaVotacao, limparVotacao, filtrar } from './votacao.js'
+import { MODOS, arteModo, telaEntrada } from './entrada.js'
+import { criarPresenca } from './presenca.js'
 
 // Tempo de cada parte, em segundos
 const TEMPO = { ...TEMPO_NOVOS, termo: 25, contagem: 4, intro: 8, introjogo: 9, conhece: 30, euvoce: 30, memoria: 60, nota: 25, revela: 9, stop: 90, parou: 3, stopnota: 40, anagrama: 30, reflexo: 4, curta: 5 }
@@ -16,6 +18,7 @@ const P_PRONTO = -1 // cada um avisa que está pronto
 const P_RECOMECAR = -2 // cada um pede/topa recomeçar
 const P_NOVA_SALA = -3 // código da sala nova da revanche
 const P_EVENTO = (k) => -(10 + k) // avanço k do jogo; só um dos dois consegue gravar cada um
+const P_SAIU = -4 // { saiu: true } quando a pessoa sai da sala pelo menu, false quando volta
 const P_ESCOLHA = -5 // voto de cada um: { jogos, fechado }
 const P_TOPA = -6 // desempate: { jogo: true | false } de quem não tinha votado
 
@@ -161,6 +164,7 @@ function estado() {
   const inicio = {} // quando cada fase começou (hora do servidor)
   const prontos = { 1: false, 2: false }
   const votos = { 1: false, 2: false }
+  const saiu = { 1: false, 2: false }
   let ev = null
   let ev0 = null
   let nova = null
@@ -177,6 +181,7 @@ function estado() {
     if (r.passo >= 0) (resp[r.passo] ||= {})[r.jogador] = { ...r.valor, _em: lerData(r.criada_em) }
     else if (r.passo === P_PRONTO) prontos[r.jogador] = lista.length > 0 && r.valor?.lista === lista.join()
     else if (r.passo === P_RECOMECAR) votos[r.jogador] = r.valor?.quer ? r.valor.modo || 'menu' : false
+    else if (r.passo === P_SAIU) saiu[r.jogador] = !!r.valor?.saiu
     else if (r.passo === P_NOVA_SALA) nova = r.valor?.codigo
     else if (r.passo <= -10 && r.passo > P_PING) {
       const k = -r.passo - 10
@@ -189,7 +194,7 @@ function estado() {
     fases = montarFases(ev0.jogo)
     if (!ehTermo(ev0.jogo.tipo)) anotarUsados(ev0.jogo.conteudo)
   }
-  return { resp, inicio, prontos, votos, ev, nova, escolhas, topa, votacao, lista, fila: ev0?.fila || [], seq: ev0?.seq || [], f: ev && fases[ev.i] }
+  return { resp, inicio, prontos, votos, saiu, ev, nova, escolhas, topa, votacao, lista, fila: ev0?.fila || [], seq: ev0?.seq || [], f: ev && fases[ev.i] }
 }
 
 function completo(f, a) {
@@ -303,24 +308,39 @@ async function conectar(s) {
   marcasStop = {}
   anotadas = new Set()
   novos.limpar()
+  presenca.limpar()
+  naoEsperar = false
+  segurarAte = Date.now() + 3000
   limparVotacao()
   chaveTela = chaveBarra = ''
   canal = backend.assinar(s.codigo, {
     aoMudar: () => { if (sessao?.codigo === s.codigo) recarregar() },
-    aoLinha: (l) => { if (sessao?.codigo === s.codigo && aplicar(l)) redesenharLogo() },
+    aoLinha: (l) => {
+      if (sessao?.codigo !== s.codigo) return
+      if (l?.jogador === outro() && l.passo > -10) presenca.chegou()
+      if (aplicar(l)) redesenharLogo()
+    },
+    aoVivo: (m) => { if (sessao?.codigo === s.codigo && m?.j === outro()) presenca.chegou(m.fora) },
     aoTraco: (t) => { if (sessao?.codigo === s.codigo) novos.chegouTraco(t) },
   })
   if (!modoLocal && !offset) acertarRelogio()
   await recarregar()
+  if (sessao === s && dados?.sala && estado().saiu[eu()]) gravar(P_SAIU, { saiu: false })
+  presenca.avisar()
 }
 
 function sair() {
+  if (dados?.sala) {
+    gravar(P_SAIU, { saiu: true })
+    if (dados.sala.jogador2) localStorage.setItem('quiz-casal:ultima', JSON.stringify({ codigo: sessao.codigo, nome: nome(eu()), com: nome(outro()), modo: modo(), em: Date.now() }))
+  }
   chat.desligar()
   canal?.parar()
   canal = null
   salvarSessao(null)
   dados = null
   fases = []
+  passoInicio = ''
   history.replaceState(null, '', location.pathname)
   chaveTela = ''
   desenhar(true)
@@ -387,12 +407,52 @@ async function irParaNovaSala(codigoNovo) {
   }
 }
 
+// ------------------------------------------------------------ quem está na sala
+const presenca = criarPresenca({ canal: () => (sessao ? canal : null), eu: () => eu() })
+let naoEsperar = false // escolheu seguir jogando com o outro fora
+let segurarAte = 0 // quem acabou de voltar não passa a rodada na frente do outro
+let faltou = false
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') segurarAte = Date.now() + 3000 })
+
+// devolve true enquanto o jogo deve esperar o outro voltar
+function olharPresenca(st) {
+  const falta = dados.sala.jogador2 && !st.saiu[outro()] ? presenca.ausente() : null
+  if (!falta && !st.saiu[outro()]) naoEsperar = false
+  const jogando = st.ev && fases[st.ev.i]?.tipo !== 'final'
+  const el = app.querySelector('#presenca')
+  const chave = falta ? `${falta}${!!jogando}${naoEsperar}` : ''
+  if (el && el.dataset.chave !== chave) {
+    el.dataset.chave = chave
+    const o = esc(nome(outro()))
+    el.innerHTML = falta ? `<p role="status"><b>${falta === 'fora' ? `${o} não está com o jogo aberto.` : `${o} está sem sinal.`}</b> ${jogando ? (naoEsperar ? 'O jogo segue assim mesmo.' : 'O jogo espera a volta.') : 'Pode voltar a qualquer momento.'}</p>${jogando && !naoEsperar ? '<button class="link" data-acao="nao-esperar">Seguir sem esperar</button>' : ''}` : ''
+  }
+  return !!falta && !naoEsperar
+}
+
+function telaSaiu() {
+  const o = esc(nome(outro()))
+  return `
+    <section class="tela saiu">
+      <p class="sobretitulo">Só você está na sala</p>
+      <h1>${o} saiu da sala</h1>
+      <p class="contexto">O jogo está parado e nada se perdeu. Quando ${o} entrar de novo com este código e o mesmo apelido, vocês continuam de onde pararam.</p>
+      <div class="codigo-grande">${esc(sessao.codigo).split('').map((c) => `<span>${c}</span>`).join('')}</div>
+      <p class="espera"><span class="pulso"></span> Esperando ${o} voltar</p>
+      <div class="pe">
+        <button class="btn largo" data-acao="compartilhar" data-volta="1">Chamar de volta</button>
+        <button class="link" data-acao="sair">Sair também</button>
+      </div>
+    </section>`
+}
+
 // ------------------------------------------------------------ relógio do jogo
 function tique() {
   if (!sessao || !dados?.sala) return
   const st = estado()
   if (st.nova) return irParaNovaSala(st.nova)
   if (st.votos[1] && st.votos[1] === st.votos[2]) return irParaNovaSala(null)
+  const esperando = olharPresenca(st)
+  if (st.saiu[outro()]) { faltou = true; return }
   if (!st.ev) {
     const proximos = dados.sala.perguntas?.proximos || [] // veio de "próximo jogo": já está combinado, começa direto
     const lista = proximos.length ? proximos : st.prontos[1] && st.prontos[2] ? st.lista : []
@@ -436,6 +496,13 @@ function tique() {
   if (f.tipo === 'final') return
   const a = st.resp[st.ev.i] || {}
   const acabou = resta <= 0 || acabouCedo(f, a)
+  if (esperando) { faltou = true; if (acabou) return }
+  else if (faltou) {
+    // voltou: se o tempo da pergunta acabou na espera, ela recomeça pros dois
+    faltou = false
+    if (resta <= 0 && ehPergunta(f) && !acabouCedo(f, a)) return tentarEvento(st.ev.k + 1, st.ev.i)
+  }
+  if (acabou && resta <= 0 && Date.now() < segurarAte) return
   if (acabou) {
     // ciúme: se alguém estourou o termômetro, pula direto pro final
     const estourou = f.tipo === 'revela' && fases[f.ref]?.tipo === 'termo' && Math.max(...Object.values(termometro(st.resp, f.ref))) >= LIMITE
@@ -571,59 +638,43 @@ function faixa(quem, fazer, rotulo) {
 function cabecalho(f, st) {
   const marca = f?.rodada ? `Rodada ${f.rodada}` : f?.titulo || (fases.jogo && st?.ev ? JOGOS[fases.jogo.tipo].nome : '')
   const pts = st?.ev && f?.tipo !== 'final' ? placar(st.resp, st.ev.i).pts : null
+  if (!sessao) return passoInicio ? '<header class="topo"><a class="logo" href="#" data-acao="ir" data-ir="">Quem conhece quem<span class="ponto">.</span></a><button data-acao="ir" data-ir="" class="bt-topo">Voltar</button></header>' : ''
   const comRelogio = f && f.dur && !['contagem', 'reflexo', 'parou'].includes(f.tipo)
   const n = chat.novas()
   const cor = (j) => `<span class="pt ${j === eu() ? 'meu' : 'dele'}">${esc(nome(j))} <b>${fmt(pts[j])}</b></span>`
   return `
     <header class="topo">
-      ${marca ? `<p class="onde"><b>${esc(marca)}</b>${f?.n ? `<span>${f.n} de ${f.de}</span>` : ''}</p>` : '<a class="logo" href="#" data-acao="inicio">Quem conhece quem<span class="ponto">.</span></a>'}
+      ${marca ? `<p class="onde"><b>${esc(marca)}</b>${f?.n ? `<span>${f.n} de ${f.de}</span>` : ''}</p>` : dados?.sala?.jogador2 ? `<p class="onde da-sala">${arteModo(modo())}<b>Modo ${MODOS[modo()].nome.toLowerCase()}</b></p>` : '<a class="logo" href="#" data-acao="inicio">Quem conhece quem<span class="ponto">.</span></a>'}
       ${dados?.sala?.jogador2 ? `<div class="acoes-topo"><button data-acao="conversa" class="bt-topo">Conversa<b data-novas ${n ? '' : 'hidden'}>${n}</b></button><button data-acao="menu" class="bt-topo">Menu</button></div>` : ''}
     </header>
     ${comRelogio ? `<div class="relogio ${ehPergunta(f) ? 'pergunta' : ''}" style="--p:1"><i></i><b></b></div>` : ''}
-    ${pts ? `<div class="placar-mini">${cor(1)}${cor(2)}</div>` : ''}`
+    ${pts ? `<div class="placar-mini">${cor(1)}${cor(2)}<span class="selo-modo">${MODOS[modo()].nome}</span></div>` : ''}`
 }
 
-function telaInicio() {
-  const cod = new URLSearchParams(location.search).get('sala') || ''
-  const apelido = esc(localStorage.getItem('quiz-casal:nome') || '')
-  return `
-    <section class="tela inicio">
-      <h1>Quem conhece <em>quem</em>?</h1>
-      <p class="lead">${jogosDoModo('casal').length} jogos pra duas pessoas, cada uma no seu celular, ao vivo.</p>
-      <div class="colunas">
-        <form class="bloco" data-form="criar" ${cod ? 'hidden' : ''}>
-          <h2>Criar uma sala</h2>
-          <fieldset class="modos"><legend>Quem vai jogar?</legend>
-            <label><input type="radio" name="modo" value="casal" checked><span><b>Casal</b><small>Com ciúme e romance</small></span></label>
-            <label><input type="radio" name="modo" value="amigos"><span><b>Amigos</b><small>Com treta e zoeira</small></span></label>
-          </fieldset>
-          <label>Seu apelido<input name="nome" maxlength="30" autocomplete="nickname" value="${apelido}" required></label>
-          <button class="btn largo">Criar sala</button>
-        </form>
-        <form class="bloco" data-form="entrar">
-          <h2>${cod ? 'Entrar na sala' : 'Já tenho um código'}</h2>
-          <label>Código<input name="codigo" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="LUA7" value="${esc(cod)}" required class="codigo-input"></label>
-          <label>Seu apelido<input name="nome" maxlength="30" autocomplete="nickname" value="${apelido}" required></label>
-          <button class="btn largo ${cod ? '' : 'fantasma'}">Entrar</button>
-          ${cod ? '<a href="#" class="link" data-acao="ver-criar">Prefiro criar uma sala nova</a>' : ''}
-        </form>
-      </div>
-      <p class="erro" role="alert"></p>
-      ${modoLocal ? '<p class="aviso">Modo de teste: sem Supabase configurado, a partida só funciona entre abas deste navegador. Abra outra aba para o segundo jogador.</p>' : ''}
-    </section>`
+let passoInicio = new URLSearchParams(location.search).get('sala') ? 'entrar' : ''
+const lerUltima = () => { try { const u = JSON.parse(localStorage.getItem('quiz-casal:ultima')); return u && Date.now() - u.em < 12 * 3600e3 ? u : null } catch { return null } }
+const convite = () => { const p = new URLSearchParams(location.search), m = p.get('modo'); return { cod: p.get('sala') || '', modoConvite: MODOS[m] ? m : '' } }
+const telaInicio = () => telaEntrada(passoInicio, { esc, ...convite(), apelido: localStorage.getItem('quiz-casal:nome') || '', ultima: lerUltima(), modoLocal })
+
+// cada modo tem as próprias cores, da entrada até o fim
+function vestir() {
+  const m = sessao ? modo() : MODOS[passoInicio] ? passoInicio : (passoInicio && convite().modoConvite) || 'casal'
+  if (sessao && !dados?.sala) return
+  if (document.documentElement.dataset.modo === m) return
+  document.documentElement.dataset.modo = m
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--papel').trim()
 }
 
 function telaEspera() {
   if (dados.sala.perguntas?.chat) return '<section class="tela"><p class="espera"><span class="pulso"></span> Preparando o próximo</p></section>'
-  const link = `${location.origin}${location.pathname}?sala=${sessao.codigo}`
   return `
     <section class="tela">
-      <p class="sobretitulo">Sala criada · modo ${modo() === 'amigos' ? 'amigos' : 'casal'}</p>
+      <p class="selo-sala">${arteModo(modo())}<span>Sala de <b>${MODOS[modo()].nome.toLowerCase()}</b></span></p>
       <h1>Mande este código pra quem vai jogar com você</h1>
       <div class="codigo-grande">${esc(sessao.codigo).split('').map((c) => `<span>${c}</span>`).join('')}</div>
       <p class="espera"><span class="pulso"></span> Esperando a outra pessoa entrar</p>
       <div class="pe">
-        <button class="btn largo" data-acao="compartilhar" data-link="${esc(link)}">Enviar convite</button>
+        <button class="btn largo" data-acao="compartilhar">Enviar convite</button>
         <button class="link" data-acao="sair">Cancelar</button>
       </div>
     </section>`
@@ -1125,9 +1176,16 @@ folha.addEventListener('click', (ev) => {
   }
 })
 // o botão voltar do celular fecha a conversa ou abre o menu, em vez de sair do jogo
+function irNoInicio(passo) {
+  if (!passo && history.state?.ir) return history.back()
+  passoInicio = passo
+  history.pushState({ ir: passo }, '', passo === 'entrar' ? location.href : location.pathname)
+  desenhar(true)
+  app.querySelector('main input:not([type=hidden])')?.focus()
+}
 function segurarVolta() { if (sessao && !history.state?.jogo) history.pushState({ jogo: 1 }, '', location.href) }
 addEventListener('popstate', () => {
-  if (!sessao) return
+  if (!sessao) { passoInicio = history.state?.ir || ''; return desenhar(true) }
   history.pushState({ jogo: 1 }, '', location.href)
   if (folha.open) folha.close()
   else if (chat.aberto()) chat.abrir(false)
@@ -1138,11 +1196,12 @@ addEventListener('popstate', () => {
 // muda quando chega uma resposta atrasada, pro resultado se corrigir sozinho
 const assinatura = (a) => [1, 2].map((j) => (a?.[j] ? `${a[j]._v || 1}` : '')).join('/')
 function decidirTela() {
-  if (!sessao) return ['inicio', null, telaInicio]
+  if (!sessao) return ['inicio' + passoInicio, null, telaInicio]
   if (!dados) return ['carregando', null, () => '<section class="tela"><p class="espera"><span class="pulso"></span> Abrindo a sala</p></section>']
   if (!dados.sala) return ['sumiu', null, telaSalaSumiu]
   if (!dados.sala.jogador2) return ['espera', null, telaEspera]
   const st = estado()
+  if (st.saiu[outro()] && !st.nova) return ['saiu', null, telaSaiu]
   if (!st.ev) return [`pronto${st.votacao.etapa}|${JSON.stringify([st.escolhas, st.topa, st.prontos])}`, null, () => telaPronto(st)]
   const i = st.ev.i
   const f = fases[i]
@@ -1177,14 +1236,15 @@ let anotadas = new Set() // cartas do termômetro que já apareceram de verdade
 function desenhar(forcar = false) {
   const [chave, f, fn] = decidirTela()
   const st = dados?.sala ? estado() : null
-  const [cb, htmlBarra] = st ? barra(st, f?.tipo === 'final') : ['', '']
+  vestir()
+  const [cb, htmlBarra] = st && chave !== 'saiu' ? barra(st, f?.tipo === 'final') : ['', '']
   if (forcar || chave !== chaveTela) {
     // o que vem depois da barra vertical na chave atualiza a tela sem pular pro topo nem animar de novo
     const mudouTela = chave.split('|')[0] !== chaveTela.split('|')[0]
     const rolagem = app.querySelector('main')?.scrollTop || 0, rolagemPagina = scrollY
     chaveTela = chave
     rascunho = mudouTela ? {} : rascunho
-    app.innerHTML = cabecalho(f, st) + `<main class="${mudouTela ? '' : 'parado'}">${fn()}</main><div id="barra"></div>`
+    app.innerHTML = cabecalho(f, st) + `<div id="presenca"></div><main class="${mudouTela ? '' : 'parado'}">${fn()}</main><div id="barra"></div>`
     chaveBarra = ''
     if (mudouTela) scrollTo(0, 0)
     else { app.querySelector('main').scrollTop = rolagem; scrollTo(0, rolagemPagina) }
@@ -1283,6 +1343,17 @@ app.addEventListener('click', async (ev) => {
     if (campo === 'termo') return enviar({ v })
   }
   if (acao === 'pronto') return gravar(P_PRONTO, { lista: estado().lista.join() })
+  if (acao === 'ir') return irNoInicio(el.dataset.ir)
+  if (acao === 'filtrar') { filtrar(el.dataset.tipo); desenhar(true); return app.querySelector('.ancora')?.scrollIntoView({ block: 'start' }) }
+  if (acao === 'nao-esperar') { naoEsperar = true; return tique() }
+  if (acao === 'voltar-sala') {
+    const u = lerUltima()
+    if (!u) return desenhar(true)
+    el.disabled = true
+    try { await conectar({ ...(await backend.entrarSala(u.codigo, u.nome)), nome: u.nome }) }
+    catch (e) { localStorage.removeItem('quiz-casal:ultima'); desenhar(true); mostrarErro(e.message) }
+    return
+  }
   if (acao === 'conversa') return chat.abrir(!chat.aberto())
   if (acao === 'menu') return abrirMenu()
   if (acao === 'escolher' || acao === 'fechar-voto' || acao === 'reabrir-voto') {
@@ -1323,10 +1394,9 @@ app.addEventListener('click', async (ev) => {
   if (acao === 'recomecar-nao') return votar(false)
   if (acao === 'sair') return sair()
   if (acao === 'inicio') { if (!sessao) return desenhar(true); if (dados?.sala?.jogador2) return abrirMenu(); return sair() }
-  if (acao === 'ver-criar') { app.querySelector('[data-form="criar"]').hidden = false; el.remove(); return }
   if (acao === 'compartilhar') {
-    const link = el.dataset.link
-    const texto = `Bora jogar? Entra com o código ${sessao.codigo}: ${link}`
+    const link = `${location.origin}${location.pathname}?sala=${sessao.codigo}&modo=${modo()}`
+    const texto = el.dataset.volta ? `Volta pro jogo! O código é ${sessao.codigo}: ${link}` : `Bora jogar ${MODOS[modo()].com}? Entra com o código ${sessao.codigo}: ${link}`
     if (navigator.share) { try { await navigator.share({ text: texto }) } catch {} return }
     try { await navigator.clipboard.writeText(texto); el.textContent = 'Convite copiado' } catch { prompt('Copia e manda:', texto) }
   }
