@@ -2,6 +2,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { readdirSync, readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { createServer } from 'node:http'
 import { chromium } from 'playwright-core'
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -17,7 +18,8 @@ const captura = (n) => {
 mkdirSync('capturas', { recursive: true })
 
 const pasta = process.argv[2]
-execFileSync(join(pasta, readdirSync(pasta).find((f) => f.endsWith('.exe'))), ['/S'])
+const arquivo = (fim) => join(pasta, readdirSync(pasta).find((f) => f.endsWith(fim)))
+execFileSync(arquivo('1.1.0_x64-setup.exe'), ['/S'])
 const destino = join(process.env.LOCALAPPDATA, 'Cisco Voice')
 const exe = join(destino, 'cisco-voice.exe')
 ok('instalou sem pedir administrador', existsSync(exe), readdirSync(destino).join(', '))
@@ -94,7 +96,32 @@ ok('abrir de novo traz a mesma janela', visivel())
 captura('3-reaberto')
 console.log('      memória privada com a janela aberta:', mb(), 'MB')
 ok('sem erro no console', !erros.filter((e) => !/teste\.supabase\.co|ERR_NAME/.test(e)).length, erros.join('\n'))
+
+// Atualização de verdade: acha a versão nova, baixa, confere a assinatura, instala e abre de novo
+const versao = () => ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`)
+let assinatura = readFileSync(arquivo('1.1.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
+const servidor = createServer((q, r) => {
+  if (q.url === '/versao.json') return r.end(JSON.stringify({ version: '9.9.9', platforms: { 'windows-x86_64': { url: 'http://127.0.0.1:8787/novo.exe', signature: assinatura } } }))
+  r.end(readFileSync(arquivo('9.9.9_x64-setup.exe')))
+}).listen(8787, '127.0.0.1')
+const atualizar = () => p.evaluate(async () => {
+  const I = window.__TAURI_INTERNALS__
+  const nova = await I.invoke('plugin:updater|check', {})
+  if (!nova) return 'nada novo'
+  return I.invoke('plugin:updater|download_and_install', { rid: nova.rid, onEvent: '__CHANNEL__:' + I.transformCallback(() => {}) }).then(() => 'instalou', (e) => 'erro: ' + e)
+}).catch((e) => 'fechou: ' + e.message.split('\n')[0])
+const recusa = await atualizar()
+ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.1.0'), recusa)
+assinatura = readFileSync(arquivo('9.9.9_x64-setup.exe.sig'), 'utf8')
+console.log('      atualizar:', await atualizar())
+const processos = () => ps("(Get-Process cisco-voice -ErrorAction SilentlyContinue | ForEach-Object Id) -join ','")
+for (let i = 0; i < 60 && !(versao().startsWith('9.9.9') && processos() && proc.exitCode !== null); i++) await espera(500)
+ok('instalou a versão nova', versao().startsWith('9.9.9'), versao())
+ok('abriu de novo sozinho', processos() && proc.exitCode !== null, processos())
+await espera(3000)
+captura('4-atualizado')
+servidor.close()
 console.log(falhas ? falhas + ' falhas' : 'tudo certo')
 await nav.close().catch(() => {})
-proc.kill()
+ps("Stop-Process -Name cisco-voice -Force -ErrorAction SilentlyContinue")
 process.exit(falhas ? 1 : 0)

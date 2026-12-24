@@ -3,6 +3,8 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { register, unregisterAll } from '@tauri-apps/plugin-global-shortcut'
 import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart'
+import { check } from '@tauri-apps/plugin-updater'
+import { getVersion } from '@tauri-apps/api/app'
 
 export const noApp = isTauri()
 
@@ -25,3 +27,7 @@ export async function atalhosGlobais(mapa) {
   }
   return recusados
 }
+
+// Versão nova publicada? Baixar e instalar fecha o programa e abre de novo sozinho.
+export const versaoAtual = () => (noApp ? getVersion() : Promise.resolve('de teste'))
+export const procurarAtualizacao = () => (noApp ? check() : Promise.resolve(null))

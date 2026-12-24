@@ -111,6 +111,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| abrir(app)))
         .plugin(tauri_plugin_autostart::Builder::new().args([ESCONDIDO]).build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![mostrar_janela, mostrar_aviso, fechar_aviso])
         .setup(|app| {

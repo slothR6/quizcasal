@@ -2,7 +2,7 @@
 import * as nuvem from './nuvem.js'
 import { $, $$, esc, ler, gravar, svg, toast } from './util.js'
 import { TEMAS, FONTES, PADROES, MOLDURAS, EFEITOS, aplicarTema, normalizarTema, normalizarVisual, cartaoPerfil, prepararImagem } from './visual.js'
-import { noApp, abreComWindows, setAbreComWindows } from './nativo.js'
+import { noApp, abreComWindows, setAbreComWindows, versaoAtual } from './nativo.js'
 
 const opcoes = (mapa, atual) => Object.entries(mapa).map(([k, v]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${v.nome ?? v}</option>`).join('')
 const campoCor = (nome, rotulo, valor) => `<label class="cor">${rotulo}<input type="color" name="${nome}" value="${valor}"></label>`
@@ -304,7 +304,8 @@ export function abrirAjustes(abaInicial, ctx) {
       <fieldset><legend>Conta</legend>
         <form id="fs" class="linha"><label>Nova senha<input type="password" id="senha" autocomplete="new-password"></label><button class="bt">Trocar senha</button></form>
         <button class="bt" id="sair">Sair da conta</button>
-      </fieldset>`
+      </fieldset>
+      <p class="dica">Versão ${esc(await versaoAtual())}. Quando sair uma nova, aparece um botão para atualizar.</p>`
     $('#auto', el).onchange = async (e) => {
       try {
         await setAbreComWindows(e.target.checked)

@@ -35,7 +35,7 @@ export async function entrar(email, senha) {
 export async function criarConta({ email, senha, nome, usuario }) {
   const { data: situacao, error: e1 } = await sb.rpc('cv_cadastro_situacao', { p_usuario: usuario })
   if (e1) falha('Sem conexão com o servidor. Confira a internet e tente de novo.')
-  if (situacao === 'cheio') falha('As contas deste Cisco Voice já foram criadas. Use "Já tenho conta".')
+  if (situacao === 'cheio') falha('O Cisco Voice chegou no limite de contas por enquanto. Fale com quem te convidou.')
   if (situacao === 'usado') falha('Esse nome de usuário já está em uso. Escolha outro.')
   const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: { nome, usuario } } })
   if (error) {
@@ -54,11 +54,25 @@ export async function trocarSenha(senha) {
   if (error) falha(error.code === 'same_password' ? 'Essa já é a sua senha atual.' : 'Não deu para trocar a senha: ' + error.message)
 }
 
-export async function perfis() {
-  const { data, error } = await sb.from('cv_perfis').select('*').order('nome')
-  if (error) falha('Não consegui carregar os perfis.')
+// Eu, os amigos e os pedidos. laco: 'amigo' | 'recebido' (falta eu aceitar) | 'enviado' (falta a pessoa)
+export async function pessoas(eu) {
+  const [p, a] = await Promise.all([sb.from('cv_perfis').select('*').order('nome'), sb.from('cv_amizades').select('*')])
+  if (p.error || a.error) falha('Não consegui carregar os seus amigos.')
+  const laco = new Map(a.data.map((m) => [m.a === eu ? m.b : m.a, m.aceita ? 'amigo' : m.pediu === eu ? 'enviado' : 'recebido']))
+  return p.data.map((x) => ({ ...x, laco: x.id === eu ? 'eu' : laco.get(x.id) })).filter((x) => x.laco)
+}
+
+export async function pedirAmizade(usuario) {
+  const { data, error } = await sb.rpc('cv_pedir_amizade', { p_quem: usuario })
+  if (error) falha('Não consegui enviar o pedido. Confira a internet e tente de novo.')
   return data
 }
+const mudarAmizade = (funcao) => async (id) => {
+  const { error } = await sb.rpc(funcao, { p_outro: id })
+  if (error) falha('Não deu certo agora. Confira a internet e tente de novo.')
+}
+export const aceitarAmizade = mudarAmizade('cv_aceitar_amizade')
+export const removerAmizade = mudarAmizade('cv_remover_amizade')
 
 export async function salvarPerfil(id, dados) {
   const { data, error } = await sb.from('cv_perfis').update({ ...dados, atualizado: new Date().toISOString() }).eq('id', id).select().single()
@@ -87,38 +101,79 @@ export async function enviarArquivo(id, tipo, blob) {
 }
 export const apagarArquivo = (caminho) => caminho && sb.storage.from('cv-perfis').remove([caminho]).catch(() => {})
 
-// ---------------------------------------------------------------- canal geral
-export function canalGeral(eu, { onOnline, onMsg, onLigado }) {
+// ---------------------------------------------------------------- canais ao vivo
+// O nome do canal dos dois é igual para os dois lados
+export const par = (x, y) => [x, y].sort().join('-')
+
+// Canal que se refaz sozinho quando a internet cai
+function canalVivo(topico, { chave, onOnline, onMsg, onLigado }) {
   let canal = null
   let morto = false
   let espera = null
   const abrir = async () => {
     await sb.realtime.setAuth()
     if (morto) return
-    const c = (canal = sb.channel('cv-geral', { config: { private: true, broadcast: { self: false }, presence: { key: eu } } }))
-    c.on('presence', { event: 'sync' }, () => onOnline(new Set(Object.keys(c.presenceState()))))
-      .on('broadcast', { event: 'm' }, ({ payload }) => onMsg(payload))
-      .subscribe((s) => {
-        if (morto || c !== canal) return
-        onLigado(s === 'SUBSCRIBED')
-        if (s === 'SUBSCRIBED') c.track({ em: Date.now() })
-        if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') {
-          clearTimeout(espera)
-          espera = setTimeout(async () => {
-            canal = null
-            await sb.removeChannel(c)
-            if (!morto) abrir()
-          }, 4000)
-        }
-      })
+    const c = (canal = sb.channel(topico, { config: { private: true, broadcast: { self: false }, presence: { key: chave ?? '' } } }))
+    if (onOnline) c.on('presence', { event: 'sync' }, () => onOnline(Object.keys(c.presenceState())))
+    c.on('broadcast', { event: 'm' }, ({ payload }) => onMsg(payload)).subscribe((s) => {
+      if (morto || c !== canal) return
+      onLigado?.(s === 'SUBSCRIBED')
+      if (s === 'SUBSCRIBED') {
+        if (onOnline) c.track({ em: Date.now() })
+        return
+      }
+      onOnline?.([])
+      clearTimeout(espera)
+      espera = setTimeout(async () => {
+        canal = null
+        await sb.removeChannel(c)
+        if (!morto) abrir()
+      }, 4000)
+    })
   }
   abrir()
   return {
-    enviar: (m) => canal?.send({ type: 'broadcast', event: 'm', payload: { ...m, de: eu } }),
+    enviar: (payload) => canal?.send({ type: 'broadcast', event: 'm', payload }),
     sair() {
       morto = true
       clearTimeout(espera)
       if (canal) sb.removeChannel(canal)
+    },
+  }
+}
+
+// Um canal só meu, para avisos de amizade, e um com cada amigo, para presença e toques
+export function conectar(eu, { onOnline, onMsg, onLigado, onAmizades }) {
+  const online = new Set()
+  const amigos = new Map()
+  const meu = canalVivo('cv-u-' + eu, { onMsg: onAmizades, onLigado })
+  return {
+    sincronizar(ids) {
+      for (const [id, c] of amigos) {
+        if (ids.includes(id)) continue
+        c.sair()
+        amigos.delete(id)
+        online.delete(id)
+      }
+      for (const id of ids) {
+        if (amigos.has(id)) continue
+        amigos.set(id, canalVivo('cv-par-' + par(eu, id), {
+          chave: eu,
+          onOnline(chaves) {
+            const antes = online.has(id)
+            if (chaves.includes(id)) online.add(id)
+            else online.delete(id)
+            if (antes !== online.has(id)) onOnline(online)
+          },
+          onMsg: (m) => (m.de === id || m.de === eu) && onMsg(m),
+        }))
+      }
+    },
+    enviar: (m) => amigos.get(m.para)?.enviar({ ...m, de: eu }),
+    enviarATodos: (m) => amigos.forEach((c, id) => c.enviar({ ...m, de: eu, para: id })),
+    sair() {
+      meu.sair()
+      amigos.forEach((c) => c.sair())
     },
   }
 }

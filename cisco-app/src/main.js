@@ -8,7 +8,8 @@ import { aplicarTema, cartaoPerfil, avatar, normalizarVisual, nomeEnfeitado } fr
 import { criarLigacao } from './ligacao.js'
 import { abrirSala } from './sala.js'
 import { abrirAjustes } from './ajustes.js'
-import { aoResponderAviso, atalhosGlobais, mostrarJanela } from './nativo.js'
+import { bip } from './toque.js'
+import { aoResponderAviso, atalhosGlobais, mostrarJanela, procurarAtualizacao } from './nativo.js'
 
 const app = $('#app')
 aplicarTema(ler('tema', { base: 'noite' }))
@@ -22,7 +23,7 @@ function telaConta(modo = ler('jaEntrou', false) ? 'entrar' : 'criar') {
     <main class="conta">
       <form id="f" novalidate>
         <div class="marca">${logo}<h1>Cisco Voice</h1></div>
-        <p class="sub">${criar ? 'Crie sua conta. É uma para cada um.' : 'Entre na sua conta.'}</p>
+        <p class="sub">${criar ? 'Crie sua conta. Seus amigos te acham pelo nome de usuário.' : 'Entre na sua conta.'}</p>
         ${criar ? `
         <label>Nome que aparece<input name="nome" maxlength="32" autocomplete="nickname"></label>
         <label>Nome de usuário<input name="usuario" maxlength="20" autocomplete="username" spellcheck="false" placeholder="letras, números, ponto ou _"></label>` : ''}
@@ -62,7 +63,7 @@ function telaConta(modo = ler('jaEntrou', false) ? 'entrar' : 'criar') {
 
 // ------------------------------------------------------------------ tela principal
 async function telaPrincipal(meuId) {
-  let lista = await nuvem.perfis()
+  let lista = await nuvem.pessoas(meuId)
   const temaSalvo = await nuvem.lerTema(meuId)
   if (temaSalvo) {
     gravar('tema', temaSalvo)
@@ -74,7 +75,7 @@ async function telaPrincipal(meuId) {
   let escolhido = ler('escolhido', null)
 
   const eu = () => lista.find((p) => p.id === meuId)
-  const outros = () => lista.filter((p) => p.id !== meuId)
+  const com = (laco) => lista.filter((p) => p.laco === laco)
   const achar = (id) => lista.find((p) => p.id === id)
   const nomeDe = (id) => achar(id)?.nome ?? 'Alguém'
 
@@ -82,7 +83,9 @@ async function telaPrincipal(meuId) {
     <div class="casa">
       <aside>
         <div class="marca">${logo}<b>Cisco Voice</b></div>
-        <nav id="pessoas" aria-label="Pessoas"></nav>
+        <button class="bt" id="btAdicionar">${svg('mais')} Adicionar amigo</button>
+        <nav id="pessoas" aria-label="Amigos"></nav>
+        <div id="atualiza"></div>
         <div class="eu">
           <button id="btEu" title="Editar meu perfil"></button>
           <button class="ctl" id="btAjustes" aria-label="Ajustes" title="Ajustes">${svg('ajustes')}</button>
@@ -94,41 +97,122 @@ async function telaPrincipal(meuId) {
 
   // ---- desenho
   function pintarLado() {
+    const recebidos = com('recebido')
+    const enviados = com('enviado')
+    const pedido = (p, botoes) => `<div class="pedido">${avatar(p, { tamanho: 'p' })}<span class="txt">${nomeEnfeitado(p)}<small>@${esc(p.usuario)}</small></span>${botoes}</div>`
     $('#pessoas').innerHTML =
-      outros()
+      (recebidos.length ? `<h3>Querem ser seus amigos</h3>${recebidos.map((p) => pedido(p, `
+          <button class="ctl mini sim" data-aceita="${esc(p.id)}" aria-label="Aceitar ${esc(p.nome)}" title="Aceitar">${svg('certo')}</button>
+          <button class="ctl mini" data-remove="${esc(p.id)}" aria-label="Recusar ${esc(p.nome)}" title="Recusar">${svg('fechar')}</button>`)).join('')}` : '') +
+      (com('amigo').length ? '<h3>Amigos</h3>' : '') +
+      com('amigo')
         .map((p) => `<button data-id="${esc(p.id)}" class="${p.id === escolhido ? 'aqui' : ''}">
           <span class="com-ponto">${avatar(p, { tamanho: 'p' })}<i class="ponto ${online.has(p.id) ? 'on' : ''}"></i></span>
           <span class="txt">${nomeEnfeitado(p)}<small>${esc(p.frase || (online.has(p.id) ? 'Online' : 'Offline'))}</small></span></button>`)
-        .join('') || '<p class="dica">Ninguém por aqui ainda.</p>'
-    $$('#pessoas button').forEach((b) => (b.onclick = () => {
+        .join('') +
+      (enviados.length ? `<h3>Pedidos enviados</h3>${enviados.map((p) => pedido(p, `
+          <button class="ctl mini" data-remove="${esc(p.id)}" aria-label="Cancelar pedido para ${esc(p.nome)}" title="Cancelar pedido">${svg('fechar')}</button>`)).join('')}` : '')
+    $$('[data-id]', $('#pessoas')).forEach((b) => (b.onclick = () => {
       escolhido = b.dataset.id
       gravar('escolhido', escolhido)
       pintarLado()
       pintarCentro()
     }))
-    $('#btEu').innerHTML = `${avatar(eu(), { tamanho: 'p' })}<span class="txt">${nomeEnfeitado(eu())}<small>${ligado ? 'Online' : 'Conectando'}</small></span>`
+    const mudar = (sel, chave, f) => $$(sel, $('#pessoas')).forEach((b) => (b.onclick = () => {
+      b.disabled = true
+      if (f === nuvem.aceitarAmizade) escolhido = b.dataset[chave]
+      amizade(() => f(b.dataset[chave]))
+    }))
+    mudar('[data-aceita]', 'aceita', nuvem.aceitarAmizade)
+    mudar('[data-remove]', 'remove', nuvem.removerAmizade)
+    $('#btEu').innerHTML = `${avatar(eu(), { tamanho: 'p' })}<span class="txt">${nomeEnfeitado(eu())}<small>${ligado ? '@' + esc(eu().usuario) : 'Conectando'}</small></span>`
   }
 
   function pintarCentro() {
     if (sala) return
-    const p = achar(escolhido) ?? outros()[0]
-    if (!p || p.id === meuId) {
-      $('#centro').innerHTML = `<div class="sozinho"><h2>Falta a outra pessoa</h2>
-        <p>Quando ela instalar o Cisco Voice e criar a conta, aparece aqui para você ligar.</p>
-        <button class="bt" id="meuPerfil">Montar meu perfil enquanto isso</button></div>`
+    const p = com('amigo').find((x) => x.id === escolhido) ?? com('amigo')[0]
+    if (!p) {
+      const espera = com('recebido').length ? 'Você tem um pedido de amizade esperando ali do lado.' : com('enviado').length ? 'Pedido enviado. Quando a pessoa aceitar, ela aparece aqui para você ligar.' : 'Adicione alguém pelo nome de usuário, ou passe o seu para te adicionarem.'
+      $('#centro').innerHTML = `<div class="sozinho"><h2>Sua lista de amigos está vazia</h2>
+        <p>${espera}</p>
+        <p class="meu-arroba">Seu usuário é <b>@${esc(eu().usuario)}</b></p>
+        <div class="linha"><button class="bt cheio" id="add2">Adicionar amigo</button><button class="bt" id="meuPerfil">Montar meu perfil</button></div></div>`
+      $('#add2').onclick = adicionar
       $('#meuPerfil').onclick = () => ajustes('perfil')
       return
     }
     escolhido = p.id
     $('#centro').innerHTML = `<div class="perfil-centro">${cartaoPerfil(p, {
       online: online.has(p.id),
-      rodape: `<button class="bt cheio ligar" id="ligar">${svg('ligar')} Ligar</button>`,
+      rodape: `<button class="bt cheio ligar" id="ligar">${svg('ligar')} Ligar</button><button class="bt texto" id="desfazer">Desfazer amizade</button>`,
     })}</div>`
     $('#ligar').onclick = () => {
       if (!ligado) return toast('Sem conexão com o servidor agora. Já estou tentando de novo.')
       ligacao.ligar(p.id)
     }
+    $('#desfazer').onclick = () => {
+      if (confirm(`Desfazer a amizade com ${p.nome}? Vocês deixam de se ver e de se ligar.`)) amizade(() => nuvem.removerAmizade(p.id))
+    }
   }
+
+  // ---- amizades
+  async function amizade(f) {
+    try {
+      await f()
+    } catch (e) {
+      toast(e.message)
+    }
+    recarregar()
+  }
+
+  function adicionar() {
+    const d = document.createElement('dialog')
+    d.className = 'adicionar'
+    d.innerHTML = `<form novalidate>
+      <h2>Adicionar amigo</h2>
+      <label>Nome de usuário da pessoa<input name="quem" maxlength="21" spellcheck="false" autocomplete="off" placeholder="@usuario"></label>
+      <p class="erro" role="alert"></p>
+      <div class="linha"><button class="bt cheio">Enviar pedido</button><button type="button" class="bt texto" id="nada">Fechar</button></div>
+      <p class="dica">O seu é <b>@${esc(eu().usuario)}</b>. <button type="button" class="copia" id="copia">Copiar</button></p>
+    </form>`
+    document.body.append(d)
+    d.onclose = () => d.remove()
+    $('#nada', d).onclick = () => d.close()
+    $('#copia', d).onclick = async () => {
+      await navigator.clipboard.writeText('@' + eu().usuario).catch(() => {})
+      $('#copia', d).textContent = 'Copiado'
+    }
+    $('form', d).onsubmit = async (e) => {
+      e.preventDefault()
+      const quem = e.target.quem.value.trim().toLowerCase()
+      const erro = (t) => ($('.erro', d).textContent = t)
+      if (!/^@?[a-z0-9_.]{2,20}$/.test(quem)) return erro('Escreva o nome de usuário, como @pedro.')
+      const bt = $('.cheio', d)
+      bt.disabled = true
+      try {
+        const r = await nuvem.pedirAmizade(quem)
+        const nome = '@' + quem.replace('@', '')
+        const recusa = {
+          nao_existe: `Não achei ${nome}. Confira se está escrito igual.`,
+          voce: 'Esse é o seu próprio usuário.',
+          ja_pedido: `Você já pediu para ${nome}. Falta a pessoa aceitar.`,
+          ja_amigos: `Você e ${nome} já são amigos.`,
+          muitos: 'Você tem muitos pedidos sem resposta. Cancele algum antes de enviar outro.',
+        }[r]
+        if (recusa) erro(recusa)
+        else {
+          d.close()
+          toast(r === 'amigos' ? `Você e ${nome} agora são amigos.` : `Pedido enviado para ${nome}.`)
+          recarregar()
+        }
+      } catch (err) {
+        erro(err.message)
+      }
+      bt.disabled = false
+    }
+    d.showModal()
+  }
+  $('#btAdicionar').onclick = adicionar
 
   function pintarChamada(l) {
     const el = $('#chamada')
@@ -164,7 +248,7 @@ async function telaPrincipal(meuId) {
       pintarChamada(l)
       if (l?.fase === 'call' && !sala) {
         sala = abrirSala($('#centro'), {
-          idCall: l.id,
+          canalDaCall: `cv-call-${nuvem.par(meuId, l.com)}-${l.id}`,
           eu: eu(),
           outro: achar(l.com),
           aoSumir: ligacao.encerrar,
@@ -179,18 +263,32 @@ async function telaPrincipal(meuId) {
     },
   })
 
-  const canal = nuvem.canalGeral(meuId, {
+  const canal = nuvem.conectar(meuId, {
     onOnline(s) {
       online = s
-      // Conta nova que acabou de entrar: busca o perfil dela
-      if ([...s].some((id) => !achar(id))) recarregar()
       pintarLado()
       pintarCentro()
     },
     onLigado(v) {
-      if (v && !ligado) recarregar()
+      const voltou = v && !ligado
       ligado = v
-      pintarLado()
+      if (voltou) recarregar()
+      else pintarLado()
+    },
+    async onAmizades(m) {
+      const antes = new Map(lista.map((p) => [p.id, p.laco]))
+      await recarregar()
+      if (m.por === meuId) return
+      for (const p of lista) {
+        if (p.laco === 'recebido' && !antes.has(p.id)) {
+          bip(true)
+          toast(`${p.nome} quer ser seu amigo.`, 8000)
+        }
+        if (p.laco === 'amigo' && antes.get(p.id) === 'enviado') {
+          bip(true)
+          toast(`${p.nome} aceitou o seu pedido.`, 8000)
+        }
+      }
     },
     onMsg(m) {
       if (m.tipo === 'perfil') return recarregar()
@@ -199,7 +297,10 @@ async function telaPrincipal(meuId) {
   })
 
   async function recarregar() {
-    lista = await nuvem.perfis().catch(() => lista)
+    lista = await nuvem.pessoas(meuId).catch(() => lista)
+    const amigos = com('amigo').map((p) => p.id)
+    if (ligacao.atual && !amigos.includes(ligacao.atual.com)) ligacao.encerrar()
+    canal.sincronizar(amigos)
     pintarLado()
     pintarCentro()
   }
@@ -225,9 +326,9 @@ async function telaPrincipal(meuId) {
       sala: () => sala,
       ligarAtalhos,
       aoSalvarPerfil(p) {
-        lista = lista.map((x) => (x.id === p.id ? p : x))
+        lista = lista.map((x) => (x.id === p.id ? { ...p, laco: 'eu' } : x))
         pintarLado()
-        canal.enviar({ tipo: 'perfil' })
+        canal.enviarATodos({ tipo: 'perfil' })
       },
       async sairDaConta() {
         ligacao.encerrar()
@@ -238,9 +339,32 @@ async function telaPrincipal(meuId) {
       },
     })
   }
+  // ---- versão nova: oferece, sem interromper ligação
+  let atualizacao = null
+  async function verAtualizacao() {
+    atualizacao ??= await procurarAtualizacao().catch(() => null)
+    if (!atualizacao || $('#btAtualizar')) return
+    $('#atualiza').innerHTML = `<button class="bt cheio" id="btAtualizar">Atualizar para a ${esc(atualizacao.version)}</button>`
+    $('#btAtualizar').onclick = async (e) => {
+      if (ligacao.atual) return toast('Termine a ligação antes de atualizar.')
+      e.target.disabled = true
+      e.target.textContent = 'Baixando'
+      try {
+        await atualizacao.downloadAndInstall()
+      } catch {
+        e.target.disabled = false
+        e.target.textContent = 'Tentar atualizar de novo'
+        toast('Não consegui baixar a atualização. Confira a internet.')
+      }
+    }
+  }
+  verAtualizacao()
+  setInterval(verAtualizacao, 4 * 60 * 60 * 1000)
+
   $('#btEu').onclick = () => ajustes('perfil')
   $('#btAjustes').onclick = () => ajustes('tema')
 
+  canal.sincronizar(com('amigo').map((p) => p.id))
   pintarLado()
   pintarCentro()
 }

@@ -59,10 +59,19 @@ input[type='range'] { width: 100%; accent-color: var(--destaque); }
 
 /* ---------------------------------------------------------------- casa */
 .casa { height: 100%; display: grid; grid-template-columns: 264px 1fr; }
-aside { background: var(--painel); display: grid; grid-template-rows: auto 1fr auto; padding: 18px 12px 12px; gap: 18px; min-height: 0; }
+aside { background: var(--painel); display: grid; grid-template-rows: auto auto 1fr auto auto; padding: 18px 12px 12px; gap: 14px; min-height: 0; }
 aside .marca { padding: 0 8px; }
 #pessoas { overflow: auto; display: grid; align-content: start; gap: 4px; }
-#pessoas .dica { padding: 0 8px; }
+#pessoas h3 { margin: 12px 8px 4px; font-size: 0.87em; font-weight: 600; color: var(--fraco); }
+#pessoas h3:first-child { margin-top: 0; }
+.pedido { display: flex; align-items: center; gap: 10px; padding: 7px 6px 7px 10px; }
+.pedido .txt { flex: 1; }
+#pessoas .mini { width: 34px; height: 34px; padding: 0; justify-content: center; background: var(--campo); }
+#pessoas .mini:hover { background: color-mix(in srgb, var(--texto) 15%, var(--painel)); }
+#pessoas .mini.sim, #pessoas .mini.sim:hover { background: var(--bom); color: #fff; }
+.mini .ic { width: 17px; height: 17px; }
+#atualiza:empty { display: none; }
+#atualiza .bt { width: 100%; }
 #pessoas button, #btEu { display: flex; align-items: center; gap: 14px; padding: 9px 10px; border-radius: calc(var(--raio) * 0.75); text-align: left; min-width: 0; width: 100%; }
 #pessoas button:hover, #pessoas .aqui, #btEu:hover { background: var(--campo); }
 .txt { min-width: 0; display: grid; }
@@ -161,6 +170,13 @@ aside .marca { padding: 0 8px; }
 .vol { display: flex; align-items: center; gap: 8px; }
 .vol input { width: 84px !important; }
 
+/* ---------------------------------------------------------------- adicionar amigo */
+.adicionar { width: min(400px, 100vw - 40px); border: 0; border-radius: var(--raio); padding: 26px; background: var(--painel); color: var(--texto); box-shadow: 0 20px 70px #0006; }
+.adicionar::backdrop { background: #0007; }
+.adicionar form { display: grid; gap: 14px; }
+.copia { padding: 0; text-decoration: underline; color: var(--texto); }
+.meu-arroba b { user-select: text; }
+
 /* ---------------------------------------------------------------- ajustes */
 .ajustes { width: min(860px, 100vw - 40px); height: min(680px, 100vh - 40px); padding: 0; border: 0; border-radius: var(--raio); background: var(--painel); color: var(--texto); overflow: hidden; box-shadow: 0 20px 70px #0006; }
 .ajustes[open] { display: grid; grid-template: auto 1fr / 168px 1fr; }
@@ -192,6 +208,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 10px; }
 .medidor i { display: block; height: 100%; width: 0; background: #2dbd6e; }
 
 #toast { position: fixed; inset: auto auto 26px 50%; transform: translateX(-50%); margin: 0; border: 0; max-width: min(560px, 90vw); background: var(--texto); color: var(--painel); padding: 11px 20px; border-radius: calc(var(--raio) * 0.75); }
+body:has(.sala) #toast { bottom: 100px; }
 
 /* Janela sem foco (jogo na frente): enfeites param, para não gastar placa de vídeo */
 .quieto .avatar::before, .quieto .volta, .quieto .efeito svg { animation-play-state: paused; }

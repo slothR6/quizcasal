@@ -2,12 +2,12 @@
 // Depois que conecta, voz e tela vão direto de um PC para o outro (P2P).
 import { sb } from './nuvem.js'
 
-export function conectarSinal(idCall, eu, { onPresenca, onMsg, onStatus }) {
+export function conectarSinal(canalDaCall, eu, { onPresenca, onMsg, onStatus }) {
   let canal = null
   let morto = false
   sb.realtime.setAuth().then(() => {
     if (morto) return
-    canal = sb.channel('cv-call-' + idCall, { config: { private: true, broadcast: { self: false }, presence: { key: eu.id } } })
+    canal = sb.channel(canalDaCall, { config: { private: true, broadcast: { self: false }, presence: { key: eu.id } } })
     canal
       .on('presence', { event: 'sync' }, () =>
         onPresenca(Object.entries(canal.presenceState()).map(([id, m]) => ({ id, desde: m[0]?.desde }))),

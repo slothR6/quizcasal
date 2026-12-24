@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Cisco Voice",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "identifier": "br.pedro.ciscovoice",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -17,11 +17,36 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper" },
-      "nsis": { "installMode": "currentUser", "languages": ["PortugueseBR"], "installerIcon": "icons/icon.ico" }
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "PortugueseBR"
+        ],
+        "installerIcon": "icons/icon.ico"
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEVFMDNCNTg2OTcxOEY5NjUKUldSbCtSaVhoclVEN3ZBNkdCZDNaMjZtZGNyTlhNUGJXYWlXOHRYY3d4eDJzRStveWpDMC85QVcK",
+      "endpoints": [
+        "https://quizcasal.vercel.app/cisco/versao.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

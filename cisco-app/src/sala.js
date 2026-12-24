@@ -12,7 +12,7 @@ const TEXTOS = {
   'erro-sinal': 'Sem internet, tentando de novo',
 }
 
-export function abrirSala(el, { idCall, eu, outro, aoDesligar, aoCair, aoSumir }) {
+export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSumir }) {
   let presetAtual = ler('preset', 'filme')
   if (!PRESETS[presetAtual]) presetAtual = 'filme'
   let mic = null
@@ -68,7 +68,7 @@ export function abrirSala(el, { idCall, eu, outro, aoDesligar, aoCair, aoSumir }
   const tocarTudo = () => [aVoz, aTela, video].forEach((m) => m.play().catch(() => {}))
 
   const call = criarCall({
-    idCall,
+    canalDaCall,
     eventos: {
       status(s) {
         if (fechada) return
