@@ -1,6 +1,6 @@
 * { box-sizing: border-box; margin: 0; }
 body { height: 100vh; background: #17191f; color: #fff; font: 15px/1.35 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; overflow: hidden; border-left: 6px solid var(--cor); user-select: none; }
-#aviso { height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+#aviso { animation: chega 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 16px; }
 p { flex: 1; min-width: 0; }
 b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 span { color: #b9bdc9; }
@@ -9,3 +9,8 @@ button { width: 46px; height: 46px; border: 0; border-radius: 50%; color: #fff; 
 #sim { background: #1f9d55; }
 #nao { background: #d63c45; }
 button:hover { filter: brightness(1.12); }
+@keyframes chega { from { transform: translateX(60px); opacity: 0; } }
+#sim { animation: pulsa 1.4s ease-out infinite; }
+@keyframes pulsa { from { box-shadow: 0 0 0 0 #1f9d5599; } to { box-shadow: 0 0 0 14px #1f9d5500; } }
+.logo { width: 46px; height: 46px; flex: none; animation: oi 1.4s ease-in-out infinite; }
+@keyframes oi { 0%, 60%, 100% { transform: none; } 15%, 45% { transform: rotate(-9deg); } 30% { transform: rotate(9deg); } }

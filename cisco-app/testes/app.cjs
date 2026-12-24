@@ -56,7 +56,10 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   ok('online dos dois lados', (await tem(a, '.presenca.on')) && (await tem(c, '.presenca.on')))
 
   // perfil
+  // o próprio cartão, do jeito que os outros veem
   await c.click('#btEu')
+  ok('ver o próprio perfil', await tem(c, '.ver-perfil .cartao'))
+  await c.click('[data-editar]')
   let [fc] = await Promise.all([c.waitForEvent('filechooser'), c.click('[data-img=avatar]')])
   await fc.setFiles({ name: 'a.gif', mimeType: 'image/gif', buffer: GIF })
   ;[fc] = await Promise.all([c.waitForEvent('filechooser'), c.click('[data-img=capa]')])
@@ -65,12 +68,12 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   await c.fill('[name=frase]', 'ouvindo música <b>alto</b>')
   await c.fill('[name=bio]', 'Gatos, café e Valorant.\nNão nessa ordem.')
   await c.fill('[name=pronomes]', 'ela/dela')
-  await c.selectOption('[name=moldura]', 'laco'); await c.selectOption('[name=efeito]', 'coracoes'); await c.selectOption('[name=fonteNome]', 'cursiva')
+  for (const [k, v] of [['moldura', 'laco'], ['efeito', 'coracoes'], ['fonteNome', 'cursiva']]) await c.click(`label:has([name=${k}][value=${v}])`)
   await c.fill('[name=cor1]', '#ff5c9a'); await c.fill('[name=cor2]', '#ffc2d9')
   await foto(c, '05-perfil')
   await c.click('#f .cheio')
-  ok('perfil novo chega no outro sem reabrir', await a.waitForFunction(() => document.querySelector('.cartao .frase')?.textContent.includes('<b>alto'), null, { timeout: 9000 }).then(() => true, () => false))
-  ok('foto GIF chega no outro', await a.waitForFunction(() => { const i = document.querySelector('.cartao .miolo img'); return i?.src.endsWith('.gif') && i.naturalWidth === 2 }, null, { timeout: 9000 }).then(() => true, () => false))
+  ok('perfil novo chega no outro sem reabrir', await a.waitForFunction(() => document.querySelector('.pagina .frase')?.textContent.includes('<b>alto'), null, { timeout: 9000 }).then(() => true, () => false))
+  ok('foto GIF chega no outro', await a.waitForFunction(() => { const i = document.querySelector('.pagina .miolo img'); return i?.src.endsWith('.gif') && i.naturalWidth === 2 }, null, { timeout: 9000 }).then(() => true, () => false))
   await a.waitForTimeout(500)
   await foto(a, '06-perfil-do-outro')
 
@@ -79,10 +82,10 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   await c.click('[data-tema=lacinho]')
   await foto(c, '07-tema')
   await c.click('#f .cheio'); await c.waitForTimeout(500)
-  await c.click('#fecha')
+  await c.click('#fecha'); await c.waitForTimeout(500)
   await foto(c, '08-lacinho')
   await c.evaluate(() => localStorage.removeItem('cv-tema')); await c.reload(); await c.waitForSelector('.casa')
-  ok('tema volta da conta', await c.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--destaque') === '#d9203e', null, { timeout: 5000 }).then(() => true, () => false))
+  ok('tema volta da conta', await c.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--destaque') === 'rgb(217, 32, 62)', null, { timeout: 5000 }).then(() => true, () => false))
 
   // ligar com os ajustes abertos do outro lado, atender
   await tem(a, '.presenca.on'); await c.click('#btAjustes')
@@ -135,7 +138,12 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   await a.click('#pessoas [data-id]:has-text("Bia")')
   ok('e ele aparece offline', await a.waitForSelector('.presenca:not(.on)').then(() => true, () => false))
   await foto(a, '12-dois-amigos')
-  await a.click('#desfazer')
+  // botão direito: menu nosso, e o do navegador não aparece
+  ok('menu do navegador barrado', await a.evaluate(() => !document.querySelector('aside h2').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))))
+  ok('Ctrl+P barrado', await a.evaluate(() => !document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true }))))
+  await a.click('#pessoas [data-id]:has-text("Bia")', { button: 'right' })
+  await foto(a, '13-menu')
+  await a.click('.menu button:has-text("Desfazer")'); await a.click('dialog [data-sim]')
   ok('desfazer a amizade tira da lista', await a.waitForFunction(() => document.querySelectorAll('#pessoas [data-id]').length === 1).then(() => true, () => false))
   ok('nenhum erro no console', !erros.length, erros.slice(0, 6).join('\n'))
   await b.close()

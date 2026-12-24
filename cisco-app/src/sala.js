@@ -33,6 +33,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
   el.innerHTML = `
     <div class="sala">
       <div class="sala-topo">
+        <span class="com-quem">${avatar(outro, { tamanho: 'p' })}<b>${nomeEnfeitado(outro)}</b><time id="relogio"></time></span>
         <span class="status" id="status" data-s="conectando" role="status">${TEXTOS.conectando}</span>
         <span class="ping" id="ping"></span>
       </div>
@@ -51,9 +52,9 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
             .map(([k, p]) => `<option value="${k}" ${k === presetAtual ? 'selected' : ''}>${p.nome}</option>`)
             .join('')}</select>
         </div>
-        <label class="vol">Voz<input type="range" id="volVoz" min="0" max="1" step="0.01" value="${ler('volVoz', 1)}"></label>
-        <label class="vol" id="lVolTela" hidden>Tela<input type="range" id="volTela" min="0" max="1" step="0.01" value="${ler('volTela', 1)}"></label>
-        <button class="ctl desligar" id="bSair" aria-label="Desligar">${svg('desligar')}</button>
+        <label class="vol" title="Volume da voz">${svg('som')}<span>Voz</span><input type="range" id="volVoz" min="0" max="1" step="0.01" value="${ler('volVoz', 1)}"></label>
+        <label class="vol" id="lVolTela" hidden title="Volume do som da tela">${svg('tela')}<span>Tela</span><input type="range" id="volTela" min="0" max="1" step="0.01" value="${ler('volTela', 1)}"></label>
+        <button class="ctl desligar" id="bSair" aria-label="Desligar" title="Desligar">${svg('desligar')}</button>
       </div>
       <audio id="aVoz" autoplay></audio><audio id="aTela" autoplay></audio>
     </div>`
@@ -94,8 +95,14 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
   })
 
   function palco() {
-    $('.sala', el).classList.toggle('com-tela', remoto.tela)
-    $('#lVolTela', el).hidden = !remoto.tela
+    const mudar = () => {
+      if (fechada) return
+      $('.sala', el).classList.toggle('com-tela', remoto.tela)
+      $('#lVolTela', el).hidden = !remoto.tela
+    }
+    // os dois quadros deslizam para o lugar novo quando a tela entra ou sai
+    if ($('.sala', el).classList.contains('com-tela') !== remoto.tela && document.hasFocus() && !document.fullscreenElement) document.startViewTransition(mudar).finished.catch(() => {})
+    else mudar()
     if (!remoto.tela) {
       $('#infoTela', el).textContent = ''
       if (document.fullscreenElement) document.exitFullscreen()
@@ -235,8 +242,15 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
 
   // ---- ping, quem fala e qualidade recebida. Para com a janela escondida: nada a mais durante o jogo.
   let antes = null
+  let desde = 0
   const timer = setInterval(async () => {
     if (document.hidden) return
+    if ($('#status', el).dataset.s === 'conectado') desde ||= Date.now()
+    if (desde) {
+      const seg = Math.floor((Date.now() - desde) / 1000)
+      const h = Math.floor(seg / 3600)
+      $('#relogio', el).textContent = `${h ? h + ':' : ''}${String(Math.floor(seg / 60) % 60).padStart(h ? 2 : 1, '0')}:${String(seg % 60).padStart(2, '0')}`
+    }
     const s = await call.stats().catch(() => null)
     if (!s || fechada) return
     $('#ping', el).textContent = s.rtt != null ? `${s.rtt} ms, ${s.rota === 'relay' ? 'via servidor' : 'direto'}` : ''
@@ -272,7 +286,13 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
       mic?.stop()
       pararTela()
       call.desligar()
-      el.innerHTML = ''
+      // devolve a tela já parada, para quem chamou animar a saída
+      const resto = $('.sala', el)
+      resto.className = 'sala fantasma'
+      resto.inert = true
+      resto.querySelectorAll('[id], [data-s]').forEach((x) => (x.removeAttribute('id'), x.removeAttribute('data-s')))
+      resto.remove()
+      return resto
     },
   }
 }

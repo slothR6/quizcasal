@@ -5,6 +5,7 @@ import { register, unregisterAll } from '@tauri-apps/plugin-global-shortcut'
 import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart'
 import { check } from '@tauri-apps/plugin-updater'
 import { getVersion } from '@tauri-apps/api/app'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 
 export const noApp = isTauri()
 
@@ -31,3 +32,8 @@ export async function atalhosGlobais(mapa) {
 // Versão nova publicada? Baixar e instalar fecha o programa e abre de novo sozinho.
 export const versaoAtual = () => (noApp ? getVersion() : Promise.resolve('de teste'))
 export const procurarAtualizacao = () => (noApp ? check() : Promise.resolve(null))
+
+// Barra de título própria. O X esconde: quem decide é o main.rs.
+export const minimizar = () => getCurrentWindow().minimize()
+export const maximizar = () => getCurrentWindow().toggleMaximize()
+export const fecharJanela = () => getCurrentWindow().close()

@@ -29,7 +29,7 @@ jobs:
       - run: |
           npx tauri signer generate --ci -p '' -w "$RUNNER_TEMP/chave"
           export TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/chave")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=''
-          for v in 1.1.0 9.9.9; do
+          for v in 1.2.0 9.9.9; do
             printf '{"version":"%s","plugins":{"updater":{"pubkey":"%s","endpoints":["http://127.0.0.1:8787/versao.json"],"dangerousInsecureTransportProtocol":true}}}' "$v" "$(cat "$RUNNER_TEMP/chave.pub")" > "$RUNNER_TEMP/$v.json"
             npx tauri build --target x86_64-pc-windows-gnu --features teste --config "$RUNNER_TEMP/$v.json"
           done

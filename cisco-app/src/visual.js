@@ -2,6 +2,8 @@
 // Tudo que vem do perfil do outro passa por lista fechada ou por validação antes de virar CSS/HTML.
 import { esc, corOk, entre, claridade, letraSobre } from './util.js'
 import { urlArquivo } from './nuvem.js'
+import pataCisco from './gato/pata.svg?raw'
+import logoCisco from './gato/logo.svg?raw'
 
 // ------------------------------------------------------------------ temas
 export const TEMAS = {
@@ -21,7 +23,11 @@ export const FONTES = {
   cursiva: { nome: 'Cursiva', css: "'Pacifico', 'Segoe Script', cursive" },
   pixel: { nome: 'Pixel', css: "'Press Start 2P', monospace" },
 }
+// Desenho do Cisco, de 64 para os 24 dos outros
+const deCisco = (svg) => `<g transform="scale(.375)">${svg.replace(/<\/?svg[^>]*>/g, '')}</g>`
 const DESENHOS = {
+  patinhaCisco: deCisco(pataCisco),
+  cisco: deCisco(logoCisco),
   coracao: '<path d="M12 20C5 15 3 11.5 3 8.500A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.500C21 11.5 19 15 12 20Z"/>',
   laco: '<path d="M11 12C8 7 4 5 2.5 6.500S2 17 3.5 17.5 8 16 11 12ZM13 12c3-5 7-7 8.5-5.500S22 17 20.5 17.5 16 16 13 12Z"/><circle cx="12" cy="12" r="2.6"/>',
   pata: '<ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="5.5" cy="11" r="2"/><circle cx="9.5" cy="7" r="2"/><circle cx="14.5" cy="7" r="2"/><circle cx="18.5" cy="11" r="2"/>',
@@ -32,6 +38,7 @@ const DESENHOS = {
 const desenho = (n) => DESENHOS[n]
 export const PADROES = {
   nenhum: { nome: 'Liso' },
+  cisco: { nome: 'Cisco', d: 'cisco', d2: 'patinhaCisco' },
   coracoes: { nome: 'Corações', d: 'coracao' },
   lacos: { nome: 'Lacinhos', d: 'laco' },
   patinhas: { nome: 'Patinhas', d: 'pata' },
@@ -43,8 +50,9 @@ function imagemPadrao(chave, cor) {
   const d = PADROES[chave]?.d
   if (!d) return 'none'
   const f = desenho(d)
-  const s = `<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96' fill='${cor}' fill-opacity='.17'><g transform='translate(10 10) rotate(-12 12 12)'>${f}</g><g transform='translate(58 58) rotate(14 12 12)'>${f}</g></svg>`
-  return `url("data:image/svg+xml,${encodeURIComponent(s)}")`
+  const f2 = desenho(PADROES[chave].d2 ?? d)
+  const s = `<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96' fill='${cor}' fill-opacity='.17'><g transform='translate(10 10) rotate(-12 12 12)'>${f}</g><g transform='translate(58 58) rotate(14 12 12)'>${f2}</g></svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(s).replaceAll("'", '%27')}")`
 }
 
 export function normalizarTema(t) {
@@ -94,6 +102,8 @@ export const MOLDURAS = {
 }
 export const EFEITOS = {
   nenhum: { nome: 'Sem efeito' },
+  patinhas: { nome: 'Patinhas do Cisco', d: 'patinhaCisco' },
+  cisco: { nome: 'Chuva de Cisco', d: 'cisco' },
   coracoes: { nome: 'Chuva de corações', d: 'coracao' },
   estrelas: { nome: 'Estrelas', d: 'estrela' },
   petalas: { nome: 'Pétalas', d: 'petala' },
@@ -155,6 +165,10 @@ export function efeito(p) {
   }).join('')
   return `<div class="efeito" style="--c1:${v.cor1};--c2:${v.cor2}" aria-hidden="true">${itens}</div>`
 }
+
+// Quadradinhos de escolha dos ajustes
+export const amostraEfeito = (chave) => (EFEITOS[chave].d ? mini(EFEITOS[chave].d) : '')
+export const amostraPadrao = (chave, cor) => imagemPadrao(chave, cor)
 
 export const nomeEnfeitado = (p) => `<span class="nome-p" style="font-family:${esc(FONTES[normalizarVisual(p?.visual).fonteNome].css)}">${esc(p?.nome)}</span>`
 

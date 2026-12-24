@@ -1,43 +1,48 @@
 // Janela de ajustes: perfil, tema, áudio e aplicativo.
+import cisco from './gato/rosto.svg?raw'
 import * as nuvem from './nuvem.js'
 import { $, $$, esc, ler, gravar, svg, toast } from './util.js'
-import { TEMAS, FONTES, PADROES, MOLDURAS, EFEITOS, aplicarTema, normalizarTema, normalizarVisual, cartaoPerfil, prepararImagem } from './visual.js'
+import { TEMAS, FONTES, PADROES, MOLDURAS, EFEITOS, aplicarTema, normalizarTema, normalizarVisual, avatar, cartaoPerfil, amostraEfeito, amostraPadrao, prepararImagem } from './visual.js'
+import { janela, confirmar } from './dialogos.js'
 import { noApp, abreComWindows, setAbreComWindows, versaoAtual } from './nativo.js'
 
 const opcoes = (mapa, atual) => Object.entries(mapa).map(([k, v]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${v.nome ?? v}</option>`).join('')
-const campoCor = (nome, rotulo, valor) => `<label class="cor">${rotulo}<input type="color" name="${nome}" value="${valor}"></label>`
+const campoCor = (nome, rotulo, valor) => `<label class="cor"><input type="color" name="${nome}" value="${valor}">${rotulo}</label>`
+// Quadradinhos com amostra, no lugar de uma lista de nomes
+const escolhas = (nome, mapa, atual, amostra) => `<div class="escolhas">${Object.entries(mapa).map(([k, v]) => `<label><input type="radio" name="${nome}" value="${k}" ${k === atual ? 'checked' : ''}><span class="amostra">${amostra(k)}</span>${v.nome ?? v}</label>`).join('')}</div>`
 
 export function abrirAjustes(abaInicial, ctx) {
-  const d = document.createElement('dialog')
-  d.className = 'ajustes'
-  d.innerHTML = `
-    <header><h2>Ajustes</h2><button class="ctl" id="fecha" aria-label="Fechar">${svg('fechar')}</button></header>
-    <nav>${[['perfil', 'Perfil'], ['tema', 'Tema'], ['audio', 'Áudio'], ['app', 'Aplicativo']].map(([k, n]) => `<button data-aba="${k}">${n}</button>`).join('')}</nav>
-    <section id="aba"></section>`
-  document.body.append(d)
   let aoSairDaAba = () => {}
   let sujo = false // alteração de perfil ou tema ainda não salva
-  const podeSair = () => !sujo || confirm('Sair sem salvar as mudanças?')
-  const fechar = () => {
-    if (!podeSair()) return
-    aoSairDaAba()
-    d.close()
-    d.remove()
+  const podeSair = async () => !sujo || confirmar('Sair sem salvar?', 'As mudanças que você fez nesta tela vão se perder.', 'Sair sem salvar')
+  const { el: d, fechar } = janela('ajustes', `
+    <nav><h2>Configurações</h2>${[['perfil', 'Perfil', 'pessoa'], ['tema', 'Tema', 'paleta'], ['audio', 'Áudio', 'som'], ['app', 'Aplicativo', 'pc']].map(([k, n, i]) => `<button data-aba="${k}">${svg(i)}${n}</button>`).join('')}
+      <button class="fim" id="sair">${svg('sair')}Sair da conta</button></nav>
+    <section id="aba"></section>
+    <button class="ctl" id="fecha" aria-label="Fechar" title="Fechar (Esc)">${svg('fechar')}</button>`, { podeFechar: podeSair, aoFechar: () => aoSairDaAba() })
+  const barraSalvar = (k) => `<div class="salvar"><span>Mudanças não salvas</span><button type="button" class="bt texto" data-desfaz="${k}">Desfazer</button><button class="bt cheio">Salvar</button></div>`
+  const marcarSujo = (v) => {
+    sujo = v
+    d.classList.toggle('sujo', v)
   }
   $('#fecha', d).onclick = fechar
-  d.oncancel = (e) => (e.preventDefault(), fechar())
+  $('#sair', d).onclick = async () => (await confirmar('Sair da sua conta?', 'Você deixa de receber ligações neste computador até entrar de novo.', 'Sair da conta')) && ctx.sairDaConta()
   const abas = { perfil, tema, audio, app: aplicativo }
-  const ir = (k) => {
-    if (!podeSair()) return
+  const abrir = (k) => {
     aoSairDaAba()
     aoSairDaAba = () => {}
-    sujo = false
+    marcarSujo(false)
     $$('[data-aba]', d).forEach((b) => b.classList.toggle('aqui', b.dataset.aba === k))
-    abas[k]($('#aba', d))
+    const aba = $('#aba', d)
+    aba.scrollTop = 0
+    aba.classList.remove('sobe')
+    void aba.offsetWidth // recomeça a animação de entrada
+    aba.classList.add('sobe')
+    abas[k](aba)
   }
-  $$('[data-aba]', d).forEach((b) => (b.onclick = () => ir(b.dataset.aba)))
-  d.showModal()
-  ir(abaInicial)
+  $$('[data-aba]', d).forEach((b) => (b.onclick = async () => !b.classList.contains('aqui') && (await podeSair()) && abrir(b.dataset.aba)))
+  abrir(abaInicial)
+  d.addEventListener('click', (e) => e.target.dataset?.desfaz && abrir(e.target.dataset.desfaz))
 
   async function salvando(bt, f) {
     bt.disabled = true
@@ -73,36 +78,43 @@ export function abrirAjustes(abaInicial, ctx) {
     const novas = {} // avatar/capa: { blob, url } | null = remover
     el.innerHTML = `<div class="duas">
       <form id="f">
-        <fieldset><legend>Imagens</legend>
-          <div class="linha"><button type="button" class="bt" data-img="avatar">Trocar foto</button><button type="button" class="bt texto" data-tira="avatar">Tirar foto</button></div>
-          <div class="linha"><button type="button" class="bt" data-img="capa">Trocar capa</button><button type="button" class="bt texto" data-tira="capa">Tirar capa</button></div>
-          <p class="dica">PNG, JPG, WEBP ou GIF animado de até 10 MB.</p>
-          <label>Altura da capa<input type="range" name="capaY" min="0" max="100" value="${p.visual.capaY}"></label>
-        </fieldset>
+        <h1>Seu perfil</h1>
         <fieldset><legend>Sobre você</legend>
-          <label>Nome<input name="nome" maxlength="32" value="${esc(p.nome)}"></label>
-          <label>Letra do nome<select name="fonteNome">${opcoes(FONTES, p.visual.fonteNome)}</select></label>
-          <label>Pronomes<input name="pronomes" maxlength="24" value="${esc(p.pronomes)}"></label>
-          <label>Frase do momento<input name="frase" maxlength="80" value="${esc(p.frase)}"></label>
-          <label>Bio<textarea name="bio" maxlength="300" rows="4">${esc(p.bio)}</textarea></label>
+          <div class="linha"><label>Nome<input name="nome" maxlength="32" value="${esc(p.nome)}"></label>
+          <label>Pronomes<input name="pronomes" maxlength="24" value="${esc(p.pronomes)}"></label></div>
+          <label>Frase do momento<input name="frase" maxlength="80" value="${esc(p.frase)}" placeholder="O que você está fazendo?"></label>
+          <label>Bio<textarea name="bio" maxlength="300" rows="4" placeholder="Conte um pouco sobre você">${esc(p.bio)}</textarea></label>
         </fieldset>
-        <fieldset><legend>Enfeites</legend>
-          <div class="linha">${campoCor('cor1', 'Cor 1', p.visual.cor1)}${campoCor('cor2', 'Cor 2', p.visual.cor2)}</div>
-          <label>Moldura da foto<select name="moldura">${opcoes(MOLDURAS, p.visual.moldura)}</select></label>
-          <label>Efeito no perfil<select name="efeito">${opcoes(EFEITOS, p.visual.efeito)}</select></label>
-        </fieldset>
-        <button class="bt cheio">Salvar perfil</button>
+        <fieldset><legend>Letra do nome</legend>${escolhas('fonteNome', FONTES, p.visual.fonteNome, (k) => `<b style="font-family:${esc(FONTES[k].css)}">Aa</b>`)}</fieldset>
+        <fieldset><legend>Cores</legend><div class="linha">${campoCor('cor1', 'Principal', p.visual.cor1)}${campoCor('cor2', 'Segunda', p.visual.cor2)}</div></fieldset>
+        <fieldset><legend>Moldura da foto</legend><div id="molduras">${escolhas('moldura', MOLDURAS, p.visual.moldura, () => '')}</div></fieldset>
+        <fieldset><legend>Efeito no perfil</legend><div id="efeitos">${escolhas('efeito', EFEITOS, p.visual.efeito, amostraEfeito)}</div></fieldset>
+        ${barraSalvar('perfil')}
       </form>
-      <div class="previa"><div id="previa"></div></div>
+      <div class="previa"><div class="quadro"><div id="previa"></div>
+          <button type="button" class="troca-capa" data-img="capa">${svg('camera')} Trocar capa</button>
+          <button type="button" class="troca-foto" data-img="avatar" aria-label="Trocar foto" title="Trocar foto">${svg('camera')}</button></div>
+        <button type="button" class="pronta" id="usarCisco">${cisco} Usar o Cisco de foto</button>
+        <label class="altura">Posição da capa<input type="range" name="capaY" min="0" max="100" value="${p.visual.capaY}" form="f"></label>
+        <div class="linha"><button type="button" class="bt texto" data-tira="avatar">Tirar foto</button><button type="button" class="bt texto" data-tira="capa">Tirar capa</button></div>
+        <p class="dica">Clique na foto ou na capa para trocar. PNG, JPG, WEBP ou GIF animado de até 10 MB.</p>
+      </div>
     </div>`
     const f = $('#f', el)
     const src = (k) => (k in novas ? novas[k]?.url ?? '' : undefined)
-    const pintar = () => ($('#previa', el).innerHTML = cartaoPerfil(p, { avatarSrc: src('avatar'), capaSrc: src('capa') }))
-    f.oninput = (e) => {
+    const pintar = () => {
+      $('#previa', el).innerHTML = cartaoPerfil(p, { avatarSrc: src('avatar'), capaSrc: src('capa') })
+      $$('#molduras input', el).forEach((i) => (i.nextElementSibling.innerHTML = avatar({ ...p, visual: { ...p.visual, moldura: i.value } }, { src: src('avatar') })))
+      $('#efeitos', el).style.setProperty('--c1', p.visual.cor1)
+      const tem = (k) => (k in novas ? !!novas[k] : !!p[k])
+      $('.altura', el).hidden = !tem('capa')
+      $$('[data-tira]', el).forEach((b) => (b.hidden = !tem(b.dataset.tira)))
+    }
+    $('.duas', el).oninput = (e) => {
       const { name, value } = e.target
       if (name in p.visual) p.visual[name] = name === 'capaY' ? +value : value
       else p[name] = value
-      sujo = true
+      marcarSujo(true)
       pintar()
     }
     const soltar = (k) => novas[k]?.url && URL.revokeObjectURL(novas[k].url)
@@ -111,14 +123,26 @@ export function abrirAjustes(abaInicial, ctx) {
       escolherImagem(k === 'avatar' ? 512 : 1280, (img) => {
         soltar(k)
         novas[k] = img
-        sujo = true
+        marcarSujo(true)
         pintar()
       })
     }))
+    $('#usarCisco', el).onclick = async () => {
+      const i = new Image(512, 512)
+      i.src = 'data:image/svg+xml,' + encodeURIComponent(cisco.replace('<svg', '<svg width="512" height="512"'))
+      await i.decode()
+      const c = new OffscreenCanvas(512, 512)
+      c.getContext('2d').drawImage(i, 0, 0, 512, 512)
+      const blob = await c.convertToBlob({ type: 'image/webp', quality: 0.92 })
+      soltar('avatar')
+      novas.avatar = { blob, url: URL.createObjectURL(blob) }
+      marcarSujo(true)
+      pintar()
+    }
     $$('[data-tira]', el).forEach((b) => (b.onclick = () => {
       soltar(b.dataset.tira)
       novas[b.dataset.tira] = null
-      sujo = true
+      marcarSujo(true)
       pintar()
     }))
     f.onsubmit = (e) => {
@@ -139,7 +163,7 @@ export function abrirAjustes(abaInicial, ctx) {
         }
         ctx.perfil = salvo
         Object.assign(p, salvo, { visual: normalizarVisual(salvo.visual) })
-        sujo = false
+        marcarSujo(false)
         pintar()
         ctx.aoSalvarPerfil(salvo)
         toast('Perfil salvo.')
@@ -154,9 +178,10 @@ export function abrirAjustes(abaInicial, ctx) {
     const salvo = normalizarTema(ler('tema', { base: 'noite' }))
     let t = { ...salvo }
     const desenhar = () => {
-      el.innerHTML = `
+      const rolagem = el.scrollTop
+      el.innerHTML = `<div class="coluna"><h1>Tema do programa</h1><p class="sub">Só você vê. Clique para experimentar na hora.</p>
         <fieldset><legend>Prontos</legend><div class="temas">${Object.entries(TEMAS)
-          .map(([k, x]) => `<button data-tema="${k}" class="${t.base === k ? 'aqui' : ''}"><i style="background:${x.fundo}"><b style="background:${x.painel}"></b><b style="background:${x.destaque}"></b></i>${x.nome}</button>`)
+          .map(([k, x]) => `<button data-tema="${k}" class="${t.base === k ? 'aqui' : ''}"><i style="background:${x.fundo};--p:${x.painel};--d:${x.destaque};--r:${Math.min(x.raio, 12)}px"><u style='background-image:${amostraPadrao(x.padrao, x.destaque)}'></u><b></b><b><s></s></b></i>${x.nome}</button>`)
           .join('')}</div></fieldset>
         <form id="f"><fieldset><legend>Do seu jeito</legend>
           <div class="linha">${campoCor('fundo', 'Fundo', t.fundo)}${campoCor('painel', 'Painéis', t.painel)}${campoCor('destaque', 'Destaque', t.destaque)}</div>
@@ -165,9 +190,10 @@ export function abrirAjustes(abaInicial, ctx) {
           <label>Cantos arredondados<input type="range" name="raio" min="0" max="28" value="${t.raio}"></label>
           <div class="linha"><button type="button" class="bt" id="img">Imagem de fundo</button><button type="button" class="bt texto" id="tira" ${t.imagem ? '' : 'hidden'}>Tirar imagem</button></div>
           <p class="dica">Pode ser foto, personagem favorito ou GIF. Um GIF grande de fundo usa mais memória.</p>
-          ${t.imagem ? `<label>Suavizar a imagem<input type="range" name="veu" min="0" max="90" value="${t.veu}"></label>` : ''}
+          ${t.imagem ? `<label>Clarear ou escurecer a imagem<input type="range" name="veu" min="0" max="90" value="${t.veu}"></label>` : ''}
         </fieldset>
-        <button class="bt cheio">Salvar tema</button></form>`
+        ${barraSalvar('tema')}</form></div>`
+      el.scrollTop = rolagem
       $$('[data-tema]', el).forEach((b) => (b.onclick = () => {
         t = { ...normalizarTema({ base: b.dataset.tema }), imagem: null }
         mudou()
@@ -206,13 +232,13 @@ export function abrirAjustes(abaInicial, ctx) {
           if (salvo.imagem && salvo.imagem !== t.imagem) nuvem.apagarArquivo(salvo.imagem)
           gravar('tema', t)
           Object.assign(salvo, t)
-          sujo = false
+          marcarSujo(false)
           toast('Tema salvo.')
         })
       }
     }
     const mudou = () => {
-      sujo = true
+      marcarSujo(true)
       aplicarTema(t)
     }
     aoSairDaAba = () => {
@@ -224,11 +250,11 @@ export function abrirAjustes(abaInicial, ctx) {
 
   // ------------------------------------------------------------------ áudio
   async function audio(el) {
-    el.innerHTML = `<fieldset><legend>Aparelhos</legend>
-      <label>Microfone<select id="mic"></select></label>
+    el.innerHTML = `<div class="coluna"><h1>Áudio</h1><fieldset><legend>Microfone</legend>
+      <label>Aparelho<select id="mic"></select></label>
       <div class="medidor" aria-hidden="true"><i id="nivel"></i></div>
       <p class="dica">Fale alguma coisa: a barra tem que se mexer.</p>
-      <label>Saída de som<select id="saida"></select></label></fieldset>`
+      </fieldset><fieldset><legend>Som</legend><label>Onde você escuta<select id="saida"></select></label></fieldset></div>`
     let fluxo = null
     let ctxAudio = null
     let timer = null
@@ -292,20 +318,20 @@ export function abrirAjustes(abaInicial, ctx) {
     const a = { mic: 'Ctrl+Shift+M', som: 'Ctrl+Shift+D', atender: 'Ctrl+Shift+L', ...ler('atalhos', {}) }
     const linhas = { mic: 'Desligar ou ligar o microfone', som: 'Parar ou voltar a ouvir', atender: 'Atender ou desligar a ligação' }
     const auto = await abreComWindows()
-    el.innerHTML = `
+    const versao = await versaoAtual()
+    el.innerHTML = `<div class="coluna"><h1>Aplicativo</h1>
       <fieldset><legend>Windows</legend>
-        <label class="chave"><input type="checkbox" id="auto" ${auto ? 'checked' : ''} ${noApp ? '' : 'disabled'}>Abrir junto com o Windows, escondido perto do relógio</label>
+        <label class="chave"><input type="checkbox" id="auto" ${auto ? 'checked' : ''} ${noApp ? '' : 'disabled'}><span>Abrir junto com o Windows, escondido perto do relógio</span></label>
         <p class="dica">Deixe ligado para o toque chegar sempre. Fechar no X não encerra o programa: para sair de verdade, use o ícone perto do relógio.</p>
       </fieldset>
       <fieldset><legend>Atalhos que funcionam dentro do jogo</legend>
-        ${Object.entries(linhas).map(([k, n]) => `<label>${n}<input readonly data-atalho="${k}" value="${esc(a[k])}"></label>`).join('')}
+        ${Object.entries(linhas).map(([k, n]) => `<label class="atalho">${n}<input readonly data-atalho="${k}" value="${esc(a[k])}"></label>`).join('')}
         <p class="dica">Clique no campo e aperte a combinação. Backspace deixa sem atalho.</p>
       </fieldset>
-      <fieldset><legend>Conta</legend>
+      <fieldset><legend>Senha</legend>
         <form id="fs" class="linha"><label>Nova senha<input type="password" id="senha" autocomplete="new-password"></label><button class="bt">Trocar senha</button></form>
-        <button class="bt" id="sair">Sair da conta</button>
       </fieldset>
-      <p class="dica">Versão ${esc(await versaoAtual())}. Quando sair uma nova, aparece um botão para atualizar.</p>`
+      <p class="dica">Cisco Voice ${esc(versao)}. Quando sair uma versão nova, aparece um aviso para atualizar.</p></div>`
     $('#auto', el).onchange = async (e) => {
       try {
         await setAbreComWindows(e.target.checked)
@@ -340,6 +366,5 @@ export function abrirAjustes(abaInicial, ctx) {
         toast('Senha trocada.')
       })
     }
-    $('#sair', el).onclick = ctx.sairDaConta
   }
 }
