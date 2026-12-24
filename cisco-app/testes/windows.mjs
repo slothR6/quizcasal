@@ -38,7 +38,9 @@ if (!nav) {
   process.exit(1)
 }
 const ctx = nav.contexts()[0]
-const p = ctx.pages().find((x) => !x.url().includes('aviso'))
+// A porta responde um instante antes de a página existir
+let p
+for (let i = 0; i < 40 && !(p = ctx.pages().find((x) => x.url().includes('tauri.localhost'))); i++) await espera(250)
 const erros = []
 p.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
 await p.waitForSelector('.conta')
