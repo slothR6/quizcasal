@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": ".*cisco.*" }],
+      "destination": "/cisco/",
+      "permanent": false
+    }
+  ]
+}
