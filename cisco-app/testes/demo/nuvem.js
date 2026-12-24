@@ -83,3 +83,4 @@ export function conectar(eu, { onOnline, onMsg, onLigado }) {
     sair() {},
   }
 }
+export const limparAnexosAbertos = async () => {}

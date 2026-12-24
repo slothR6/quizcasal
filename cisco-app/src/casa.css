@@ -307,3 +307,9 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
   .provador .compra .hud { display: none; }
 }
 .pagina > .capa { height: clamp(160px, 30vh, 280px); }
+/* avisos no topo: embaixo ficam o dock e os botões da ligação */
+@media (min-width: 761px) and (min-height: 481px) {
+  #toast, body:has(.sala) #toast, body:has(.conversa:not(.na-call)) #toast, body:has(.rapida:not([hidden])) #toast { top: calc(var(--topo) + 70px); bottom: auto; transform: translateY(-16px); }
+  #toast:popover-open { transform: none; }
+  @starting-style { #toast:popover-open { transform: translateY(-16px); } }
+}
