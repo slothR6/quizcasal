@@ -19,7 +19,7 @@ mkdirSync('capturas', { recursive: true })
 
 const pasta = process.argv[2]
 const arquivo = (fim) => join(pasta, readdirSync(pasta).find((f) => f.endsWith(fim)))
-execFileSync(arquivo('1.1.0_x64-setup.exe'), ['/S'])
+execFileSync(arquivo('1.2.0_x64-setup.exe'), ['/S'])
 const destino = join(process.env.LOCALAPPDATA, 'Cisco Voice')
 const exe = join(destino, 'cisco-voice.exe')
 ok('instalou sem pedir administrador', existsSync(exe), readdirSync(destino).join(', '))
@@ -81,7 +81,20 @@ await p.evaluate(() => {
   const c = I.transformCallback((e) => (window.atalho = JSON.stringify(e)))
   return I.invoke('plugin:global-shortcut|register', { shortcuts: ['Ctrl+Shift+M'], handler: '__CHANNEL__:' + c })
 }).then(() => ok('atalho global registrado', true), (e) => ok('atalho global registrado', false, e.message))
-ps("(Get-Process cisco-voice).CloseMainWindow() | Out-Null")
+ok('barra própria com os três botões', (await p.$$('#barra button')).length === 3)
+const largura = () => p.evaluate(() => innerWidth)
+const normal = await largura()
+await p.click('#barra [aria-label=Maximizar]')
+await espera(700)
+ok('maximizar pela barra', (await largura()) > normal || normal >= 1000, `${normal} -> ${await largura()}`)
+await p.click('#barra [aria-label=Maximizar]')
+await espera(500)
+await p.evaluate(() => navigator.clipboard.writeText('colou'))
+await p.click('[name=email]', { button: 'right' })
+await p.click('.menu button:has-text("Colar")')
+await espera(400)
+ok('colar pelo menu do botão direito', (await p.inputValue('[name=email]')) === 'colou', await p.inputValue('[name=email]'))
+await p.click('#barra [aria-label=Fechar]')
 await espera(1200)
 ok('X esconde e o programa continua', proc.exitCode === null && !visivel())
 ps("(New-Object -ComObject WScript.Shell).SendKeys('^+m')")
@@ -99,7 +112,7 @@ ok('sem erro no console', !erros.filter((e) => !/teste\.supabase\.co|ERR_NAME/.t
 
 // Atualização de verdade: acha a versão nova, baixa, confere a assinatura, instala e abre de novo
 const versao = () => ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`)
-let assinatura = readFileSync(arquivo('1.1.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
+let assinatura = readFileSync(arquivo('1.2.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
 const servidor = createServer((q, r) => {
   if (q.url === '/versao.json') return r.end(JSON.stringify({ version: '9.9.9', platforms: { 'windows-x86_64': { url: 'http://127.0.0.1:8787/novo.exe', signature: assinatura } } }))
   r.end(readFileSync(arquivo('9.9.9_x64-setup.exe')))
@@ -111,7 +124,7 @@ const atualizar = () => p.evaluate(async () => {
   return I.invoke('plugin:updater|download_and_install', { rid: nova.rid, onEvent: '__CHANNEL__:' + I.transformCallback(() => {}) }).then(() => 'instalou', (e) => 'erro: ' + e)
 }).catch((e) => 'fechou: ' + e.message.split('\n')[0])
 const recusa = await atualizar()
-ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.1.0'), recusa)
+ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.2.0'), recusa)
 assinatura = readFileSync(arquivo('9.9.9_x64-setup.exe.sig'), 'utf8')
 console.log('      atualizar:', await atualizar())
 const processos = () => ps("(Get-Process cisco-voice -ErrorAction SilentlyContinue | ForEach-Object Id) -join ','")

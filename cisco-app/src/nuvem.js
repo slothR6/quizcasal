@@ -58,8 +58,8 @@ export async function trocarSenha(senha) {
 export async function pessoas(eu) {
   const [p, a] = await Promise.all([sb.from('cv_perfis').select('*').order('nome'), sb.from('cv_amizades').select('*')])
   if (p.error || a.error) falha('Não consegui carregar os seus amigos.')
-  const laco = new Map(a.data.map((m) => [m.a === eu ? m.b : m.a, m.aceita ? 'amigo' : m.pediu === eu ? 'enviado' : 'recebido']))
-  return p.data.map((x) => ({ ...x, laco: x.id === eu ? 'eu' : laco.get(x.id) })).filter((x) => x.laco)
+  const laco = new Map(a.data.map((m) => [m.a === eu ? m.b : m.a, { laco: m.aceita ? 'amigo' : m.pediu === eu ? 'enviado' : 'recebido', desde: m.criada }]))
+  return p.data.map((x) => ({ ...x, ...(x.id === eu ? { laco: 'eu' } : laco.get(x.id)) })).filter((x) => x.laco)
 }
 
 export async function pedirAmizade(usuario) {

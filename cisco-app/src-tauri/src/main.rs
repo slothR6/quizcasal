@@ -83,10 +83,10 @@ async fn mostrar_aviso(app: AppHandle, nome: String, cor: String) -> tauri::Resu
     Ok(())
 }
 
-/// O microfone é a razão de existir do programa: libera sem a pergunta do navegador.
+/// O microfone é a razão de existir do programa: libera sem a pergunta do navegador. Idem para "Colar".
 /// Só para as páginas do próprio app; qualquer outra permissão segue o padrão do WebView2.
 #[cfg(windows)]
-fn liberar_microfone(j: &tauri::WebviewWindow) -> tauri::Result<()> {
+fn liberar_permissoes(j: &tauri::WebviewWindow) -> tauri::Result<()> {
     use webview2_com::{Microsoft::Web::WebView2::Win32::*, PermissionRequestedEventHandler};
     j.with_webview(|w| unsafe {
         let Ok(nucleo) = w.controller().CoreWebView2() else { return };
@@ -96,7 +96,7 @@ fn liberar_microfone(j: &tauri::WebviewWindow) -> tauri::Result<()> {
                 if let Some(p) = pedido {
                     let mut tipo = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
                     p.PermissionKind(&mut tipo)?;
-                    if tipo == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE {
+                    if tipo == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE || tipo == COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ {
                         p.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
                     }
                 }
@@ -117,15 +117,17 @@ fn main() {
         .setup(|app| {
             let janela = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Cisco Voice")
-                .inner_size(1120.0, 740.0)
-                .min_inner_size(760.0, 540.0)
+                .inner_size(1180.0, 780.0)
+                .min_inner_size(820.0, 580.0)
+                .decorations(false) // a barra de título é desenhada pelo programa, na cor do tema
+                .background_color(tauri::window::Color(18, 20, 26, 255))
                 .center()
                 .visible(false)
                 .use_https_scheme(true)
                 .additional_browser_args(ARGUMENTOS)
                 .build()?;
             #[cfg(windows)]
-            liberar_microfone(&janela)?;
+            liberar_permissoes(&janela)?;
             if !std::env::args().any(|a| a == ESCONDIDO) {
                 janela.show()?;
             }
