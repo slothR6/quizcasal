@@ -1,6 +1,10 @@
 // Conteúdo dos minigames. Pode editar à vontade.
 
 export const JOGOS = {
+  cinco: { nome: 'Cinco coisas', desc: 'Escreva cinco coisas que são a cara do outro. O outro tenta adivinhar quais foram.' },
+  desenho: { nome: 'Desenha aí', desc: 'Um desenha e o outro vê o traço ao vivo, tentando adivinhar antes do tempo acabar.' },
+  mentira: { nome: 'Duas verdades e uma mentira', desc: 'Conte três coisas sobre você, sendo uma falsa. Ponto pra quem pega a mentira ou engana.' },
+  sintonia: { nome: 'Mesma palavra', desc: 'Aparece um tema e os dois escrevem uma palavra. Aqui vocês jogam juntos: tem que ser igual.' },
   quiz: { nome: 'Quem conhece quem', desc: 'Perguntas sobre vocês em três rodadas. O clássico.' },
   stop: { nome: 'Stop', desc: 'Uma letra, seis categorias. Quem completar primeiro grita stop e o outro larga a caneta.' },
   reflexo: { nome: 'Mão rápida', desc: 'A tela muda de cor e quem tocar primeiro leva. Tocou antes, queimou.' },
@@ -52,6 +56,40 @@ export const REACOES = [
   { v: 10, t: 'Senti ciúme' },
 ]
 
+// ---------- Cinco coisas ({o} vira o nome da outra pessoa). A primeira rodada é sempre a primeira da lista.
+export const CINCO_TEMAS = [
+  'Cinco coisas que lembram {o}',
+  'Cinco comidas ou bebidas que são a cara de {o}',
+  'Cinco coisas que {o} faz ou fala o tempo todo',
+  'Cinco coisas que {o} levaria pra uma ilha deserta',
+  'Cinco coisas que deixam {o} feliz na hora',
+  'Cinco coisas que irritam {o}',
+  'Cinco coisas que {o} compraria se ficasse rico amanhã',
+]
+export const CINCO = { rodadas: 2 }
+
+// ---------- Desenha aí
+export const DESENHOS = [
+  'Gato', 'Cachorro', 'Pizza', 'Praia', 'Beijo', 'Casamento', 'Avião', 'Chuveiro', 'Cama', 'Celular',
+  'Sorvete', 'Guarda-chuva', 'Dinossauro', 'Hambúrguer', 'Violão', 'Bicicleta', 'Castelo', 'Vulcão', 'Fantasma', 'Aliança',
+  'Fogueira', 'Pipoca', 'Girafa', 'Óculos', 'Foguete', 'Sereia', 'Polvo', 'Churrasco', 'Travesseiro', 'Coração partido',
+  'Ronco', 'Ciúme', 'Ressaca', 'Preguiça', 'Futebol', 'Banheira', 'Pinguim', 'Cacto', 'Abacaxi', 'Montanha-russa',
+]
+export const DESENHO = { rodadas: 6 } // número par: metade pra cada um desenhar
+
+// ---------- Duas verdades e uma mentira
+export const MENTIRA_TEMAS = ['Sobre a sua infância', 'Sobre a vida antes de vocês se conhecerem', 'Sobre coisas que você já comeu', 'Sobre micos que você já pagou', 'Sobre manias que você tem', 'Sobre qualquer coisa', 'Sobre viagens e lugares', 'Sobre escola e trabalho']
+export const MENTIRA = { rodadas: 2 }
+
+// ---------- Mesma palavra
+export const SINTONIA_TEMAS = [
+  'Uma cor', 'Um lugar pra viajar a dois', 'Um sabor de pizza', 'Uma coisa que tem na geladeira', 'Um animal',
+  'Uma palavra que descreve vocês', 'Um programa de sexta à noite', 'Um doce', 'Um filme pra ver debaixo da coberta', 'Um cômodo da casa',
+  'Um presente clichê', 'Uma coisa que se faz na cama', 'Um nome de bebê', 'Um nome de cachorro', 'Uma música de vocês',
+  'Uma coisa que se leva pra praia', 'Um motivo pra brigar', 'Um mês do ano', 'Uma bebida', 'Uma parte do corpo',
+]
+export const SINTONIA = { rodadas: 8 }
+
 // ---------- Stop
 export const STOP_LETRAS = 'ABCDEFGILMNOPRSTV'
 export const STOP_CATEGORIAS = [
@@ -92,6 +130,29 @@ export function gerarConteudo(tipo, sortearPerguntas) {
     cats: embaralhar(STOP_CATEGORIAS).slice(0, STOP.categorias),
   }
   if (tipo === 'reflexo') return { esperas: Array.from({ length: REFLEXO.rodadas }, () => Math.round(1500 + Math.random() * 3500)) }
+  if (tipo === 'cinco') return { temas: [CINCO_TEMAS[0], ...embaralhar(CINCO_TEMAS.slice(1))].slice(0, CINCO.rodadas) }
+  if (tipo === 'desenho') return { palavras: embaralhar(DESENHOS).slice(0, DESENHO.rodadas), comeca: Math.random() < 0.5 ? 1 : 2 }
+  if (tipo === 'mentira') return { rodadas: embaralhar(MENTIRA_TEMAS).slice(0, MENTIRA.rodadas).map((tema) => ({ tema, ordem: { 1: embaralhar([0, 1, 2]), 2: embaralhar([0, 1, 2]) } })) }
+  if (tipo === 'sintonia') return { temas: embaralhar(SINTONIA_TEMAS).slice(0, SINTONIA.rodadas) }
   if (tipo === 'ciume') return { cartas: embaralhar(SITUACOES).slice(0, CIUME.cartas) }
   if (tipo === 'anagrama') return { palavras: embaralhar(PALAVRAS).slice(0, ANAGRAMA.palavras).map((p) => ({ p, e: bagunca(p) })) }
+}
+
+// palavra quase igual também vale: acento, plural e um errinho de digitação não atrapalham
+function distancia1(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  const r = (x, n) => x.slice(i + n)
+  return r(a, 1) === r(b, 1) || r(a, 1) === r(b, 0) || r(a, 0) === r(b, 1)
+}
+const semPlural = (x) => (x.length > 3 ? x.replace(/S$/, '') : x)
+export function parecida(chute, certa) {
+  const c = normalizar(chute), w = normalizar(certa)
+  if (!c || !w) return false
+  const cj = semPlural(c.replace(/ /g, '')), wj = semPlural(w.replace(/ /g, ''))
+  if (cj === wj) return true
+  if (Math.min(cj.length, wj.length) >= 5 && distancia1(cj, wj)) return true
+  // "banho" acerta "banho quente"
+  return w.includes(' ') && w.split(' ').some((p) => p.length >= 4 && semPlural(p) === cj)
 }

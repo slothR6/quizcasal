@@ -1,6 +1,6 @@
 # Quem conhece quem?
 
-Na sala, os dois escolhem o jogo no menu: **Quem conhece quem** (o quiz abaixo), **Stop**, **Mão rápida** (reflexo) ou **Desembaralha** (anagrama). Conteúdo dos minigames em `src/jogos.js`.
+Na sala, cada um marca os jogos que quer e a partida toca, em sequência, os que os dois marcaram. Jogos: Cinco coisas, Desenha aí, Duas verdades e uma mentira, Mesma palavra, Quem conhece quem, Stop, Mão rápida, Desembaralha e Termômetro do ciúme. Tem chat da partida, que continua ao trocar de jogo. Conteúdo em `src/jogos.js`.
 
 Jogo para casal, cada um no seu celular. Três rodadas:
 
