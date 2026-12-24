@@ -1,6 +1,6 @@
 # Quem conhece quem?
 
-Na sala, cada um marca os jogos que quer e a partida toca, em sequência, os que os dois marcaram. Jogos: Cinco coisas, Desenha aí, Duas verdades e uma mentira, Mesma palavra, Quem conhece quem, Stop, Mão rápida, Desembaralha e Termômetro do ciúme. Tem chat da partida, que continua ao trocar de jogo. Conteúdo em `src/jogos.js`.
+Na sala, os dois votam nos jogos ao vivo (`src/votacao.js`): voto dos dois entra, sem voto sai, e com um voto só quem não votou decide se topa. Se nada sobrar, sorteia um jogo de cada um. Jogos: Cinco coisas, Desenha aí, Duas verdades e uma mentira, Mesma palavra, Quem conhece quem, Stop, Mão rápida, Desembaralha e Termômetro do ciúme. Tem chat da partida, que continua ao trocar de jogo. Conteúdo em `src/jogos.js`.
 
 Jogo para casal, cada um no seu celular. Três rodadas:
 

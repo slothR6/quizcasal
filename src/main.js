@@ -1,3 +1,4 @@
+import { apurar, telaVotacao, limparVotacao } from './votacao.js'
 import './style.css'
 import { backend, modoLocal } from './backend.js'
 import { conhece, euVoce, memorias, POR_PARTIDA } from './perguntas.js'
@@ -15,7 +16,8 @@ const P_RECOMECAR = -2 // cada um pede/topa recomeçar
 const P_NOVA_SALA = -3 // código da sala nova da revanche
 const P_EVENTO = (k) => -(10 + k) // avanço k do jogo; só um dos dois consegue gravar cada um
 const P_PING = -1000000 // acerta o relógio do celular com o do servidor
-const P_ESCOLHA = -5 // jogos que cada um marcou no menu
+const P_ESCOLHA = -5 // voto de cada um: { jogos, fechado }
+const P_TOPA = -6 // desempate: { jogo: true | false } de quem não tinha votado
 
 const app = document.getElementById('app')
 const store = modoLocal ? sessionStorage : localStorage
@@ -42,7 +44,8 @@ let desassinar = null
 let tentou = new Set() // eventos que este celular já tentou gravar
 let rascunho = {} // escolha parcial da tela atual
 let trocando = false
-let minhasEscolhas = null // o que eu marquei, antes de o servidor confirmar
+let meuVoto = null // meu voto, antes de o servidor confirmar
+let meuTopa = null // minhas respostas no desempate, idem
 let enviados = new Set() // envios automáticos já feitos
 let rascunhoStop = {} // o que está escrito no stop, por fase
 let marcasStop = {} // vale / não vale que eu marquei, por fase
@@ -139,12 +142,6 @@ const eu = () => sessao.jogador
 const outro = () => (sessao.jogador === 1 ? 2 : 1)
 const nome = (j) => (j === 1 ? dados.sala.jogador1 : dados.sala.jogador2) || '...'
 
-// Joga o que os dois marcaram. Sem nada em comum, vale tudo que foi marcado.
-function montarLista(e) {
-  const todos = Object.keys(JOGOS)
-  const comuns = todos.filter((t) => e[1].includes(t) && e[2].includes(t))
-  return comuns.length ? comuns : todos.filter((t) => e[1].includes(t) || e[2].includes(t))
-}
 const novoJogo = (tipo) => ({ id: Math.random().toString(36).slice(2, 10), tipo, conteudo: gerarConteudo(tipo, sortearPerguntas) })
 const noite = () => dados?.sala?.perguntas?.noite || { 1: 0, 2: 0 }
 
@@ -173,10 +170,16 @@ function estado() {
   let ev0 = null
   let nova = null
   const rows = dados?.respostas || []
-  const escolhas = { 1: [], 2: [] }
-  for (const r of rows) if (r.passo === P_ESCOLHA) escolhas[r.jogador] = (r.valor?.jogos || []).filter((t) => JOGOS[t])
-  if (minhasEscolhas) escolhas[eu()] = minhasEscolhas
-  const lista = montarLista(escolhas)
+  const escolhas = { 1: { jogos: [], fechado: false }, 2: { jogos: [], fechado: false } }
+  const topa = { 1: {}, 2: {} }
+  for (const r of rows) {
+    if (r.passo === P_ESCOLHA) escolhas[r.jogador] = { jogos: (r.valor?.jogos || []).filter((t) => JOGOS[t]), fechado: !!r.valor?.fechado }
+    else if (r.passo === P_TOPA) topa[r.jogador] = r.valor || {}
+  }
+  if (meuVoto) escolhas[eu()] = meuVoto
+  if (meuTopa) topa[eu()] = meuTopa
+  const votacao = apurar(escolhas, topa, sessao.codigo)
+  const lista = votacao.lista
   for (const r of rows) {
     if (r.passo >= 0) (resp[r.passo] ||= {})[r.jogador] = { ...r.valor, _em: lerData(r.criada_em) }
     else if (r.passo === P_PRONTO) prontos[r.jogador] = lista.length > 0 && r.valor?.lista === lista.join()
@@ -190,7 +193,7 @@ function estado() {
     }
   }
   if (ev0?.jogo && fases.jogo?.id !== ev0.jogo.id) fases = montarFases(ev0.jogo)
-  return { resp, inicio, prontos, votos, ev, nova, escolhas, lista, fila: ev0?.fila || [] }
+  return { resp, inicio, prontos, votos, ev, nova, escolhas, topa, votacao, lista, fila: ev0?.fila || [] }
 }
 
 function completo(f, a) {
@@ -243,7 +246,8 @@ async function conectar(s) {
   rascunhoStop = {}
   marcasStop = {}
   novos.limpar()
-  minhasEscolhas = null
+  meuVoto = meuTopa = null
+  limparVotacao()
   rascunho = {}
   chaveTela = chaveBarra = ''
   desassinar?.()
@@ -540,33 +544,7 @@ function telaSalaSumiu() {
 
 function telaPronto(st) {
   if (dados.sala.perguntas?.proximos?.length) return '<section class="tela"><p class="espera"><span class="pulso"></span> Preparando o próximo</p></section>'
-  const linha = (j) => `<li><span>${esc(nome(j))}</span><span class="status ${st.prontos[j] ? 'ok' : ''}">${st.prontos[j] ? 'Pronto' : 'Escolhendo'}</span></li>`
-  const meus = st.escolhas[eu()], dele = st.escolhas[outro()]
-  const comum = meus.some((t) => dele.includes(t))
-  const menu = Object.entries(JOGOS).map(([id, j]) => {
-    const eu_ = meus.includes(id), ele = dele.includes(id)
-    return `
-    <li><button class="jogo ${eu_ ? 'on' : ''} ${eu_ && ele ? 'match' : ''}" data-acao="escolher" data-jogo="${id}" aria-pressed="${eu_}">
-      <span class="marcador"></span>
-      <span class="jogo-texto"><b>${j.nome}</b><small>${j.desc}</small></span>
-      <span class="voto">${eu_ && ele ? 'os dois' : ele ? esc(nome(outro())) : ''}</span>
-    </button></li>`
-  }).join('')
-  const nomes = st.lista.map((t) => JOGOS[t].nome)
-  return `
-    <section class="tela lobby">
-      <h1>O que vai ser hoje<em>?</em></h1>
-      <p class="contexto">Marque quantos quiser. ${esc(nome(outro()))} marca do outro lado, e vocês jogam os que os dois escolherem, em sequência.</p>
-      ${linhaNoite(noite())}
-      <ol class="menu-jogos">${menu}</ol>
-      <div class="rodape-pronto">
-        <ol class="indice prontos">${linha(1)}${linha(2)}</ol>
-        <p class="vai-jogar">${!nomes.length ? 'Ninguém marcou nada ainda.' : `${comum ? 'Vão jogar' : 'Nada em comum ainda. Por enquanto'}: <b>${nomes.join(', ')}</b>`}</p>
-        ${st.prontos[eu()]
-          ? `<p class="espera"><span class="pulso"></span> Esperando ${esc(nome(outro()))}</p>`
-          : `<button class="btn largo" data-acao="pronto" ${nomes.length ? '' : 'disabled'}>Tô pronto</button>`}
-      </div>
-    </section>`
+  return telaVotacao(st, { esc, nome, eu, outro, placar: linhaNoite(noite()) })
 }
 
 function telaContagem() {
@@ -1026,7 +1004,7 @@ function decidirTela() {
   if (!dados.sala) return ['sumiu', null, telaSalaSumiu]
   if (!dados.sala.jogador2) return ['espera', null, telaEspera]
   const st = estado()
-  if (!st.ev) return [`pronto${st.escolhas[1]}|${st.escolhas[2]}|${st.prontos[1]}${st.prontos[2]}`, null, () => telaPronto(st)]
+  if (!st.ev) return [`pronto${st.votacao.etapa}|${JSON.stringify([st.escolhas, st.topa, st.prontos])}`, null, () => telaPronto(st)]
   const i = st.ev.i
   const f = fases[i]
   if (!f) return ['sumiu', null, telaSalaSumiu]
@@ -1062,7 +1040,7 @@ function desenhar(forcar = false) {
   const [cb, htmlBarra] = st ? barra(st, f?.tipo === 'final') : ['', '']
   if (forcar || chave !== chaveTela) {
     // marcar um jogo redesenha o menu, mas não pode pular pro topo nem animar de novo
-    const mudouTela = chave !== chaveTela && !(chave.startsWith('pronto') && chaveTela.startsWith('pronto'))
+    const mudouTela = chave !== chaveTela && !(chave.startsWith('pronto') && chave.split('|')[0] === chaveTela.split('|')[0])
     chaveTela = chave
     rascunho = mudouTela ? {} : rascunho
     app.innerHTML = cabecalho(f, st) + `<main class="${mudouTela ? '' : 'parado'}">${fn()}</main><div id="barra"></div>`
@@ -1187,12 +1165,21 @@ app.addEventListener('click', async (ev) => {
     try { await backend.responder(sessao.codigo, P_PRONTO, eu(), { lista: estado().lista.join() }); await recarregar() } catch (e) { el.disabled = false; alert(e.message) }
     return
   }
-  if (acao === 'escolher') {
-    const tipo = el.dataset.jogo
-    const atuais = estado().escolhas[eu()]
-    minhasEscolhas = atuais.includes(tipo) ? atuais.filter((t) => t !== tipo) : [...atuais, tipo]
+  if (acao === 'escolher' || acao === 'fechar-voto' || acao === 'reabrir-voto') {
+    const { jogos, fechado } = estado().escolhas[eu()]
+    const t = el.dataset.jogo
+    if (acao === 'escolher' && fechado) return
+    meuVoto = acao === 'escolher'
+      ? { jogos: jogos.includes(t) ? jogos.filter((x) => x !== t) : [...jogos, t], fechado: false }
+      : { jogos, fechado: acao === 'fechar-voto' }
     desenhar()
-    salvar(P_ESCOLHA, { jogos: minhasEscolhas }).catch((e) => alert('Não consegui salvar a escolha. ' + e.message))
+    salvar(P_ESCOLHA, meuVoto).catch((e) => alert('Não consegui salvar o voto. ' + e.message))
+    return
+  }
+  if (acao === 'topar') {
+    meuTopa = { ...estado().topa[eu()], [el.dataset.jogo]: el.dataset.v === '1' }
+    desenhar()
+    salvar(P_TOPA, meuTopa).catch((e) => alert('Não consegui salvar a resposta. ' + e.message))
     return
   }
   if (acao === 'stop') {
