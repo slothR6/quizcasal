@@ -560,7 +560,6 @@ async function telaPrincipal(meuId) {
       ligado = v
       if (voltou) {
         recarregar()
-        lerPapos()
         conversa?.atualizar()
       }
       else pintarLado()
@@ -610,7 +609,7 @@ async function telaPrincipal(meuId) {
 
   async function recarregar() {
     lista = await nuvem.pessoas(meuId).catch(() => lista)
-    await cofre.atualizarCofre().catch(() => {})
+    await aparelhosMudaram() // pode ter entrado ou saído um aparelho enquanto estava sem internet
     const amigos = com('amigo').map((p) => p.id)
     if (ligacao.atual && !amigos.includes(ligacao.atual.com)) ligacao.encerrar()
     canal.sincronizar(amigos)
