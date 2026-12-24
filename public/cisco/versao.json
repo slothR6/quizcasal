@@ -1,10 +1,10 @@
 {
   "version": "1.7.0",
   "notes": "Criptografia de ponta a ponta: só vocês dois conseguem ler as mensagens. Quem não atualizar não consegue conversar nem ligar.",
-  "pub_date": "2026-12-24T18:15:59.460Z",
+  "pub_date": "2026-12-24T18:37:36.888Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN28yRUNmZFJrdU8rQmJkUFZQVSt6TWpxak8vc1FlajgxMTJna2FWV1F4Z3BTb0M2MUYrelZHd3loZlNZWmptRVpuYU9OVWVKZTFlam8rc0JDY0FaN2dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTM2MTU5CWZpbGU6Q2lzY28gVm9pY2VfMS43LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuNy4wCnVSUmZaaDZYVzdMcGNRU3VHVkRLbDhFcXNTTjdmOVNJNksyNnR5dmYwM05VK3hCZkdMcHlDZzlTejhiM20vTWtiNTJMc2ZPOVNTMS9ObGlLMkxQQkN3PT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN3FsMlZ3YVB2aFI1OHgzR1pqNUlwMklVRVFsT1F3NVdqdlBxMHV3V2JtSW1ZTEhJQUN0cXRJaUpPcm16d0FsNS9oY3B0SkhLWm56UDBXRFZnTWJibndrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTM3NDU2CWZpbGU6Q2lzY28gVm9pY2VfMS43LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuNy4wClRxa2pmVGlYWUs3Tmh5SDJNUUxaODNJMTRuUkRRR1ZpYmZuR3JETzUvUGlKQ0FKbmI0VFpmejFLMEFoN25YY1IrV2lIMWladytIanNRNWgrYzFOckJRPT0K",
       "url": "https://quizcasal.vercel.app/cisco/CiscoVoice-Instalador.exe"
     }
   }
