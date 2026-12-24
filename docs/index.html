@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nossos apps</title>
+<meta name="description" content="Cisco Voice para Windows e o quiz Quem conhece quem?">
+<link rel="icon" href="icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --creme:#F3ECE0; --vinho:#7B2330; --azul:#2f5d8a; --tinta:#2a2224; --suave:#6d6264; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--creme); color:var(--tinta);
+         font-family:"Instrument Sans",system-ui,sans-serif; display:flex; justify-content:center; padding:48px 20px; }
+  main { width:100%; max-width:440px; }
+  h1 { font-family:Fraunces,Georgia,serif; font-weight:600; font-size:2.1rem; margin:0 0 6px; color:var(--vinho); text-align:center; }
+  .sub { text-align:center; color:var(--suave); margin:0 0 36px; }
+  .card { background:#fff; border:2px solid var(--tinta); padding:22px; margin-bottom:20px; box-shadow:5px 5px 0 var(--tinta); }
+  .card h2 { font-family:Fraunces,Georgia,serif; font-weight:600; margin:0 0 4px; font-size:1.4rem; }
+  .card p { margin:0 0 16px; color:var(--suave); line-height:1.45; }
+  .btn { display:block; text-align:center; text-decoration:none; font-weight:600; font-size:1.05rem;
+         padding:15px; color:#fff; border:2px solid var(--tinta); }
+  .btn:active { transform:translate(2px,2px); }
+  .cisco .btn { background:var(--vinho); }
+  .quiz .btn { background:var(--azul); }
+  .info { font-size:.85rem; color:var(--suave); margin-top:10px; text-align:center; }
+  details { margin-top:14px; font-size:.92rem; }
+  summary { cursor:pointer; font-weight:600; }
+  ol { padding-left:20px; margin:10px 0 0; line-height:1.55; }
+  .aviso { display:none; background:#fbe9ec; border-left:4px solid var(--vinho); padding:10px 12px; font-size:.9rem; margin-bottom:14px; }
+  .celular .aviso { display:block; }
+  footer { text-align:center; color:var(--suave); font-size:.8rem; margin-top:30px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Nossos apps</h1>
+  <p class="sub">Feitos pra gente</p>
+
+  <section class="card cisco">
+    <h2>Cisco Voice</h2>
+    <p>Nossa ligação e tela compartilhada, só nós dois. App para computador com Windows.</p>
+    <div class="aviso">Você está no celular. Abra este link no computador para instalar.</div>
+    <a class="btn" id="baixar" href="CiscoVoice-Instalador.exe" download>Baixar para Windows</a>
+    <div class="info">Instalador de 2 MB · versão 1.0.0</div>
+    <details>
+      <summary>Como instalar</summary>
+      <ol>
+        <li>Clique em <b>Baixar para Windows</b>.</li>
+        <li>Se o navegador perguntar, escolha <b>Manter</b> (o arquivo é seguro, só não é famoso).</li>
+        <li>Abra o arquivo baixado.</li>
+        <li>Se aparecer a tela azul "O Windows protegeu o computador", clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>.</li>
+        <li>Pronto: o Cisco Voice abre sozinho e fica no menu Iniciar.</li>
+      </ol>
+    </details>
+  </section>
+
+  <section class="card quiz">
+    <h2>Quem conhece quem?</h2>
+    <p>Nossos joguinhos ao vivo. Funciona no celular, sem instalar nada.</p>
+    <a class="btn" href="https://quizcasal.vercel.app" target="_blank" rel="noopener">Abrir o quiz</a>
+  </section>
+
+  <footer>Com carinho, Pedro</footer>
+</main>
+<script>
+  if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) document.body.classList.add('celular');
+</script>
+</body>
+</html>
