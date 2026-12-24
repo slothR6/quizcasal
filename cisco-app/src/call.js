@@ -58,7 +58,7 @@ export function criarCall({ canalDaCall, eventos }) {
   let conexao = null // id desta tentativa de conexão
   let pendentes = []
   let vigia = null
-  let estadoLocal = { mudo: false, tela: false, v: 2 } // v: 2 = sabe tocar música junto
+  let estadoLocal = { mudo: false, tela: false, v: 3 } // v: 2 = sabe tocar música junto, 3 = sabe desenhar na tela
 
   const souQuemLiga = () => outro && eu.id < outro.id
 
@@ -138,6 +138,7 @@ export function criarCall({ canalDaCall, eventos }) {
         const m = JSON.parse(data)
         if (m.tchau) eventos.desligou?.()
         else if (m.musica !== undefined) eventos.musica?.(m.musica)
+        else if (m.desenho) eventos.desenho?.(m.desenho)
         else eventos.remoto?.({ mudo: !!m.mudo, tela: !!m.tela, v: m.v || 1 })
       } catch {}
     }

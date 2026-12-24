@@ -2,6 +2,8 @@
 // A interface e a call ficam em ../src e rodam no WebView2, que já vem no Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod tela;
+
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -114,7 +116,16 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![mostrar_janela, mostrar_aviso, fechar_aviso])
+        .invoke_handler(tauri::generate_handler![
+            mostrar_janela,
+            mostrar_aviso,
+            fechar_aviso,
+            tela::janelas_abertas,
+            tela::escolher_no_seletor,
+            tela::abrir_risco,
+            tela::riscar,
+            tela::fechar_risco
+        ])
         .setup(|app| {
             let janela = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Cisco Voice")

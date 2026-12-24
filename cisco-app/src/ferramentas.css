@@ -1,0 +1,11 @@
+/* Barra do desenho: a mesma no palco e na janela transparente */
+.ferramentas { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 14px; background: #14161df2; color: #fff; box-shadow: 0 8px 26px #0007; }
+.ferramentas[hidden] { display: none; }
+.ferramentas button { white-space: nowrap; height: 36px; min-width: 36px; padding: 0 10px; border: 0; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ferramentas button:hover { background: #ffffff1f; }
+.ferramentas button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.ferramentas [aria-pressed='true'] { background: #ffffff2e; }
+.ferramentas .tinta { padding: 0; }
+.ferramentas .tinta i { width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px #0006; }
+.ferramentas .tinta[aria-pressed='true'] i { box-shadow: 0 0 0 2px #14161d, 0 0 0 4px #fff; }
+.ferramentas .ic { width: 19px; height: 19px; }

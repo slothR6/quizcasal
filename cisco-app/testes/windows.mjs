@@ -1,6 +1,6 @@
 // Roda no Windows (GitHub Actions), node testes/windows.mjs PASTA_DO_INSTALADOR (gerado com --features teste): instala em silêncio, abre o programa e conversa com ele pelo CDP do WebView2.
 import { execFileSync, spawn } from 'node:child_process'
-import { readdirSync, readFileSync, mkdirSync, existsSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer } from 'node:http'
 import { chromium } from 'playwright-core'
@@ -19,7 +19,7 @@ mkdirSync('capturas', { recursive: true })
 
 const pasta = process.argv[2]
 const arquivo = (fim) => join(pasta, readdirSync(pasta).find((f) => f.endsWith(fim)))
-execFileSync(arquivo('1.4.0_x64-setup.exe'), ['/S'])
+execFileSync(arquivo('1.5.0_x64-setup.exe'), ['/S'])
 const destino = join(process.env.LOCALAPPDATA, 'Cisco Voice')
 const exe = join(destino, 'cisco-voice.exe')
 ok('instalou sem pedir administrador', existsSync(exe), readdirSync(destino).join(', '))
@@ -110,29 +110,85 @@ captura('3-reaberto')
 console.log('      memória privada com a janela aberta:', mb(), 'MB')
 ok('sem erro no console', !erros.filter((e) => !/teste\.supabase\.co|ERR_NAME/.test(e)).length, erros.join('\n'))
 
-// Escolha do que transmitir: o que a janelinha do Windows mostra
+// Transmissão com um clique: um navegador com "Netflix" aberto e o Bloco de Notas
+const pagina = join(process.cwd(), 'netflix.html')
+writeFileSync(pagina, '<meta charset=utf-8><title>Início - Netflix</title><body style="background:#a00">')
+const edge = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
+const navegador = spawn(edge, ['--no-first-run', '--user-data-dir=' + join(process.cwd(), 'edge-teste'), '--window-size=700,500', '--window-position=20,20', 'file:///' + pagina.replaceAll('\\', '/')], { stdio: 'ignore' })
 const bloco = spawn('notepad.exe', { stdio: 'ignore' })
-await espera(2500)
+await espera(6000)
+const pegar = (c, a = {}) => p.evaluate(([c, a]) => window.__TAURI_INTERNALS__.invoke(c, a), [c, a])
+const janelas = await pegar('janelas_abertas')
+console.log('      janelas:', JSON.stringify(janelas))
+const netflix = janelas.find((j) => j.titulo.includes('Netflix'))
+const notas = janelas.find((j) => j.titulo.includes('Notepad'))
+ok('lista o navegador e o Bloco de Notas', netflix && notas)
+ok('não lista o próprio programa', !janelas.some((j) => j.titulo === 'Cisco Voice'))
 await p.evaluate(() => {
-  window.faixa = null
   const b = document.createElement('button')
   b.id = 'testeTela'
   b.style = 'position:fixed;left:0;top:60px;z-index:99;width:80px;height:40px'
-  b.onclick = () => navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'window' }, audio: true, selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include' }).then((f) => (window.faixa = f.getVideoTracks()[0].label + ' ' + JSON.stringify(f.getVideoTracks()[0].getSettings())), (e) => (window.faixa = 'erro ' + e))
+  b.onclick = async () => {
+    const t0 = performance.now()
+    window.__TAURI_INTERNALS__.invoke('escolher_no_seletor', { janela: window.alvo }).then((v) => (window.escolheu = v))
+    try {
+      const f = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'window' }, audio: true, systemAudio: 'include', windowAudio: 'window', selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include' })
+      window.faixa = { rotulo: f.getVideoTracks()[0].label, som: f.getAudioTracks().length, ms: Math.round(performance.now() - t0) }
+      f.getTracks().forEach((t) => t.stop())
+    } catch (e) { window.faixa = { erro: String(e) } }
+  }
   document.body.append(b)
 })
-await p.click('#testeTela')
-await espera(4000)
-captura('4-seletor')
-console.log(ps(`Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-$raiz=[Windows.Automation.AutomationElement]::RootElement; $a=[Windows.Automation.TreeWalker]::ControlViewWalker
-function Mostrar($e,$n){ if($n -gt 14){return}; $c=$e.Current; $pad=' '*$n; "$pad$($c.ControlType.ProgrammaticName) [$($c.Name)] $($c.ClassName) $($c.ProcessId) on=$($c.IsEnabled) $($e.GetSupportedPatterns().ProgrammaticName -join ',')"; $f=$a.GetFirstChild($e); while($f){ Mostrar $f ($n+1); $f=$a.GetNextSibling($f) } }
-$j=$a.GetFirstChild($raiz); while($j){ if($j.Current.ClassName -match 'Chrome|Tauri|Window Class|Notepad'){ Mostrar $j 0 }; $j=$a.GetNextSibling($j) }`))
-console.log('      faixa:', await p.evaluate(() => window.faixa))
-ps("(New-Object -ComObject WScript.Shell).SendKeys('{ESC}')")
-await espera(800)
-console.log('      depois do Esc:', await p.evaluate(() => (document.querySelector('#testeTela').remove(), window.faixa)))
+for (const [nome, j] of [['Netflix', netflix], ['Bloco de Notas', notas]]) {
+  if (!j) continue
+  await p.evaluate((id) => { window.faixa = window.escolheu = null; window.alvo = id }, j.id)
+  await p.click('#testeTela')
+  for (let i = 0; i < 40 && !(await p.evaluate(() => window.faixa)); i++) await espera(200)
+  const faixa = await p.evaluate(() => window.faixa)
+  ok('transmite ' + nome + ' com um clique', faixa?.rotulo?.startsWith(`window:${j.id}:`), JSON.stringify(faixa))
+  if (faixa) { await espera(600); continue }
+  captura('4-seletor')
+  console.log(ps(`Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+$raiz=[Windows.Automation.AutomationElement]::RootElement; $a=[Windows.Automation.TreeWalker]::RawViewWalker
+function Mostrar($e,$n){ if($n -gt 24){return}; $c=$e.Current; $pad=' '*$n; "$pad$($c.ControlType.ProgrammaticName) [$($c.Name)] $($c.ClassName) on=$($c.IsEnabled) $($e.GetSupportedPatterns().ProgrammaticName -join ',')"; $f=$a.GetFirstChild($e); while($f){ Mostrar $f ($n+1); $f=$a.GetNextSibling($f) } }
+$j=$a.GetFirstChild($raiz); while($j){ if($j.Current.ClassName -match 'Tauri'){ Mostrar $j 0 }; $j=$a.GetNextSibling($j) }`))
+  ps("(New-Object -ComObject WScript.Shell).SendKeys('{ESC}')")
+  await espera(800)
+}
+await p.evaluate(() => document.querySelector('#testeTela').remove())
+
+// Desenho por cima da janela transmitida
+if (notas) {
+  ok('abre a camada de desenho', (await inv('abrir_risco', { janela: notas.id, tela: null })) === 'ok')
+  await espera(2500)
+  const camada = ctx.pages().find((x) => x.url().includes('risco'))
+  const area = () => camada.evaluate(() => [screenX, screenY, innerWidth, innerHeight].join())
+  ok('camada aberta', camada, camada && (await area()))
+  const pts = Array.from({ length: 30 }, (_, i) => [0.2 + i * 0.02, 0.5 + Math.sin(i / 2) * 0.12]).flat()
+  await inv('plugin:event|emit_to', { target: { kind: 'AnyLabel', label: 'risco' }, event: 'risco-entrou', payload: { id: 'a', cor: '#ff4757', fica: true, pts } })
+  await espera(700)
+  ok('o risco do outro chega na camada', await camada?.evaluate(() => {
+    const c = document.querySelector('#lousa')
+    return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v)
+  }))
+  const estilo = () => ps(`Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll")] public static extern bool GetWindowDisplayAffinity(IntPtr h, out int a);'; $h=[W.U]::FindWindow($null,'Cisco Voice, desenho'); $a=0; [void][W.U]::GetWindowDisplayAffinity($h,[ref]$a); "$([W.U]::GetWindowLong($h,-20) -band 0x20) $a"`)
+  const solto = await estilo()
+  ok('cliques atravessam e a camada não sai na transmissão', solto === '32 17', solto)
+  await inv('riscar', { ativo: true })
+  await espera(700)
+  ok('caneta de quem transmite recebe o mouse', (await estilo()).startsWith('0 ') && (await camada?.isVisible('#ferramentas')))
+  await inv('riscar', { ativo: false })
+  const antes = await area()
+  ps(`Add-Type -Namespace W -Name M -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int l, int a, bool r);'; [void][W.M]::MoveWindow([IntPtr]${notas.id},200,150,600,400,$true)`)
+  await espera(1200)
+  const depois = await area()
+  ok('a camada acompanha a janela', antes !== depois, `${antes} -> ${depois}`)
+  await inv('fechar_risco')
+  await espera(800)
+  ok('camada fecha', !ctx.pages().some((x) => x.url().includes('risco')))
+}
 bloco.kill()
+navegador.kill()
 
 // Música juntos: o tocador da web dentro do programa, com o YouTube de verdade. Se o YouTube barrar o servidor do GitHub, só fica no registro.
 const { GET } = await import('../../api/musica.js')
@@ -163,7 +219,7 @@ site.close()
 
 // Atualização de verdade: acha a versão nova, baixa, confere a assinatura, instala e abre de novo
 const versao = () => ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`)
-let assinatura = readFileSync(arquivo('1.4.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
+let assinatura = readFileSync(arquivo('1.5.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
 const servidor = createServer((q, r) => {
   if (q.url === '/versao.json') return r.end(JSON.stringify({ version: '9.9.9', platforms: { 'windows-x86_64': { url: 'http://127.0.0.1:8787/novo.exe', signature: assinatura } } }))
   r.end(readFileSync(arquivo('9.9.9_x64-setup.exe')))
@@ -175,7 +231,7 @@ const atualizar = () => p.evaluate(async () => {
   return I.invoke('plugin:updater|download_and_install', { rid: nova.rid, onEvent: '__CHANNEL__:' + I.transformCallback(() => {}) }).then(() => 'instalou', (e) => 'erro: ' + e)
 }).catch((e) => 'fechou: ' + e.message.split('\n')[0])
 const recusa = await atualizar()
-ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.4.0'), recusa)
+ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.5.0'), recusa)
 assinatura = readFileSync(arquivo('9.9.9_x64-setup.exe.sig'), 'utf8')
 console.log('      atualizar:', await atualizar())
 const processos = () => ps("(Get-Process cisco-voice -ErrorAction SilentlyContinue | ForEach-Object Id) -join ','")

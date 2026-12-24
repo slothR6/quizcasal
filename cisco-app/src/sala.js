@@ -1,6 +1,9 @@
 // A tela da ligação: palco, mic, som, transmissão. A conexão fica em call.js.
 import { criarCall, PRESETS, MIC, TELA, SOM_TELA } from './call.js'
 import { $, esc, ler, gravar, svg, toast } from './util.js'
+import { criarLousa, ligarCaneta, criarFerramentas } from './lousa.js'
+import { menuDeTransmissao, reconhecer } from './transmitir.js'
+import { janelasAbertas, escolherNoSeletor, criarRisco } from './nativo.js'
 import { criarMusica } from './musica.js'
 import { avatar, estiloCapa, nomeEnfeitado, normalizarVisual } from './visual.js'
 
@@ -44,16 +47,22 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
       </div>
       <div class="palco" id="palco">
         <video id="video" autoplay playsinline muted></video>
+        <canvas id="lousa"></canvas>
+        <div id="ferramentas" hidden></div>
+        <button class="bt-palco" id="bCaneta">${svg('caneta')} Desenhar</button>
         <span class="info-tela" id="infoTela"></span>
         <button class="bt-cheia" id="cheia" aria-label="Tela cheia">${svg('cheia')}</button>
       </div>
       <div class="tiles">${pessoa(outro, 'tOutro')}${pessoa(eu, 'tEu')}</div>
       <section class="musica" id="musica" aria-label="Música juntos" hidden></section>
+      <div class="rapida" id="rapida" hidden></div>
       <div class="controles">
         <button class="ctl" id="bMic"></button>
         <button class="ctl" id="bFone"></button>
         <div class="junto">
           <button class="ctl largo" id="bTela"></button>
+          <button class="ctl" id="bTroca" aria-label="Trocar o que transmite" title="Trocar o que transmite" hidden>${svg('troca')}</button>
+          <button class="ctl" id="bRisco" aria-label="Desenhar na tela" title="Desenhar na tela" hidden>${svg('caneta')}</button>
           <select id="preset" aria-label="Qualidade da transmissão">${Object.entries(PRESETS)
             .map(([k, p]) => `<option value="${k}" ${k === presetAtual ? 'selected' : ''}>${p.nome}</option>`)
             .join('')}</select>
@@ -94,6 +103,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
       },
       abriu: () => musica?.reenviar(),
       musica: (m) => !fechada && musica.receber(m),
+      desenho: (m) => !fechada && desenhoDoOutro(m),
       faixaRemota(i, faixa) {
         fluxos[i].getTracks().forEach((t) => fluxos[i].removeTrack(t))
         if (faixa) fluxos[i].addTrack(faixa)
@@ -116,6 +126,52 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
   })
   $('#bMusica', el).onclick = musica.alternar
 
+  // ---- desenhar em cima da tela. Quem assiste desenha no palco; quem transmite, na camada por cima do Windows.
+  const lousaEl = $('#lousa', el)
+  // onde a imagem está dentro do palco, tirando as faixas pretas
+  const caixa = () => {
+    const [L, A] = [lousaEl.clientWidth, lousaEl.clientHeight]
+    const k = Math.min(L / (video.videoWidth || 16), A / (video.videoHeight || 9))
+    const [w, h] = [(video.videoWidth || 16) * k, (video.videoHeight || 9) * k]
+    return { x: (L - w) / 2, y: (A - h) / 2, w, h }
+  }
+  const lousa = criarLousa(lousaEl, caixa)
+  const daqui = (m) => {
+    lousa.receber(m)
+    call.enviar({ desenho: m })
+  }
+  let desenhando = false
+  function caneta(v) {
+    desenhando = v && remoto.tela
+    $('#ferramentas', el).hidden = !desenhando
+    $('.sala', el).classList.toggle('desenhando', desenhando)
+  }
+  const ferramentas = criarFerramentas($('#ferramentas', el), { aoLimpar: () => daqui({ limpa: true }), aoSair: () => caneta(false) })
+  ligarCaneta(lousaEl, caixa, { estilo: ferramentas.estilo, enviar: daqui })
+  const outroDesenha = () => remoto.v >= 3 || void toast(`Para desenhar, ${outro.nome} precisa atualizar o Cisco Voice.`)
+  $('#bCaneta', el).onclick = () => outroDesenha() && caneta(true)
+  const escSai = (e) => e.key === 'Escape' && caneta(false)
+  addEventListener('keydown', escSai)
+  const medir = new ResizeObserver(lousa.redesenhar)
+  medir.observe(lousaEl)
+  video.onresize = lousa.redesenhar
+
+  const ondeTransmito = () => tela?.getVideoTracks()[0]?.label ?? ''
+  let riscando = false
+  const risco = criarRisco({ aoRiscar: (m) => call.enviar({ desenho: m }), aoParar: () => riscar(false) })
+  async function riscar(v) {
+    if (v && !outroDesenha()) return
+    const ok = await risco.caneta(ondeTransmito(), v)
+    if (v && !ok) return toast('Só dá para desenhar transmitindo uma janela ou a tela inteira.')
+    riscando = v
+    $('#bRisco', el)?.classList.toggle('ligado', v)
+  }
+  $('#bRisco', el).onclick = () => riscar(!riscando)
+  function desenhoDoOutro(m) {
+    if (tela) risco.receber(ondeTransmito(), m)
+    else if (remoto.tela) lousa.receber(m)
+  }
+
   function palco() {
     const mudar = () => {
       if (fechada) return
@@ -126,6 +182,8 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     if ($('.sala', el).classList.contains('com-tela') !== remoto.tela && document.hasFocus() && !document.fullscreenElement) document.startViewTransition(mudar).finished.catch(() => {})
     else mudar()
     if (!remoto.tela) {
+      caneta(false)
+      lousa.receber({ limpa: true })
       $('#infoTela', el).textContent = ''
       if (document.fullscreenElement) document.exitFullscreen()
     }
@@ -199,14 +257,17 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
   function pintarTela() {
     $('#bTela', el).innerHTML = svg('tela') + `<span>${tela ? 'Parar transmissão' : 'Transmitir tela'}</span>`
     $('#bTela', el).classList.toggle('ligado', !!tela)
+    $('#bTroca', el).hidden = $('#bRisco', el).hidden = !tela
     $('#tEu', el).classList.toggle('transmitindo', !!tela)
   }
-  async function transmitir() {
+  // janela: o que a pessoa escolheu no botão rápido, ou null para escolher na lista do Windows
+  async function transmitir(janela) {
     const p = PRESETS[presetAtual]
+    if (janela) escolherNoSeletor(janela.id)
     let fluxo
     try {
       fluxo = await navigator.mediaDevices.getDisplayMedia({
-        video: restricoes(p),
+        video: { ...restricoes(p), ...(janela && { displaySurface: 'window' }) },
         audio: {
           echoCancellation: false,
           noiseSuppression: false,
@@ -223,6 +284,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
       return // fechou a janelinha de escolha
     }
     if (fechada) return fluxo.getTracks().forEach((t) => t.stop())
+    if (tela) soltarTela() // trocou: a transmissão continua, com outra imagem
     tela = fluxo
     telaDesde = Date.now()
     const v = tela.getVideoTracks()[0]
@@ -234,19 +296,48 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     call.trocarFaixa(SOM_TELA, a)
     call.setEstado({ tela: true })
     pintarTela()
+    verRapidas()
     if (!a) toast('Transmitindo sem som. Para ir com som, marque a opção de compartilhar áudio ao escolher a tela.', 8000)
   }
-  function pararTela() {
+  function soltarTela() {
     if (tela) telaMs += Date.now() - telaDesde
-    tela?.getTracks().forEach((t) => t.stop())
+    tela?.getTracks().forEach((t) => {
+      t.onended = null
+      t.stop()
+    })
     tela = null
+    riscando = false
+    $('#bRisco', el)?.classList.remove('ligado')
+    risco.fechar()
+  }
+  function pararTela() {
+    soltarTela()
     if (fechada) return
     call.trocarFaixa(TELA, null)
     call.trocarFaixa(SOM_TELA, null)
     call.setEstado({ tela: false })
     pintarTela()
+    verRapidas()
   }
-  $('#bTela', el).onclick = () => (tela ? pararTela() : transmitir())
+  $('#bTela', el).onclick = (e) => (tela ? pararTela() : menuDeTransmissao(e.currentTarget, transmitir))
+  $('#bTroca', el).onclick = (e) => menuDeTransmissao(e.currentTarget, transmitir)
+
+  // Botões prontos para o que está aberto e é conhecido. Olha de novo a cada 8 s, só com a janela à vista.
+  let rapidas = []
+  async function verRapidas() {
+    if (document.hidden) return
+    const achadas = tela ? [] : reconhecer(await janelasAbertas()).filter((j) => j.conhecido).slice(0, 4)
+    if (fechada || achadas.map((j) => j.id + j.titulo).join() === rapidas.map((j) => j.id + j.titulo).join()) return
+    rapidas = achadas
+    $('#rapida', el).hidden = !rapidas.length
+    $('#rapida', el).innerHTML = `<span>Transmitir agora</span>${rapidas.map((j, i) => `<button data-i="${i}">${svg('tela')}${esc(j.nome)}</button>`).join('')}`
+  }
+  $('#rapida', el).onclick = (e) => {
+    const b = e.target.closest('button')
+    if (b) transmitir(rapidas[b.dataset.i])
+  }
+  const olhar = setInterval(verRapidas, 8000)
+  verRapidas()
   $('#preset', el).onchange = (e) => {
     presetAtual = e.target.value
     gravar('preset', presetAtual)
@@ -308,6 +399,9 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     fechar() {
       fechada = true
       clearInterval(timer)
+      clearInterval(olhar)
+      medir.disconnect()
+      removeEventListener('keydown', escSai)
       if (document.fullscreenElement) document.exitFullscreen()
       mic?.stop()
       pararTela()
