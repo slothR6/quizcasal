@@ -1,6 +1,6 @@
 # Valendo
 
-Jogos ao vivo pra duas pessoas, cada uma no seu celular ou computador. Quem cria a sala escolhe o modo **casal** ou **amigos**; cada modo tem 26 jogos e o próprio conteúdo.
+Jogos ao vivo pra duas pessoas, cada uma no seu celular ou computador. Quem cria a sala escolhe o modo **casal** ou **amigos**; cada modo tem 27 jogos e o próprio conteúdo.
 
 Fluxo: os dois votam na galeria (voto dos dois entra, sem voto sai), combinam os jogos que só um escolheu, tocam em "Começar" e jogam na ordem. No fim de cada jogo dá pra seguir pro próximo, jogar de novo, repetir a sequência ou escolher outros, sempre com o ok dos dois. A conversa continua entre um jogo e outro.
 
@@ -10,6 +10,7 @@ Cores: azul é sempre você; o outro é vinho no modo casal (papel creme) e lara
 - `src/conteudo.js`: todas as perguntas, palavras e cartas. `c|` no começo é só do modo casal, `a|` só do modo amigos, sem marca vale pros dois.
 - `src/jogos.js`: lista de jogos e sorteio. Cada celular lembra o que já saiu e só repete quando acabar o que é novo.
 - `src/main.js`: sala, sincronia, relógio e os jogos mais antigos. `src/novos.js` e `src/mais.js`: os outros jogos.
+- `src/zerou.js`: Zerou, jogo de descarte com as regras clássicas (cor/número, Pula, Inverte, +2, Coringa, +4 com blefe e dúvida, aviso na última carta). Regras determinísticas a partir da semente do baralho, mesa animada, desenho das cartas e o lance do robô.
 - `src/disputa.js`: jogos de disputa. Nas mesas (Quatro em linha, Batalha naval, Pontinhos, Velha, Memória) cada jogador guarda só os próprios lances e a partida é refeita a partir deles; Cor enganosa, Sequência e Cabo de guerra são ao mesmo tempo, com placar ao vivo.
 - `src/aovivo.js`: base dos jogos ao vivo (posição pela transmissão direta, chegada no banco). `src/subida.js` é a Subida e `src/corrida.js` o Kart (desenho em `src/carro.js`). Regras e mapas em `src/subida-mapa.js` e `src/kart-pista.js`.
 - `src/mira.js`: Dardos (só o arremesso) e Arco e flecha (segurar, mirar, soltar), em canvas. Guarda só onde cada tiro caiu; o voo é animado nos dois lados.

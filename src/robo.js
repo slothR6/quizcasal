@@ -3,10 +3,11 @@
 import { ESTADO, sortearFrota, casasDoNavio, cruz, noMar, tracosDoQuadrado, MAR, FROTA, BOMBA, LADO, DEITADOS, COL, LIN, CASAS_VELHA } from './disputa.js'
 import { PilotoSubida, PilotoKart } from './robo-pilotos.js'
 import { LARGADA, placarCorrida } from './aovivo.js'
+import { pensaZerou } from './zerou.js'
 import { LOJA } from './visual.js'
 
 // só entram os jogos em que dá pra disputar com uma máquina
-export const JOGOS_ROBO = ['kart', 'subida', 'dardos', 'arco', 'linha', 'batalha', 'pontinhos', 'velha', 'pares', 'puxa', 'cores', 'genius', 'reflexo', 'anagrama']
+export const JOGOS_ROBO = ['kart', 'subida', 'zerou', 'dardos', 'arco', 'linha', 'batalha', 'pontinhos', 'velha', 'pares', 'puxa', 'cores', 'genius', 'reflexo', 'anagrama']
 export const NIVEIS = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' }
 const CHAVE = 'quiz-casal:nivel'
 let nivel = 'medio'
@@ -159,9 +160,11 @@ const mira = (x, y, erro) => [x + normal() * erro, y + normal() * erro].map((v) 
 const jogaDardos = () => (nivel === 'facil' ? mira(0, 0, 480) : mira(0, -600, porNivel(0, 230, 105)))
 const jogaArco = (t) => mira(0, 0, porNivel(330, 170, 75) * (1 + t.feitos[R] * 0.13))
 
-const LANCE = { ligue: jogaLigue, velha: jogaVelha, pontinhos: jogaPontinhos, pares: jogaPares, batalha: jogaBatalha, dardos: jogaDardos, arco: jogaArco }
+const jogaZerou = (t) => pensaZerou(t, R, { distrai: porNivel(0.2, 0.05, 0), esquece: porNivel(0.45, 0.15, 0), esperto: nivel !== 'facil' })
+
+const LANCE = { zerou: jogaZerou, ligue: jogaLigue, velha: jogaVelha, pontinhos: jogaPontinhos, pares: jogaPares, batalha: jogaBatalha, dardos: jogaDardos, arco: jogaArco }
 // tempo de pensar, em ms: o bastante pra ver a jogada anterior terminar
-const DEMORA = { ligue: () => entre(1000, 1700), velha: () => entre(900, 1500), pontinhos: () => entre(650, 1100), batalha: () => entre(1900, 2500), arco: () => entre(3600, 4400),
+const DEMORA = { zerou: () => entre(1300, 2300), ligue: () => entre(1000, 1700), velha: () => entre(900, 1500), pontinhos: () => entre(650, 1100), batalha: () => entre(1900, 2500), arco: () => entre(3600, 4400),
   pares: (t) => (t.errou && t.primeira === null ? entre(1700, 2200) : entre(850, 1300)), dardos: (t) => (t.lances.at(-1)?.j === R ? entre(1500, 2000) : entre(2500, 3000)) }
 
 // ------------------------------------------------------------ o robô na partida

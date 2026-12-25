@@ -6,14 +6,16 @@
 import { som, nota } from './som.js'
 import { corrida, placarCorrida } from './corrida.js'
 import { visuais, item, marcaSvg } from './visual.js'
+import { criarRegras, montaZerou, pintaZerou, toqueZerou } from './zerou.js'
 import { dardos, arco, cena, POR_VEZ, VISITAS, FLECHAS } from './mira.js'
 
-export const TEMPO_DISPUTA = { ligue: 240, arma: 60, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13, dardos: 330, arco: 330, subida: 215, kart: 144 }
+export const TEMPO_DISPUTA = { zerou: 300, ligue: 240, arma: 60, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13, dardos: 330, arco: 330, subida: 215, kart: 144 }
 export const REGRAS_DISPUTA = {
   linha: ['Na sua vez, toque numa coluna pra soltar uma peça.', 'Ganha quem juntar quatro seguidas: deitadas, em pé ou na diagonal.', 'São três partidas.'],
   batalha: ['Esconda os seus quatro navios.', 'Na sua vez, atire no mar do outro. Acertou, atira de novo.', 'Cada um tem uma bomba, que pega cinco casas de uma vez.', 'Ganha quem afundar mais navios.'],
   pontinhos: ['Na sua vez, ligue dois pontos vizinhos.', 'Quem fecha um quadrado fica com ele e joga de novo.', 'Ganha quem tiver mais quadrados no fim.'],
   velha: ['É jogo da velha, mas cada um só tem três peças na mesa.', 'Ao pôr a quarta, a sua mais antiga some. Ela fica clarinha pra avisar.', 'Junte três em linha. São cinco partidas.'],
+  zerou: ['Jogue uma carta da mesma cor, do mesmo número ou do mesmo símbolo da que está na mesa. Não tem? Compre uma, e se ela servir pode jogar na hora.', 'Pula e Inverte tiram a vez do outro. O +2 faz comprar duas e perder a vez. O Coringa troca a cor.', 'O +4 só vale se você não tiver a cor da mesa. Dá pra blefar, mas quem recebe pode duvidar: se era blefe, você compra 4; se não era, quem duvidou compra 6.', 'Com duas cartas na mão, toque em "Última!" antes de jogar. Se esquecer, o outro pode te pegar e você compra duas.', 'Ganha quem zerar a mão. São três partidas.'],
   pares: ['Na sua vez, vire duas cartas.', 'Se forem iguais, o par é seu e você joga de novo.', 'Ganha quem achar mais pares.'],
   cores: ['Aparece o nome de uma cor pintado com outra tinta.', 'Primeira rodada: toque na cor da tinta. Segunda: toque na cor que está escrita.', 'Acerto vale 1, erro tira 1. São 30 segundos.'],
   genius: ['As cores piscam numa ordem. Repita igual.', 'A cada acerto entra mais uma. Errou, acabou pra você.', 'Vale 1 ponto por ordem completa.'],
@@ -26,7 +28,7 @@ export const REGRAS_DISPUTA = {
 const contra = (j) => (j === 1 ? 2 : 1)
 const PONTARIA = ['dardos', 'arco']
 const CORRIDAS = ['subida', 'kart']
-const MESAS = ['ligue', 'batalha', 'pontinhos', 'velha', 'pares', ...PONTARIA]
+const MESAS = ['zerou', 'ligue', 'batalha', 'pontinhos', 'velha', 'pares', ...PONTARIA]
 // na mesa, o lance que decide fica à vista antes do resultado
 export const PAUSA_NO_FIM = { ...Object.fromEntries(MESAS.map((t) => [t, 2000])), batalha: 3400, dardos: 2600, arco: 2800, subida: 3000, kart: 3000 }
 
@@ -41,6 +43,7 @@ export function fasesDisputa(jogo, add, revela) {
     }
   }
   if (jogo.tipo === 'linha') rodadas('ligue', 'Partida')
+  if (jogo.tipo === 'zerou') rodadas('zerou', 'Zerou', (n) => ({ semente: c.sementes[n] }))
   if (jogo.tipo === 'dardos') rodadas('dardos', 'Dardos', undefined, revela)
   if (jogo.tipo === 'arco') rodadas('arco', 'Arco', () => ({ ventos: c.ventos }), revela)
   if (jogo.tipo === 'subida') rodadas('subida', 'Subida', (n) => ({ fase: n, semente: c.sementes[n] }), revela - 5)
@@ -204,7 +207,8 @@ function batalha(f, a) {
   })
   return { ...t, frota, tiros, afundados, bombas, pontos, venceu: maior(pontos) }
 }
-export const ESTADO = { ligue, velha, pontinhos, pares, batalha, dardos, arco }
+const zerou = criarRegras(partida)
+export const ESTADO = { zerou, ligue, velha, pontinhos, pares, batalha, dardos, arco }
 
 const saldo = (r) => Math.max(0, (r?.c || 0) - (r?.e || 0))
 const FORCA = 24 // toques de vantagem pra puxar a corda toda
@@ -258,6 +262,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
   // ---------- montagem de cada mesa (vazia) e o que muda a cada lance
   const montar = {
     ligue: () => `<div class="tampo quatro" style="--r:1.12"><div class="pecas"></div><div class="furos"></div><div class="colunas-mesa">${Array.from({ length: COL }, (_, x) => `<button data-mudo data-acao="lance" data-k="${x}" aria-label="Coluna ${x + 1}"></button>`).join('')}</div></div>`,
+    zerou: montaZerou,
     velha: () => `<div class="tampo velha" style="--r:1"><svg class="grade" viewBox="0 0 300 300"><path d="M100 12v276M200 12v276M12 100h276M12 200h276"/><path class="risco" d=""/></svg>${Array.from({ length: 9 }, (_, k) => `<button data-mudo data-acao="lance" data-k="${k}" aria-label="Casa ${k + 1}"></button>`).join('')}</div>`,
     pontinhos: () => {
       const p = (n) => 30 + n * 100, L = 60 + LADO * 100
@@ -311,6 +316,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
       })
       el.querySelectorAll('button').forEach((b, c) => (b.disabled = t.fim || t.vez !== eu() || t.g[c].length >= LIN))
     },
+    zerou(el, t, viu) { pintaZerou(el, t, viu, { eu: eu(), nomeDele: nome(outro()), calmo: calmo() }) },
     velha(el, t, viu) {
       el.querySelectorAll('button').forEach((b, k) => {
         const j = t.na[1].includes(k) ? 1 : t.na[2].includes(k) ? 2 : 0
@@ -433,6 +439,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
   const quemJoga = (t) => (t.fim ? faixa('neutro', '&nbsp;', 'Fim da partida') : t.total < 0 ? faixa('neutro', 'Preparando o mar', 'Quase') : null)
   const instrucao = {
     ligue: () => 'Toque numa coluna', velha: (t) => (t.na[eu()].length === 3 ? 'Ponha uma, a clarinha sai' : 'Escolha uma casa'), pontinhos: () => 'Ligue dois pontos',
+    zerou: (t) => (t.comprou != null ? 'Serviu: jogue ou passe' : t.pena ? 'Compre 4 ou duvide' : t.mao[eu()].length === 2 ? 'Avise "Última!" e jogue' : 'Jogue uma carta ou compre'),
     pares: (t) => (t.primeira === null ? 'Vire uma carta' : 'Agora ache o par'), batalha: () => 'Escolha onde atirar',
     dardos: () => 'Jogue o dardo pra cima', arco: () => 'Segure, mire e solte',
   }
@@ -553,6 +560,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
     subida: revelaCorrida('chegou primeiro no topo.'), kart: revelaCorrida('cruzou a linha primeiro.'),
     dardos: revelaPontaria, arco: revelaPontaria,
     ligue: revelaMesa('fechou quatro.', 'Ninguém fechou quatro.'),
+    zerou: revelaMesa('ficou sem cartas primeiro.', 'O tempo acabou empatado.'),
     velha: revelaMesa('fez três em linha.', 'O tempo acabou sem vencedor.'),
     pontinhos: revelaMesa('fechou mais quadrados.', 'Deu empate.'),
     pares: revelaMesa('achou mais pares.', 'Empate nos pares.'),
@@ -696,6 +704,13 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
       if (acao === 'misturar') { const e = meu(Number(el.dataset.i)); e.n = sortearFrota(); app.querySelector('.navios').innerHTML = e.n.map((s, n) => navio(s, 'chega', `data-navio="${n}"`)).join(''); return true }
       if (acao === 'zarpar') { umaVez(Number(el.dataset.i), { n: meu(Number(el.dataset.i)).n }); return true }
       if (acao === 'bomba') { mirar(!mira); return true }
+      if (acao === 'zerou') {
+        const f = st.f, i = st.ev?.i, a = st.resp[i] || {}
+        if (f?.tipo !== 'zerou') return true
+        const l = toqueZerou(el, zerou(f, a), eu())
+        if (l != null) { const { _v, _em, ...antes } = a[eu()] || {}; gravar(i, { ...antes, m: [...(antes.m || []), l] }); navigator.vibrate?.(12) }
+        return true
+      }
       if (acao !== 'lance') return false
       const f = st.f, i = st.ev?.i, a = st.resp[i] || {}
       if (!f || !ESTADO[f.tipo]) return true
