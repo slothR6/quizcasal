@@ -6,7 +6,7 @@ import { TERMO } from './conteudo.js'
 import { JOGOS, jogosDoModo, gerarConteudo, anotarUsados, normalizar } from './jogos.js'
 import { TEMPO_NOVOS, TIPOS_NOVOS, REGRAS_NOVOS, fasesNovas, pontosNovos, completoNovo, acabouNovo, criarNovos } from './novos.js'
 import { PAUSA_NO_FIM } from './disputa.js'
-import { chegouCorrida } from './corrida.js'
+import { chegouCorrida, preparaKart } from './corrida.js'
 import { festejar } from './festa.js'
 import { apurar, telaVotacao, limparVotacao, filtrar } from './votacao.js'
 import { meuVisual, chegouVisual, vestirPagina, limpo, visuais } from './visual.js'
@@ -95,7 +95,7 @@ function montarFases(jogo) {
     })
   }
   if (REGRAS_NOVOS[jogo.tipo]) {
-    add({ tipo: 'introjogo', dur: TEMPO.introjogo + 3 })
+    add({ tipo: 'introjogo', dur: TEMPO.introjogo + 3 + 7 * Math.max(0, REGRAS_NOVOS[jogo.tipo].length - 3) }) // mais regra, mais tempo pra ler
     fasesNovas(jogo, add, TEMPO.revela)
   }
   if (jogo.tipo === 'dilema') {
@@ -552,6 +552,7 @@ function tique() {
   if (f.tipo === 'final') return
   const a = st.resp[st.ev.i] || {}
   if (ehExplicacao(f)) {
+    if (fases.jogo?.tipo === 'kart') preparaKart()
     const meu = !!a[eu()]?.pular, dele = !!a[outro()]?.pular, txt = app.querySelector('[data-pulou] span:last-child'), bt = app.querySelector('[data-acao=pular-regras]')
     const frase = meu ? `Falta ${nome(outro())} também querer começar` : dele ? `${nome(outro())} já quer começar` : 'Já vai começar'
     if (txt && txt.textContent !== frase) txt.textContent = frase

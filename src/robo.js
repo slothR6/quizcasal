@@ -253,7 +253,7 @@ export function criarRobo({ gravar, entrega, agora }) {
     ouviu(evento, m) {
       if (evento !== 'corrida' || !corrida || m.i !== corrida.i) return
       if (m.at) corrida.piloto.leva(m.at, m)
-      else if (m.d != null) corrida.humano = { d: m.d, x: m.x, v: m.v, t: m.t }
+      else if (m.d != null) corrida.humano = m
     },
     // roupa nova a cada sala
     visual: () => ({ ...Object.fromEntries(Object.entries(LOJA).map(([c, l]) => [c, algum(l.itens).id])), personagem: 'robo' }),

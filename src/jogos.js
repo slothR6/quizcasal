@@ -5,7 +5,7 @@ import * as C from './conteudo.js'
 export const JOGOS = {
   cinco: { tipo: 'conhecer', nome: 'Cinco coisas', curta: 'Adivinhe as cinco coisas que o outro escreveu sobre você.' },
   desenho: { tipo: 'dupla', nome: 'Desenha aí', curta: 'Um desenha, o outro vê ao vivo e chuta.' },
-  kart: { tipo: 'disputa', nome: 'Kart', curta: 'Corrida ao vivo com curva fechada, sorteio e armadilha.' },
+  kart: { tipo: 'disputa', nome: 'Kart', curta: 'Corrida ao vivo em 3D, com derrapagem, turbo e caixa surpresa.' },
   subida: { tipo: 'disputa', nome: 'Subida', curta: 'Pule pelos obstáculos e chegue primeiro no topo.' },
   dardos: { tipo: 'disputa', nome: 'Dardos', curta: 'Arremesse e some mais pontos. A mosca vale 50.' },
   arco: { tipo: 'disputa', nome: 'Arco e flecha', curta: 'Segure a mira firme, conte com o vento e solte.' },

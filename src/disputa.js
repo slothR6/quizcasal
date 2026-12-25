@@ -4,7 +4,7 @@
 // - ao mesmo tempo: cada um joga no próprio ritmo e guarda o placar, que aparece ao vivo no outro.
 // A tela é montada uma vez e depois só atualizada (`pintar`), pra queda, virada e explosão animarem de verdade.
 import { som, nota } from './som.js'
-import { corrida, placarCorrida } from './corrida.js'
+import { corrida, preparaKart, placarCorrida } from './corrida.js'
 import { visuais, item, marcaSvg } from './visual.js'
 import { criarRegras, montaZerou, pintaZerou, toqueZerou } from './zerou.js'
 import { dardos, arco, cena, POR_VEZ, VISITAS, FLECHAS } from './mira.js'
@@ -22,7 +22,7 @@ export const REGRAS_DISPUTA = {
   dardos: ['Segure o dardo e jogue com um movimento rápido pra cima, como se fosse de verdade.', 'A força decide a altura e a direção decide o lado. A régua mostra a força dos seus últimos dardos.', 'O anel de fora vale o dobro, o do meio vale o triplo, e a mosca vale 50.', 'São três vezes de três dardos. Ganha quem somar mais.'],
   arco: ['Segure pra abrir a mira e arraste até o alvo. Solte pra atirar.', 'A mão firma no começo e cansa depois. Quando o anel enche, a flecha sai sozinha.', 'O vento empurra a flecha: mire um pouco pro lado contrário.', 'São cinco flechas, e o alvo fica cada vez mais longe.'],
   subida: ['Cada toque é um pulo. Seu personagem sobe dentro de uma bolha colorida.', 'A bolha atravessa tudo que for da cor dela e estoura no resto. A estrela troca a cor.', 'Cuidado com as armadilhas de cara brava: nessas, só passando na hora certa.', 'Estourou, volta pra última bandeira. São três torres, e ganha quem chegar primeiro no topo.'],
-  kart: ['O kart acelera sozinho. Segure o lado esquerdo ou direito pra virar; os dois juntos freiam.', 'Curva com placa vermelha é fechada: freie ou entre por dentro, senão você vai parar no muro.', 'Segure a curva até sair faísca e solte: a derrapagem vira turbo.', 'A caixa amarela é sorteio, e pode dar azar. A vermelha é sempre armadilha.'],
+  kart: ['O kart acelera sozinho. Arraste o dedo pra virar (no computador, use as setas).', 'Na curva, segure "Derrapar": o kart fecha mais e junta faísca azul, laranja e rosa. Solte pra sair com turbo.', 'Aperte "Derrapar" bem na hora do "Já!" pra largar na frente.', 'As caixas sorteiam poder ou azar. Placa laranja dá turbo, e a rampa faz voar.', 'São três voltas. Quem cruza a linha primeiro ganha.'],
   puxa: ['Espere o "Já!" e toque no botão o mais rápido que puder.', 'A corda anda pro lado de quem toca mais.', 'São três puxadas.'],
 }
 const contra = (j) => (j === 1 ? 2 : 1)
@@ -519,7 +519,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
 
   const telas = {
     ...Object.fromEntries(MESAS.map((t) => [t, telaMesa])),
-    ...Object.fromEntries(CORRIDAS.map((t) => [t, (f) => `<section class="tela mesa m-${t}">${faixa('neutro', t === 'subida' ? 'Primeiro no topo ganha' : 'Duas voltas', { subida: ['Jardim', 'Nuvens', 'Espaço'], kart: ['Praia', 'Serra nevada', 'Cidade à noite'] }[t][f.fase])}<div class="folha"><div class="cena" data-corrida><canvas></canvas></div></div></section>`])),
+    ...Object.fromEntries(CORRIDAS.map((t) => [t, (f) => `<section class="tela mesa m-${t}">${faixa('neutro', t === 'subida' ? 'Primeiro no topo ganha' : 'Três voltas', { subida: ['Jardim', 'Nuvens', 'Espaço'], kart: ['Praia', 'Serra nevada', 'Cidade à noite'] }[t][f.fase])}<div class="folha"><div class="cena" data-corrida><canvas></canvas></div></div></section>`])),
     arma(f, i) {
       const e = rascunho(i, { n: sortearFrota() })
       return `<section class="tela mesa m-batalha">${faixa('eu', 'Arraste pra mover, toque pra girar', 'Seus navios')}

@@ -1,12 +1,13 @@
 // A loja: escolhe a categoria, vê a prévia em movimento, pega e usa. Tudo de graça por enquanto (o preço vem de visual.js).
 import { LOJA, FORMA_DA_FESTA, item, meuVisual, tenho, pegar, forma, pedaco } from './visual.js'
 import { boneco } from './boneco.js'
-import { carro } from './carro.js'
+import { buscar3d } from './kart.js'
 import { desenhaArco } from './mira.js'
 import { desenhoNavio } from './disputa.js'
 import { AZUL } from './aovivo.js'
 import { som } from './som.js'
 
+let foto = null // o kart em 3D, baixado quando a pessoa abre essa parte
 const EM_HTML = ['cartas', 'frota'] // desenhados pelo CSS, como no jogo
 
 // o dardo de lado, com a ponta pra cima
@@ -34,9 +35,8 @@ export function pinta(g, cat, v, W, H, t, grande) {
     const q = item(cat, v).id; if (q === 'nada') { g.strokeStyle = '#8a8178'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, m * 0.2, 0, 7); g.moveTo(x - m * 0.14, y + m * 0.14); g.lineTo(x + m * 0.14, y - m * 0.14); g.stroke() }
     else for (let k = 5; k >= 0; k--) pedaco(g, q, k, x - m * 0.28 + k * m * 0.11, y + m * 0.25 - k * m * 0.1, m * (0.05 + k * 0.014), 0.5 - k * 0.09)
   } else if (cat === 'carro' || cat === 'pintura') {
-    const vira = grande ? Math.sin(t / 800) : 0
-    if (grande) { g.fillStyle = '#4b4a58'; g.beginPath(); g.moveTo(x - W * 0.12, H * 0.3); g.lineTo(x + W * 0.12, H * 0.3); g.lineTo(x + W * 0.52, H); g.lineTo(x - W * 0.52, H); g.fill(); for (let k = 0; k < 5; k++) { const p = ((k + t / 260) % 5) / 5, z = p * p, a = H * (0.3 + 0.7 * z), e = 1 + z * 8; g.fillStyle = '#f4f1ea'; g.fillRect(x - e, a, e * 2, e * 3) } }
-    carro(g, x + vira * W * 0.06, y + m * (grande ? 0.4 : 0.34), m * (grande ? 0.68 : 0.76), AZUL, v, { vira, t, anda: grande, turbo: grande && t % 4200 < 1100 })
+    if (grande) { g.fillStyle = 'rgb(20 20 40 / 0.16)'; g.beginPath(); g.ellipse(x, y + m * 0.27, m * 0.42, m * 0.1, 0, 0, 7); g.fill() }
+    foto?.(g, x, y - m * 0.02, m * (grande ? 1.12 : 1.5), v, AZUL, { ang: grande ? t / 1500 : 2.55, t, turbo: grande && t % 4200 < 1100 })
   } else if (cat === 'penas' || cat === 'metal') dardoEmPe(g, x, y + (grande ? Math.sin(t / 500) * m * 0.04 : 0), m * 0.86, 0.6 + (grande ? Math.sin(t / 900) * 0.25 : 0), v)
   else if (cat === 'arco') { const e = m * 0.0017, k = grande ? (Math.sin(t / 700) + 1) / 2 : 0.2; g.save(); g.translate(x - 8 * e, y); g.rotate(0.35); desenhaArco(g, e, k, item('arco', v).tons); g.restore() }
   else if (cat === 'marca') {
@@ -93,6 +93,7 @@ function mostrar() {
   const caixa = janela.querySelector('.itens')
   caixa.innerHTML = LOJA[cat].itens.map((i) => `<button data-item="${i.id}">${EM_HTML.includes(cat) ? emHtml(cat, i.id) : '<canvas></canvas>'}<b>${i.nome}</b><small></small></button>`).join('')
   caixa.scrollTop = 0
+  if (!foto && ['carro', 'pintura'].includes(cat)) buscar3d().then((m) => { foto = m.fotoKart; if (janela.open) mostrar() }).catch(() => {})
   if (!EM_HTML.includes(cat)) caixa.querySelectorAll('button').forEach((b) => { const p = pronta(b.querySelector('canvas')); if (p) pinta(p.g, cat, { ...prova, [cat]: b.dataset.item }, p.W, p.H, 1500, false) })
   acertar()
 }
