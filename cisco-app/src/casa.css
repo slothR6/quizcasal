@@ -351,8 +351,21 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
 .com-tela .tile { grid-template-columns: auto minmax(0, 1fr); justify-content: start; }
 .com-tela .tile-nome { justify-self: start; padding: 4px 12px; }
 .com-tela .tile-nome::after { width: 18px; }
+@media (max-width: 1080px) {
+  .com-musica .tile { grid-template-columns: auto minmax(0, 1fr); justify-content: start; }
+  .com-musica .tile-nome { justify-self: start; padding: 4px 12px; }
+  .com-musica .tile-nome::after { width: 18px; }
+}
 @media (max-width: 760px) {
-  .com-tela .tile-nome::after, .com-musica .tile-nome::after { display: none; }
-  .com-tela .tile { gap: 8px; padding: 6px; }
-  .com-tela .tile-nome { font-size: 0.9em; padding: 4px 10px; }
+  :is(.com-tela, .com-musica, .com-papo) .tile-nome::after { display: none; }
+  :is(.com-tela, .com-musica, .com-papo) .tile { grid-template-columns: auto minmax(0, 1fr); justify-content: start; gap: 8px; padding: 6px; }
+  :is(.com-tela, .com-musica, .com-papo) .tile-nome { justify-self: start; font-size: 0.9em; padding: 4px 10px; }
+  /* música no celular: o vídeo em cima, o nome e os botões embaixo, tudo na largura da tela */
+  .musica.tocando { grid-template: auto auto auto auto minmax(0, 1fr) / minmax(0, 1fr); }
+  .musica.tocando > * { grid-column: 1 !important; }
+  .musica.tocando .m-tocador { grid-row: 2; height: auto; aspect-ratio: 16 / 9; }
+  .musica.tocando .m-agora { grid-area: 3 / 1; padding: 10px 16px 4px; }
+  .musica.tocando #mForm { grid-row: 4; padding-top: 8px; }
+  .musica.tocando .m-rola { grid-row: 5; min-height: 110px; }
+  .m-botoes .vol input { width: 80px !important; }
 }
