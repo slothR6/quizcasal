@@ -510,6 +510,20 @@ h1 em.meu { color: var(--azul); } h1 em.dele { color: var(--vinho); }
 .revela .lado-mar .tampo, .revela .frota { width: min(calc(50cqw - 6px), calc(100cqh - 38px)); }
 .revela [data-frota] { display: none; }
 
+/* dardos e arco */
+.cena { width: 100cqw; height: 100cqh; border-radius: 12px; overflow: hidden; background: #2a1f1a; }
+.cena canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.m-arco .cena canvas { cursor: crosshair; }
+.tabela-tiros { margin: 10px 0 calc(12px + var(--seguro)); position: relative; }
+.tabela-tiros p { display: flex; align-items: center; gap: 6px; margin: 0 0 5px; color: var(--peca); font-size: 15px; font-weight: 600; }
+.tabela-tiros p > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabela-tiros .vez > span::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: currentColor; vertical-align: 2px; }
+.tabela-tiros p > i { flex: none; min-width: 36px; padding: 0 5px; font: 500 15px/28px var(--sans); text-align: center; background: var(--peca); color: var(--papel); font-variant-numeric: tabular-nums; }
+.tabela-tiros p > i.vazia { background: none; box-shadow: inset 0 0 0 1px var(--linha); height: 28px; }
+.tabela-tiros p > b { flex: none; min-width: 50px; text-align: right; font: 400 28px/1 var(--serif); }
+.tabela-tiros .restam { justify-content: center; margin: 8px 0 0; }
+.tabela-tiros .restam i { min-width: 34px; height: 5px; padding: 0; background: var(--tinta); } .tabela-tiros .restam .foi { background: var(--linha); }
+
 /* cor enganosa, sequência, cabo de guerra */
 .corrida { display: grid; grid-template-columns: 76px 1fr 30px; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--peca); }
 .corrida span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -718,6 +732,10 @@ h1 em.meu { color: var(--azul); } h1 em.dele { color: var(--vinho); }
   .pc .galeria { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
 }
 
+.pc .tabela-tiros p { font-size: 18px; margin-bottom: 10px; } .pc .tabela-tiros p > i { font-size: 18px; line-height: 36px; min-width: 38px; } .pc .tabela-tiros p > i.vazia { height: 36px; } .pc .tabela-tiros p > b { font-size: 38px; min-width: 62px; }
+.largo .mesa .tabela-tiros p:not(.restam) { flex-wrap: wrap; } .largo .mesa .tabela-tiros p > span { flex: 1 1 calc(100% - 90px); } .largo .mesa .tabela-tiros p > b { order: 1; } .largo .mesa .tabela-tiros p > i { order: 2; flex: 1; }
+.pc .tabela-tiros .restam i { height: 7px; }
+
 /* cor enganosa e cabo de guerra */
 .pc .cores, .pc .puxa { max-width: 1080px; }
 .pc .palavra-cor { flex: 0 1 34vh; font-size: min(170px, 13vw, 22vh); }
@@ -830,6 +848,7 @@ h1 em.meu { color: var(--azul); } h1 em.dele { color: var(--vinho); }
 .deitado:not(.com-chat) .tela.puxa { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; grid-template-rows: min-content min-content 1fr; }
 .deitado:not(.com-chat) .tela.puxa > * { grid-column: 1; }
 .deitado:not(.com-chat) .tela.puxa > .puxador { grid-column: 2; grid-row: 1 / span 3; height: calc(var(--alt) - 100px); }
+.deitado .revela .tabela-tiros { display: none; } .deitado .tabela-tiros { margin: 4px 0 0; } .deitado .tabela-tiros p > i { min-width: 28px; padding: 0 3px; }
 .deitado .revela:has(> [data-corda]) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; align-content: start; }
 .deitado .revela:has(> [data-corda]) > * { grid-column: 1; }
 .deitado .revela:has(> [data-corda]) > .lado-a-lado { grid-column: 2; grid-row: 1 / span 4; }

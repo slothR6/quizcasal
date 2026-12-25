@@ -4,8 +4,9 @@
 // - ao mesmo tempo: cada um joga no próprio ritmo e guarda o placar, que aparece ao vivo no outro.
 // A tela é montada uma vez e depois só atualizada (`pintar`), pra queda, virada e explosão animarem de verdade.
 import { som, nota } from './som.js'
+import { dardos, arco, cena, POR_VEZ, VISITAS, FLECHAS } from './mira.js'
 
-export const TEMPO_DISPUTA = { ligue: 240, arma: 60, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13 }
+export const TEMPO_DISPUTA = { ligue: 240, arma: 60, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13, dardos: 330, arco: 330 }
 export const REGRAS_DISPUTA = {
   linha: ['Na sua vez, toque numa coluna pra soltar uma peça.', 'Ganha quem juntar quatro seguidas: deitadas, em pé ou na diagonal.', 'São três partidas.'],
   batalha: ['Esconda os seus quatro navios.', 'Na sua vez, atire no mar do outro. Acertou, atira de novo.', 'Cada um tem uma bomba, que pega cinco casas de uma vez.', 'Ganha quem afundar mais navios.'],
@@ -14,12 +15,15 @@ export const REGRAS_DISPUTA = {
   pares: ['Na sua vez, vire duas cartas.', 'Se forem iguais, o par é seu e você joga de novo.', 'Ganha quem achar mais pares.'],
   cores: ['Aparece o nome de uma cor pintado com outra tinta.', 'Primeira rodada: toque na cor da tinta. Segunda: toque na cor que está escrita.', 'Acerto vale 1, erro tira 1. São 30 segundos.'],
   genius: ['As cores piscam numa ordem. Repita igual.', 'A cada acerto entra mais uma. Errou, acabou pra você.', 'Vale 1 ponto por ordem completa.'],
+  dardos: ['Arraste o dardo pra cima e solte, como se jogasse de verdade.', 'A direção do gesto é a direção do dardo. Mais rápido vai mais alto.', 'O anel de fora vale o dobro, o do meio vale o triplo, e a mosca vale 50.', 'São três vezes de três dardos. Ganha quem somar mais.'],
+  arco: ['Segure pra puxar a corda, arraste pra mirar e solte pra atirar.', 'Não demore: o braço cansa e a mira treme cada vez mais.', 'O vento empurra a flecha. Mire um pouco pro lado contrário.', 'São cinco flechas, com o alvo cada vez mais difícil.'],
   puxa: ['Espere o "Já!" e toque no botão o mais rápido que puder.', 'A corda anda pro lado de quem toca mais.', 'São três puxadas.'],
 }
 const contra = (j) => (j === 1 ? 2 : 1)
-const MESAS = ['ligue', 'batalha', 'pontinhos', 'velha', 'pares']
+const PONTARIA = ['dardos', 'arco']
+const MESAS = ['ligue', 'batalha', 'pontinhos', 'velha', 'pares', ...PONTARIA]
 // na mesa, o lance que decide fica à vista antes do resultado
-export const PAUSA_NO_FIM = { ...Object.fromEntries(MESAS.map((t) => [t, 2000])), batalha: 3400 }
+export const PAUSA_NO_FIM = { ...Object.fromEntries(MESAS.map((t) => [t, 2000])), batalha: 3400, dardos: 2600, arco: 2800 }
 
 export function fasesDisputa(jogo, add, revela) {
   const c = jogo.conteudo
@@ -32,6 +36,8 @@ export function fasesDisputa(jogo, add, revela) {
     }
   }
   if (jogo.tipo === 'linha') rodadas('ligue', 'Partida')
+  if (jogo.tipo === 'dardos') rodadas('dardos', 'Dardos', undefined, revela)
+  if (jogo.tipo === 'arco') rodadas('arco', 'Arco', () => ({ ventos: c.ventos }), revela)
   if (jogo.tipo === 'pontinhos') rodadas('pontinhos', 'Pontinhos')
   if (jogo.tipo === 'velha') rodadas('velha', 'Velha', undefined, revela - 4)
   if (jogo.tipo === 'pares') rodadas('pares', 'Memória', () => ({ cartas: c.cartas }))
@@ -191,7 +197,7 @@ function batalha(f, a) {
   })
   return { ...t, frota, tiros, afundados, bombas, pontos, venceu: maior(pontos) }
 }
-const ESTADO = { ligue, velha, pontinhos, pares, batalha }
+const ESTADO = { ligue, velha, pontinhos, pares, batalha, dardos, arco }
 
 const saldo = (r) => Math.max(0, (r?.c || 0) - (r?.e || 0))
 const FORCA = 24 // toques de vantagem pra puxar a corda toda
@@ -260,6 +266,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
     batalha: () => `<div class="mares">${ladoMar(false)}${ladoMar(true)}</div>`,
   }
   const mar = (toca) => `<div class="navios"></div>${Array.from({ length: MAR * MAR }, (_, k) => (toca ? `<button data-mudo data-acao="lance" data-k="${k}" data-casa="${k}" aria-label="Casa ${k + 1}"></button>` : `<span data-casa="${k}"></span>`)).join('')}`
+  for (const t of PONTARIA) montar[t] = () => '<div class="cena"><canvas></canvas></div>'
   const ladoMar = (seu) => `<div class="lado-mar ${seu ? 'mar-seu' : 'mar-alvo'}"><p class="frota ${seu ? 'meu' : 'dele'}"><b>${seu ? 'Seu mar' : `Mar de ${O()}`}</b><span data-frota>${FROTA.map((n, k) => `<svg data-n="${k}" viewBox="0 0 ${n * 100} 100" style="--n:${n}"><path d="${casco(n)}"/></svg>`).join('')}</span></p><div class="tampo mar" style="--r:1">${mar(!seu)}<p class="grito-mar" aria-live="polite"></p></div></div>`
   const navio = ([x, y, d, n], c = '', extra = '') => `<i class="navio ${c}" ${extra} style="left:${(x / MAR) * 100}%;top:${(y / MAR) * 100}%;width:${((d ? n : 1) / MAR) * 100}%;height:${((d ? 1 : n) / MAR) * 100}%">${desenhoNavio(n, d)}</i>`
 
@@ -342,6 +349,17 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
       el.querySelectorAll('.mar button').forEach((b, k) => (b.disabled = t.total < 0 || t.fim || t.vez !== eu() || !!t.tiros[eu()][k]))
     },
   }
+  let lancar = () => false // o arremesso da vez; atualizarMesa deixa pronto
+  for (const tipo of PONTARIA) pintar[tipo] = (el, t, viu, agora, f) => cena(el, tipo).recebe(f, t, viu, { eu: eu(), jogar: (p) => lancar(p) })
+  // placar com cada arremesso: dardos somados por vez, flechas uma a uma
+  function placarPontaria(f, t) {
+    const casas = f.tipo === 'dardos' ? VISITAS : FLECHAS, junta = f.tipo === 'dardos' ? POR_VEZ : 1
+    const atual = !t.fim && junta > 1 ? t.lances.filter((l) => l.j === t.vez && Math.floor(l.n / junta) === Math.floor(t.feitos[t.vez] / junta)) : []
+    return `<div class="tabela-tiros">${[eu(), outro()].map((j) => {
+      const meus = t.lances.filter((l) => l.j === j)
+      return `<p class="${classe(j)} ${!t.fim && t.vez === j ? 'vez' : ''}"><span>${j === eu() ? 'Você' : O()}</span>${Array.from({ length: casas }, (_, k) => { const g = meus.slice(k * junta, (k + 1) * junta); return `<i class="${g.length ? '' : 'vazia'}">${g.length ? g.reduce((s, l) => s + l.v, 0) : ''}</i>` }).join('')}<b>${t.pontos[j]}</b></p>`
+    }).join('')}${junta > 1 && !t.fim ? `<p class="restam" aria-label="Dardos que faltam">${Array.from({ length: junta }, (_, k) => `<i class="${k < atual.length ? 'foi' : ''}"></i>`).join('')}</p>` : ''}</div>`
+  }
   // mar em que `de` atira. O próprio mar mostra os navios; o do outro, só os afundados (ou tudo no fim).
   // O tiro leva QUEDA ms pra cair: até lá nada na tela pode contar o resultado.
   const QUEDA = 420
@@ -404,6 +422,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
   const instrucao = {
     ligue: () => 'Toque numa coluna', velha: (t) => (t.na[eu()].length === 3 ? 'Ponha uma, a clarinha sai' : 'Escolha uma casa'), pontinhos: () => 'Ligue dois pontos',
     pares: (t) => (t.primeira === null ? 'Vire uma carta' : 'Agora ache o par'), batalha: () => 'Escolha onde atirar',
+    dardos: () => 'Jogue o dardo pra cima', arco: (t) => (t.feitos[eu()] >= 3 ? 'O alvo anda. Segure, mire e solte' : 'Segure, mire e solte'),
   }
   const COM_PLACAR = { pontinhos: 'quadrados', pares: 'pares', batalha: 'navios' }
   const placarMesa = (f, t) => (COM_PLACAR[f.tipo] ? `<p class="placar-mesa"><span class="meu">Você <b>${t.pontos[eu()]}</b></span><small>${COM_PLACAR[f.tipo]}</small><span class="dele"><b>${t.pontos[outro()]}</b> ${O()}</span></p>` : `<p class="legenda"><span><i class="meu"></i>Você</span><span><i class="dele"></i>${O()}</span></p>`)
@@ -413,15 +432,21 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
     if (!el) return
     const t = ESTADO[f.tipo](f, st.resp[i])
     const viu = el.dataset.pronta === '1'
-    pintar[f.tipo](el.firstElementChild, t, viu, performance.now())
+    if (PONTARIA.includes(f.tipo)) lancar = (p) => {
+      const a = st.resp[i] || {}, { _v, _em, ...antes } = a[eu()] || {}
+      if (t.fim || t.vez !== eu()) return false
+      gravar(i, { ...antes, m: [...(antes.m || []), p] })
+    }
+    pintar[f.tipo](el.firstElementChild, t, viu, performance.now(), f)
     el.dataset.pronta = '1'
     if (f.tipo === 'batalha' && performance.now() < seguraAte) return
+    if (PONTARIA.includes(f.tipo) && performance.now() < cena(el.firstElementChild, f.tipo).ate) return
     const minha = t.vez === eu()
     const sinal = `${t.total}/${t.vez}/${t.fim}/${JSON.stringify(t.pontos)}`
     if (el.dataset.sinal === sinal) return
     el.dataset.sinal = sinal
     app.querySelector('.faixa').outerHTML = quemJoga(t) || faixa(minha ? 'eu' : 'outro', minha ? instrucao[f.tipo](t) : 'Espere a jogada', minha ? 'Sua vez' : `Vez de ${O()}`)
-    app.querySelector('[data-placar]').innerHTML = f.tipo === 'batalha' ? arsenal(t, minha) : placarMesa(f, t)
+    app.querySelector('[data-placar]').innerHTML = f.tipo === 'batalha' ? arsenal(t, minha) : PONTARIA.includes(f.tipo) ? placarPontaria(f, t) : placarMesa(f, t)
     if (f.tipo === 'batalha') { mirar(false); if (!t.fim) el.firstElementChild.classList.toggle('foco-seu', !minha) }
   }
   const arsenal = (t, minha) => `<button class="btn fantasma largo bomba" data-acao="bomba" aria-pressed="false" ${t.bombas[eu()] || !minha || t.fim || t.total < 0 ? 'disabled' : ''}><b>${t.bombas[eu()] ? 'Bomba já usada' : 'Usar a bomba'}</b><small>Pega cinco casas, em cruz</small></button>`
@@ -508,7 +533,9 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
     return `${titulo(t.venceu, frase, nada)}${COM_PLACAR[f.tipo] ? placarMesa(f, t) : ''}<div class="folha" data-mesa="fim" data-ref="${i}">${montar[f.tipo](f)}</div>`
   }
   const duas = (f, a, texto) => `<div class="lado-a-lado sempre">${[1, 2].map((j) => `<div><p class="quem">${esc(nome(j))}</p><p class="numero-grande ${classe(j)}">${texto(a[j])}</p></div>`).join('')}</div>`
+  const revelaPontaria = (f, i, st) => { const t = ESTADO[f.tipo](f, st.resp[i]); return `${titulo(t.venceu, 'tem a melhor mira.', 'Empate na pontaria.')}${duas(f, t.pontos, (p) => `${p}<small>pontos</small>`)}${placarPontaria(f, { ...t, fim: true })}` }
   const revelas = {
+    dardos: revelaPontaria, arco: revelaPontaria,
     ligue: revelaMesa('fechou quatro.', 'Ninguém fechou quatro.'),
     velha: revelaMesa('fez três em linha.', 'O tempo acabou sem vencedor.'),
     pontinhos: revelaMesa('fechou mais quadrados.', 'Deu empate.'),

@@ -13,6 +13,8 @@ const DESENHOS = {
   stop: '<path d="M21 6h22l15 15v22L43 58H21L6 43V21z"/><path class="cor" d="M20 32h24"/>',
   reflexo: '<circle cx="32" cy="32" r="25"/><path class="cor cheio" d="M36 12L20 36h11l-3 16 16-24H33z"/>',
   anagrama: '<rect x="5" y="24" width="16" height="16" transform="rotate(-12 13 32)"/><rect class="cor cheio" x="24" y="16" width="16" height="16" transform="rotate(8 32 24)"/><rect x="43" y="28" width="16" height="16" transform="rotate(-6 51 36)"/>',
+  dardos: '<circle cx="28" cy="36" r="22"/><circle cx="28" cy="36" r="12"/><circle class="cor cheio" cx="28" cy="36" r="4"/><path class="cor" d="M28 36L50 14M50 14V5M50 14h9"/>',
+  arco: '<path d="M18 6c30 8 30 44 0 52"/><path d="M18 6v52" stroke-dasharray="3 3"/><path class="cor" d="M6 32h50M48 25l8 7-8 7M6 32l-3-5M6 32l-3 5"/>',
   linha: '<rect x="6" y="10" width="52" height="44"/><circle class="cor cheio" cx="16" cy="44" r="5"/><circle class="cor cheio" cx="27" cy="35" r="5"/><circle class="cor cheio" cx="38" cy="26" r="5"/><circle class="cor cheio" cx="49" cy="18" r="5"/><circle cx="38" cy="44" r="5"/><circle cx="49" cy="44" r="5"/><circle cx="27" cy="46" r="3"/>',
   batalha: '<path d="M4 50c5-5 9-5 14 0s9 5 14 0 9-5 14 0 9 5 14 0"/><path class="cor cheio" d="M10 36h44l-7 10H17z"/><path d="M22 36V26h16v10M30 26V14M30 14l12 5-12 5"/>',
   pontinhos: '<rect class="cor cheio" x="14" y="14" width="18" height="18"/><path d="M10 10h26v26H10zM36 36h18"/><circle cx="10" cy="10" r="3"/><circle cx="36" cy="10" r="3"/><circle cx="10" cy="36" r="3"/><circle cx="36" cy="36" r="3"/><circle cx="54" cy="36" r="3"/><circle cx="54" cy="10" r="3"/><circle cx="36" cy="54" r="3"/><circle cx="10" cy="54" r="3"/><circle cx="54" cy="54" r="3"/>',
