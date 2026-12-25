@@ -13,6 +13,8 @@ const DESENHOS = {
   stop: '<path d="M21 6h22l15 15v22L43 58H21L6 43V21z"/><path class="cor" d="M20 32h24"/>',
   reflexo: '<circle cx="32" cy="32" r="25"/><path class="cor cheio" d="M36 12L20 36h11l-3 16 16-24H33z"/>',
   anagrama: '<rect x="5" y="24" width="16" height="16" transform="rotate(-12 13 32)"/><rect class="cor cheio" x="24" y="16" width="16" height="16" transform="rotate(8 32 24)"/><rect x="43" y="28" width="16" height="16" transform="rotate(-6 51 36)"/>',
+  kart: '<path d="M8 44h48l-6-14H36l-5-8H20l-3 8H8z"/><circle class="cor cheio" cx="18" cy="46" r="8"/><circle class="cor cheio" cx="46" cy="46" r="8"/><path d="M26 22a7 7 0 1 1 1 0"/>',
+  subida: '<path d="M17 40a17 17 0 0 1 9-26M47 40a17 17 0 0 0-9-26"/><path d="M12 58h40"/><circle class="cor cheio" cx="32" cy="34" r="6"/><path class="cor" d="M32 52v-8M27 49l5-5 5 5"/>',
   dardos: '<circle cx="28" cy="36" r="22"/><circle cx="28" cy="36" r="12"/><circle class="cor cheio" cx="28" cy="36" r="4"/><path class="cor" d="M28 36L50 14M50 14V5M50 14h9"/>',
   arco: '<path d="M18 6c30 8 30 44 0 52"/><path d="M18 6v52" stroke-dasharray="3 3"/><path class="cor" d="M6 32h50M48 25l8 7-8 7M6 32l-3-5M6 32l-3 5"/>',
   linha: '<rect x="6" y="10" width="52" height="44"/><circle class="cor cheio" cx="16" cy="44" r="5"/><circle class="cor cheio" cx="27" cy="35" r="5"/><circle class="cor cheio" cx="38" cy="26" r="5"/><circle class="cor cheio" cx="49" cy="18" r="5"/><circle cx="38" cy="44" r="5"/><circle cx="49" cy="44" r="5"/><circle cx="27" cy="46" r="3"/>',

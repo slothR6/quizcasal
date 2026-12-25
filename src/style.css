@@ -530,6 +530,11 @@ h1 em.meu { color: var(--azul); } h1 em.dele { color: var(--vinho); }
 .tabela-tiros .restam { justify-content: center; margin: 8px 0 0; }
 .tabela-tiros .restam i { min-width: 34px; height: 5px; padding: 0; background: var(--tinta); } .tabela-tiros .restam .foi { background: var(--linha); }
 
+/* subida e kart: a cena ocupa tudo quando a tela é larga */
+:is(.largo, .deitado) .tela:is(.m-kart, .m-subida) { display: flex !important; }
+:is(.largo, .deitado) .tela:is(.m-kart, .m-subida) > .faixa { display: none; }
+:is(.largo, .deitado) .tela:is(.m-kart, .m-subida) > .folha { flex: 1 1 0; width: 100%; min-height: 0; }
+
 /* cor enganosa, sequência, cabo de guerra */
 .corrida { display: grid; grid-template-columns: 76px 1fr 30px; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--peca); }
 .corrida span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

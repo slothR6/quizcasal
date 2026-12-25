@@ -70,7 +70,7 @@ export function acabouMais(f, a) {
   return completoMais(f, a[1]) && completoMais(f, a[2])
 }
 
-export function criarMais({ app, esc, nome, eu, outro, gravar, faixa, rascunho, meu, umaVez, listaChutes, mascara, redesenhar, comNome }) {
+export function criarMais({ app, esc, nome, eu, outro, gravar, transmitir, faixa, rascunho, meu, umaVez, listaChutes, mascara, redesenhar, comNome }) {
   const regua = (r, marcas) => `
     <div class="regua"><div class="trilho">${marcas.map((m) => `<i class="${m.c}" style="left:${m.v}%"><b>${m.t || ''}</b></i>`).join('')}</div>
     <p><span>${esc(r.a)}</span><span>${esc(r.b)}</span></p></div>`
@@ -190,7 +190,7 @@ export function criarMais({ app, esc, nome, eu, outro, gravar, faixa, rascunho, 
 
   const mandarCortes = (i) => umaVez(i, { x: Object.fromEntries(Object.entries(meu(i) || {}).filter(([, v]) => v)) })
 
-  const disputa = criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunho, meu, umaVez })
+  const disputa = criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, faixa, rascunho, meu, umaVez })
   Object.assign(telas, disputa.telas)
   Object.assign(revelas, disputa.revelas)
 

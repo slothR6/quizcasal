@@ -110,6 +110,21 @@ function soar(notas) {
     osc.start(t); osc.stop(t + dur + 0.02)
   }
 }
+// ronco do motor do kart: `giro` de 0 a 1, null desliga
+let ronco = null
+export function motor(giro, turbo) {
+  const cala = giro == null || !ctx || ctx.state !== 'running' || !ajuste.efeitosLigados || !ajuste.efeitos
+  if (cala) { if (ronco) { const r = ronco; ronco = null; r.vol.gain.setTargetAtTime(0, ctx.currentTime, 0.08); r.osc.stop(ctx.currentTime + 0.5); r.osc2.stop(ctx.currentTime + 0.5) } return }
+  if (!ronco) {
+    const osc = ctx.createOscillator(), osc2 = ctx.createOscillator(), filtro = ctx.createBiquadFilter(), vol = ctx.createGain()
+    osc.type = 'sawtooth'; osc2.type = 'square'; filtro.type = 'lowpass'; vol.gain.value = 0
+    osc.connect(filtro); osc2.connect(filtro); filtro.connect(vol).connect(volEfeitos); osc.start(); osc2.start()
+    ronco = { osc, osc2, filtro, vol }
+  }
+  const t = ctx.currentTime, f = 42 + giro * 74 + (turbo ? 26 : 0)
+  ronco.osc.frequency.setTargetAtTime(f, t, 0.06); ronco.osc2.frequency.setTargetAtTime(f * 0.502, t, 0.06)
+  ronco.filtro.frequency.setTargetAtTime(260 + giro * 520, t, 0.08); ronco.vol.gain.setTargetAtTime(turbo ? 0.085 : 0.055, t, 0.1)
+}
 const ultimos = []
 
 // ------------------------------------------------------------ ligar e ajustar

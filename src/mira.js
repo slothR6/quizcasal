@@ -77,7 +77,7 @@ class Cena {
     this.cv.addEventListener('pointermove', (ev) => this.dedo === ev.pointerId && this.move(ev))
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.cv.addEventListener(t, (ev) => this.dedo === ev.pointerId && this.solta(ev, t === 'pointerup'))
     this.medir()
-    const quadro = (t) => { if (!this.cv.isConnected) return; this.medir(); this.passo(t); this.desenha(t); requestAnimationFrame(quadro) }
+    const quadro = () => { if (!this.cv.isConnected) return; requestAnimationFrame(quadro); const t = performance.now(); this.medir(); this.passo(t); this.desenha(t) }
     requestAnimationFrame(quadro)
   }
   medir() {

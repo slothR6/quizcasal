@@ -4,9 +4,10 @@
 // - ao mesmo tempo: cada um joga no próprio ritmo e guarda o placar, que aparece ao vivo no outro.
 // A tela é montada uma vez e depois só atualizada (`pintar`), pra queda, virada e explosão animarem de verdade.
 import { som, nota } from './som.js'
+import { corrida, placarCorrida } from './corrida.js'
 import { dardos, arco, cena, POR_VEZ, VISITAS, FLECHAS } from './mira.js'
 
-export const TEMPO_DISPUTA = { ligue: 240, arma: 60, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13, dardos: 330, arco: 330 }
+export const TEMPO_DISPUTA = { ligue: 240, arma: 60, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13, dardos: 330, arco: 330, subida: 154, kart: 124 }
 export const REGRAS_DISPUTA = {
   linha: ['Na sua vez, toque numa coluna pra soltar uma peça.', 'Ganha quem juntar quatro seguidas: deitadas, em pé ou na diagonal.', 'São três partidas.'],
   batalha: ['Esconda os seus quatro navios.', 'Na sua vez, atire no mar do outro. Acertou, atira de novo.', 'Cada um tem uma bomba, que pega cinco casas de uma vez.', 'Ganha quem afundar mais navios.'],
@@ -17,13 +18,16 @@ export const REGRAS_DISPUTA = {
   genius: ['As cores piscam numa ordem. Repita igual.', 'A cada acerto entra mais uma. Errou, acabou pra você.', 'Vale 1 ponto por ordem completa.'],
   dardos: ['Arraste o dardo pra cima e solte, como se jogasse de verdade.', 'A direção do gesto é a direção do dardo. Mais rápido vai mais alto.', 'O anel de fora vale o dobro, o do meio vale o triplo, e a mosca vale 50.', 'São três vezes de três dardos. Ganha quem somar mais.'],
   arco: ['Segure na tela e arraste pra baixo pra puxar a corda. Quanto mais puxar, mais força.', 'Levar o dedo pra um lado manda a flecha pro outro, como num estilingue.', 'Não demore: o braço cansa e tudo começa a tremer. E o vento empurra a flecha.', 'São cinco flechas, de 10 até 32 metros. Quanto mais longe, mais força precisa.'],
+  subida: ['Cada toque é um pulo. Vá subindo e passe por cada obstáculo na hora certa.', 'Bateu, volta pro último checkpoint. A bandeira verde mostra qual é.', 'A gota joga tinta na tela do outro. O escudo aguenta uma batida.', 'São três torres, cada uma mais difícil. Quem chegar primeiro no topo ganha.'],
+  kart: ['O kart acelera sozinho. Segure o lado esquerdo ou direito da tela pra virar.', 'As faixas laranja dão turbo. As caixas dão um item: toque no botão pra usar.', 'Ande colado atrás do outro pra pegar o vácuo e ultrapassar.', 'São três pistas de duas voltas. Ganha quem vencer mais corridas.'],
   puxa: ['Espere o "Já!" e toque no botão o mais rápido que puder.', 'A corda anda pro lado de quem toca mais.', 'São três puxadas.'],
 }
 const contra = (j) => (j === 1 ? 2 : 1)
 const PONTARIA = ['dardos', 'arco']
+const CORRIDAS = ['subida', 'kart']
 const MESAS = ['ligue', 'batalha', 'pontinhos', 'velha', 'pares', ...PONTARIA]
 // na mesa, o lance que decide fica à vista antes do resultado
-export const PAUSA_NO_FIM = { ...Object.fromEntries(MESAS.map((t) => [t, 2000])), batalha: 3400, dardos: 2600, arco: 2800 }
+export const PAUSA_NO_FIM = { ...Object.fromEntries(MESAS.map((t) => [t, 2000])), batalha: 3400, dardos: 2600, arco: 2800, subida: 3000, kart: 3000 }
 
 export function fasesDisputa(jogo, add, revela) {
   const c = jogo.conteudo
@@ -38,6 +42,8 @@ export function fasesDisputa(jogo, add, revela) {
   if (jogo.tipo === 'linha') rodadas('ligue', 'Partida')
   if (jogo.tipo === 'dardos') rodadas('dardos', 'Dardos', undefined, revela)
   if (jogo.tipo === 'arco') rodadas('arco', 'Arco', () => ({ ventos: c.ventos }), revela)
+  if (jogo.tipo === 'subida') rodadas('subida', 'Subida', (n) => ({ fase: n, semente: c.sementes[n] }), revela - 5)
+  if (jogo.tipo === 'kart') rodadas('kart', 'Kart', (n) => ({ fase: n, semente: c.sementes[n] }), revela - 5)
   if (jogo.tipo === 'pontinhos') rodadas('pontinhos', 'Pontinhos')
   if (jogo.tipo === 'velha') rodadas('velha', 'Velha', undefined, revela - 4)
   if (jogo.tipo === 'pares') rodadas('pares', 'Memória', () => ({ cartas: c.cartas }))
@@ -203,6 +209,7 @@ const saldo = (r) => Math.max(0, (r?.c || 0) - (r?.e || 0))
 const FORCA = 24 // toques de vantagem pra puxar a corda toda
 export function pontosDisputa(f, a) {
   if (ESTADO[f.tipo]) return ESTADO[f.tipo](f, a).pontos
+  if (CORRIDAS.includes(f.tipo)) return placarCorrida(a).pontos
   if (f.tipo === 'cores') return { 1: saldo(a[1]), 2: saldo(a[2]) }
   if (f.tipo === 'genius') return { 1: a[1]?.n || 0, 2: a[2]?.n || 0 }
   if (f.tipo === 'puxa') { const v = maior({ 1: a[1]?.t || 0, 2: a[2]?.t || 0 }); return { 1: +(v === 1), 2: +(v === 2) } }
@@ -211,6 +218,7 @@ export function pontosDisputa(f, a) {
 export const completoDisputa = (f, a) => (f.tipo === 'arma' ? !!a : f.tipo === 'genius' ? !!a?.fim : false)
 export function acabouDisputa(f, a) {
   if (ESTADO[f.tipo]) return ESTADO[f.tipo](f, a).fim
+  if (CORRIDAS.includes(f.tipo)) return placarCorrida(a).fim
   if (f.tipo === 'puxa') return Math.abs((a[1]?.t || 0) - (a[2]?.t || 0)) >= FORCA
   return completoDisputa(f, a[1]) && completoDisputa(f, a[2])
 }
@@ -241,7 +249,7 @@ const desenhoNavio = (n, d) => { const L = n * 100; return `<svg viewBox="0 0 ${
 const TINTAS = [['vermelho', '#c0392b'], ['azul', '#2f6fb0'], ['verde', '#2f8f5b'], ['amarelo', '#d99a1c']]
 const calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunho, meu, umaVez }) {
+export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, faixa, rascunho, meu, umaVez }) {
   const O = () => esc(nome(outro()))
   const classe = (j) => (j === eu() ? 'meu' : 'dele')
   const inicial = (j) => esc([...nome(j)][0]?.toUpperCase() || '')
@@ -500,6 +508,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
 
   const telas = {
     ...Object.fromEntries(MESAS.map((t) => [t, telaMesa])),
+    ...Object.fromEntries(CORRIDAS.map((t) => [t, (f) => `<section class="tela mesa m-${t}">${faixa('neutro', t === 'subida' ? 'Primeiro no topo ganha' : 'Duas voltas', { subida: ['Jardim', 'Nuvens', 'Espaço'], kart: ['Praia', 'Serra nevada', 'Cidade à noite'] }[t][f.fase])}<div class="folha"><div class="cena" data-corrida><canvas></canvas></div></div></section>`])),
     arma(f, i) {
       const e = rascunho(i, { n: sortearFrota() })
       return `<section class="tela mesa m-batalha">${faixa('eu', 'Arraste pra mover, toque pra girar', 'Seus navios')}
@@ -534,7 +543,10 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
   }
   const duas = (f, a, texto) => `<div class="lado-a-lado sempre">${[1, 2].map((j) => `<div><p class="quem">${esc(nome(j))}</p><p class="numero-grande ${classe(j)}">${texto(a[j])}</p></div>`).join('')}</div>`
   const revelaPontaria = (f, i, st) => { const t = ESTADO[f.tipo](f, st.resp[i]); return `${titulo(t.venceu, 'tem a melhor mira.', 'Empate na pontaria.')}${duas(f, t.pontos, (p) => `${p}<small>pontos</small>`)}${placarPontaria(f, { ...t, fim: true })}` }
+  const seg = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`
+  const revelaCorrida = (frase) => (f, i, st) => { const a = st.resp[i] || {}; return `${titulo(placarCorrida(a).venceu, frase, 'Ninguém chegou. Empate.')}${duas(f, a, (r) => (r?.t != null ? `${seg(r.t)}<small>tempo de chegada</small>` : `${Math.round((r?.p || 0) / 10)}%<small>do caminho</small>`))}` }
   const revelas = {
+    subida: revelaCorrida('chegou primeiro no topo.'), kart: revelaCorrida('cruzou a linha primeiro.'),
     dardos: revelaPontaria, arco: revelaPontaria,
     ligue: revelaMesa('fechou quatro.', 'Ninguém fechou quatro.'),
     velha: revelaMesa('fez três em linha.', 'O tempo acabou sem vencedor.'),
@@ -650,6 +662,11 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, faixa, rascunh
         umaVez(i, { n: n || sortearFrota(), m: minha?.m || [] })
       }
       if (ESTADO[f.tipo]) return atualizarMesa(f, i, st)
+      if (CORRIDAS.includes(f.tipo)) {
+        const el = app.querySelector('[data-corrida]')
+        if (el) corrida(el, f.tipo).recebe(f, i, a, { eu: eu(), outro: outro(), nomes: [nome(eu()), nome(outro())], passou: f.dur - resta, parado: !!document.querySelector('#presenca .link'), enviar: (m) => transmitir('corrida', m), gravar: (v) => gravar(i, v) })
+        return
+      }
       if (!e) return
       e.f = f
       if (f.tipo === 'cores') { const w = app.querySelector('.palavra-cor'); if (w && !w.textContent) mostrarPalavra(f, e); pintarRitmo({ [eu()]: saldo(e), [outro()]: saldo(a[outro()]) }) }

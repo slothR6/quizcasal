@@ -121,7 +121,7 @@ export function criarNovos({ app, esc, nome, eu, outro, gravar, transmitir, faix
   }
 
   const mascara = (w, dica) => [...w].map((c, n) => (/\s/.test(c) ? '\u2002' : /[\p{L}\d]/u.test(c) ? (dica && n === 0 ? c : '_') : c)).join(' ')
-  const mais = criarMais({ app, esc, nome, eu, outro, gravar, faixa, rascunho, meu: (i) => meu[i], umaVez, listaChutes, mascara, redesenhar, comNome })
+  const mais = criarMais({ app, esc, nome, eu, outro, gravar, transmitir, faixa, rascunho, meu: (i) => meu[i], umaVez, listaChutes, mascara, redesenhar, comNome })
   const pontosDe = (ts) => (ts || []).reduce((s, t) => s + t.p.length, 0)
   // o desenho mais completo que este celular conhece
   function tracosDe(j, i, st) {

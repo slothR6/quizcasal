@@ -6,6 +6,7 @@ import { TERMO } from './conteudo.js'
 import { JOGOS, jogosDoModo, gerarConteudo, anotarUsados, normalizar } from './jogos.js'
 import { TEMPO_NOVOS, TIPOS_NOVOS, REGRAS_NOVOS, fasesNovas, pontosNovos, completoNovo, acabouNovo, criarNovos } from './novos.js'
 import { PAUSA_NO_FIM } from './disputa.js'
+import { chegouCorrida } from './corrida.js'
 import { festejar } from './festa.js'
 import { apurar, telaVotacao, limparVotacao, filtrar } from './votacao.js'
 import { MODOS, arteModo, telaEntrada } from './entrada.js'
@@ -324,6 +325,7 @@ async function conectar(s) {
       if (aplicar(l)) redesenharLogo()
     },
     aoVivo: (m) => { if (sessao?.codigo === s.codigo && m?.j === outro()) presenca.chegou(m.fora) },
+    aoCorrida: (m) => { if (sessao?.codigo === s.codigo && m?.j === outro()) { presenca.chegou(); chegouCorrida(m) } },
     aoTraco: (t) => { if (sessao?.codigo === s.codigo) novos.chegouTraco(t) },
   })
   if (!modoLocal && !offset) acertarRelogio()

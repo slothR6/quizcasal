@@ -84,7 +84,7 @@ function backendSupabase() {
     //   1. transmissão direta, sem passar pelo banco (a mais rápida)
     //   2. aviso do banco, com a linha pronta
     //   3. conferência de tempos em tempos (celular bloqueado, rede ruim)
-    assinar(codigo, { aoMudar, aoLinha, aoTraco, aoVivo }) {
+    assinar(codigo, { aoMudar, aoLinha, aoTraco, aoVivo, aoCorrida }) {
       let vivo = false
       let desde = 0 // desde quando a ligação está de pé
       const canal = sb
@@ -92,6 +92,7 @@ function backendSupabase() {
         .on('broadcast', { event: 'linha' }, ({ payload }) => aoLinha(payload))
         .on('broadcast', { event: 'traco' }, ({ payload }) => aoTraco(payload))
         .on('broadcast', { event: 'vivo' }, ({ payload }) => aoVivo(payload))
+        .on('broadcast', { event: 'corrida' }, ({ payload }) => aoCorrida(payload))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'quiz_respostas', filter: 'sala=eq.' + codigo }, (p) => {
           if (p.new?.passo <= P_CHAT || p.new?.passo <= P_PING) return
           if (p.new?.valor) aoLinha(p.new)
@@ -198,7 +199,7 @@ function backendLocal() {
         return { ok: true, criada_em }
       })
     },
-    assinar(codigo, { aoMudar, aoLinha, aoTraco, aoVivo }) { return escutar(codigo, aoMudar, { linha: aoLinha, traco: aoTraco, vivo: aoVivo }) },
+    assinar(codigo, { aoMudar, aoLinha, aoTraco, aoVivo, aoCorrida }) { return escutar(codigo, aoMudar, { linha: aoLinha, traco: aoTraco, vivo: aoVivo, corrida: aoCorrida }) },
     async mensagens(codigo) {
       await demora()
       return (ler(codigo)?.respostas || []).filter((r) => r.passo <= P_CHAT)
