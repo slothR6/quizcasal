@@ -4,7 +4,7 @@
 // - no banco ficam só o avanço { p: 0..1000 } (pra voltar de onde parou se recarregar) e o tempo de chegada { t }.
 import { som, motor } from './som.js'
 import { mapaSubida, passoBola, BOLA, PULO, giro, abertura, prensa, laserLigado, LASERS, serraX, TREM, tremX, penduloAng, vaos, DUPLO, ARMS } from './subida-mapa.js'
-import { montarPista, passoKart, trechoEm, alturaEm, SEG, VOLTAS, LARGO, VMAX, VTURBO } from './kart-pista.js'
+import { montarPista, passoKart, sofre, lugarDe, trechoEm, alturaEm, SEG, VOLTAS, LARGO, VMAX, MURO, FECHADA, JOGA } from './kart-pista.js'
 
 export const LARGADA = 4 // segundos de "3, 2, 1" antes de valer
 export const placarCorrida = (a) => {
@@ -30,7 +30,7 @@ let atual = null
 export function corrida(el, tipo) {
   let c = cenas.get(el)
   if (!c) cenas.set(el, (c = tipo === 'subida' ? new Subida(el) : new Kart(el)))
-  if (import.meta.env.MODE === 'teste') Object.assign(window, { __cena: c, __passo: passoBola, __trecho: trechoEm }) // robô dos testes
+  if (import.meta.env.MODE === 'teste') Object.assign(window, { __cena: c, __passo: passoBola, __trecho: trechoEm, __lugar: lugarDe }) // robô dos testes
   return (atual = c)
 }
 export const chegouCorrida = (m) => { if (atual?.cv.isConnected && m?.i === atual.i) atual.chegou(m) }
@@ -64,7 +64,7 @@ class AoVivo {
     requestAnimationFrame(quadro)
   }
   medir() {
-    const W = this.el.clientWidth, H = this.el.clientHeight, z = Math.min(2, devicePixelRatio || 1)
+    const W = this.el.clientWidth, H = this.el.clientHeight, z = Math.min(2, devicePixelRatio || 1, Math.max(1, Math.sqrt(1.9e6 / (W * H || 1))))
     if (W === this.W && H === this.H) return
     this.W = W; this.H = H; this.z = z
     this.cv.width = Math.round(W * z); this.cv.height = Math.round(H * z)
@@ -78,7 +78,9 @@ class AoVivo {
     const t0 = performance.now() - info.passou * 1000
     // a fase recomeçou (alguém saiu e voltou): nova contagem, do último ponto guardado
     const recomeca = !novo && t0 - this.t0 > 1500
-    if (novo || Math.abs(t0 - this.t0) > 90) this.t0 = t0
+    const erro = t0 - this.t0
+    if (novo || Math.abs(erro) > 600) this.t0 = t0
+    else if (Math.abs(erro) > 15) this.t0 += erro * 0.06 // acerta aos poucos: um pulo no relógio apareceria na tela
     if (novo) { this.meuFim = a?.[this.eu]?.t ?? null; this.comeca(a?.[this.eu]?.p || 0); this.contou = null }
     if (recomeca) this.contou = null
     if (!this.acabou && placarCorrida(a).fim) {
@@ -125,6 +127,16 @@ class AoVivo {
     g.save(); g.translate(this.W / 2, this.H * 0.36); g.scale(1.7 - 0.7 * e, 1.7 - 0.7 * e); g.globalAlpha = e; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'
     g.font = `italic 600 ${tam}px Fraunces, Georgia, serif`; g.lineWidth = 9; g.strokeStyle = 'rgb(20 16 24 / 0.7)'; g.strokeText(n, 0, 0); g.fillStyle = n === 'Já!' ? '#ffd166' : '#fff'; g.fillText(n, 0, 0); g.restore()
   }
+  suja(frase) { this.tinta = performance.now(); this.borroes = Array.from({ length: 9 }, () => [Math.random(), Math.random() * 0.9, 0.07 + Math.random() * 0.11, Math.random() * 6]); this.grita(frase, false); som('agua'); navigator.vibrate?.(60) }
+  desenhaTinta(t) {
+    const k = this.tinta ? (t - this.tinta) / 2800 : 1; if (k >= 1) return
+    const g = this.g, { W, H } = this
+    for (const [mx, my, mr, a] of this.borroes) {
+      g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 0.93; const R = mr * Math.min(W * 1.2, H), cx = W / 2 + (mx - 0.5) * Math.min(W, H * 1.1), cy = my * H + k * 26
+      g.fillStyle = '#1b1530'; g.beginPath(); for (let n = 0; n <= 48; n++) { const an = (n / 48) * 6.283, rr = R * (0.85 + 0.16 * Math.sin(an * 5 + a) + 0.1 * Math.sin(an * 8 + a * 2)); g.lineTo(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr) } g.fill(); disco(g, cx - R * 0.3, cy - R * 0.35, R * 0.13, 'rgb(255 255 255 / 0.3)')
+    }
+    g.globalAlpha = 1
+  }
   // nome em cima do adversário
   etiqueta(texto, x, y, cor, alfa = 0.9) {
     const g = this.g
@@ -157,7 +169,7 @@ class Subida extends AoVivo {
     this.e.v = PULO; this.pulou = performance.now(); som('toque')
   }
   chegou(m) {
-    if (m.at === 'tinta') { this.tinta = performance.now(); this.manchas = Array.from({ length: 9 }, () => [Math.random(), Math.random() * 0.9, 0.07 + Math.random() * 0.11, Math.random() * 6]); this.grita('Tinta na tela!', false); som('agua'); navigator.vibrate?.(60); return }
+    if (m.at === 'tinta') return this.suja('Tinta na tela!')
     if (m.y == null) return
     this.dele.push(m); if (this.dele.length > 12) this.dele.shift()
   }
@@ -170,6 +182,8 @@ class Subida extends AoVivo {
     if (!b) return { ...a, y: Math.max(BOLA, a.y + a.v * limita(t - a.t, 0, 0.12)) }
     return { ...a, y: mistura(a.y, b.y, limita((t - a.t) / (b.t - a.t || 1), 0, 1)) }
   }
+  // altura pra desenhar: conta o pedacinho de tempo que ainda não virou passo, senão a bolinha anda aos soquinhos
+  get yLiso() { return this.e.v ? this.e.y + this.e.v * this.sobra : this.e.y }
   quadro(t, dt) {
     const e = this.e, r = this.relogio, vale = r >= 0 && this.meuFim == null && !this.parado && !this.acabou
     if (vale) {
@@ -196,7 +210,7 @@ class Subida extends AoVivo {
       }
     } else this.sobra = 0
     if (r > -1) this.manda(t, { y: +e.y.toFixed(2), v: +e.v.toFixed(1), t: +r.toFixed(3), m: this.morto > 0 ? 1 : 0, s: this.escudo ? 1 : 0 })
-    this.olho += (Math.max(e.y + 1.6, this.mapa.pisos[e.piso] + 3) - this.olho) * (1 - Math.exp(-dt * 5))
+    this.olho += (Math.max(this.yLiso + 1.6, this.mapa.pisos[e.piso] + 3) - this.olho) * (1 - Math.exp(-dt * 5))
     this.desenha(t, dt)
   }
   get u() { return Math.min(this.H / 11.5, this.W / 7.4) }
@@ -348,7 +362,7 @@ class Subida extends AoVivo {
       if (dy > -30 && dy < H + 30) { this.bola(x, dy, cor, d.v || 0, d.m ? 0.15 : 0.45); this.etiqueta(this.nomes[1], x + BOLA * u + 34, dy, cor, 0.7) }
       else { const cima = dy < 0, yy = cima ? 62 : H - 26; this.etiqueta(`${this.nomes[1]} ${cima ? '+' : '-'}${Math.round(Math.abs(d.y - e.y))} m`, x, yy, cor, 0.85); g.fillStyle = cor; caminho(g, cima ? [x - 7, yy - 14, x + 7, yy - 14, x, yy - 22] : [x - 7, yy + 13, x + 7, yy + 13, x, yy + 21]); g.fill() }
     }
-    const by = this.tela(e.y)
+    const by = this.tela(this.yLiso)
     if (this.morto <= 0) {
       this.rastro.push([e.y, t]); while (this.rastro.length && t - this.rastro[0][1] > 230) this.rastro.shift()
       this.rastro.forEach(([y], n) => { g.globalAlpha = (n / this.rastro.length) * 0.28; disco(g, x, this.tela(y), BOLA * u * (0.4 + 0.5 * (n / this.rastro.length)), '#fff') }); g.globalAlpha = 1
@@ -358,13 +372,7 @@ class Subida extends AoVivo {
     }
     this.desenhaFaiscas(dt)
     this.painel(d, r, t)
-    // tinta que o outro jogou
-    const k = (t - this.tinta) / 2800
-    if (this.tinta && k < 1) for (const [mx, my, mr, a] of this.manchas) {
-      g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 0.93; const R = mr * Math.min(W * 1.2, H), cx = W / 2 + (mx - 0.5) * Math.min(W, H * 0.9), cy = my * H + k * 26
-      g.fillStyle = '#1b1530'; g.beginPath(); for (let n = 0; n <= 48; n++) { const an = (n / 48) * 6.283, rr = R * (0.85 + 0.16 * Math.sin(an * 5 + a) + 0.1 * Math.sin(an * 8 + a * 2)); g.lineTo(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr) } g.fill(); disco(g, cx - R * 0.3, cy - R * 0.35, R * 0.13, 'rgb(255 255 255 / 0.3)')
-    }
-    g.globalAlpha = 1
+    this.desenhaTinta(t)
     this.contagem(t); this.desenhaGritos(t)
   }
   jogaDele() { return this.nomes[1] }
@@ -395,73 +403,98 @@ const TEMA_KART = [
   { ceu: ['#0b0a24', '#2c1a55', '#a2377a'], chao: ['#1d1a3a', '#191634'], asfalto: ['#34324f', '#2f2d49'], zebra: ['#ff4f9a', '#26d5d0'], linha: '#ffd166', longe: '#1c1540', longe2: '#120e2c', nevoa: '120 44 110' },
 ]
 const VISAO = 72, ATRAS = 5.3, ALTO = 3.25
-const ITENS = { turbo: 'Turbo', oleo: 'Óleo', raio: 'Raio' }
+const ITENS = { turbo: 'Turbo', oleo: 'Óleo', raio: 'Raio', tinta: 'Tinta', escudo: 'Escudo' }
+const COR_ITEM = { turbo: '#ff8a2b', oleo: '#2b2150', raio: '#e6b800', tinta: '#6a3fb5', escudo: '#2fa8d8', azar: '#c23b50' }
+const AZAR = { furado: 'Pneu furado!', troca: 'Direção trocada!', tinta: 'Tinta em você!' }
+const BICHO = ['Caranguejo!', 'Bola de neve!', 'Táxi!']
 class Kart extends AoVivo {
   comeca(p) {
     this.p = montarPista(this.f.semente, this.f.fase); this.tema = TEMA_KART[this.f.fase % 3]
     const lado = this.eu === 1 ? -0.24 : 0.24
-    this.e = { d: Math.max(0, (p / 1000) * this.p.total), x: lado, v: 0, turbo: 0, roda: 0, lento: 0, item: null }
-    this.salvo = p; this.mira = 0; this.sobra = 0; this.dele = null; this.rival = { d: 0, x: -lado, v: 0, s: 0 }; this.manchas = []; this.teclas = {}; this.fundo = null; this.acabou = false; this.giroCeu = 0; this.volta = Math.floor(this.e.d / this.p.volta)
+    this.e = { d: Math.max(0, (p / 1000) * this.p.total), x: lado, v: 0, vx: 0, item: null }
+    this.salvo = p; this.mira = 0; this.sobra = 0; this.dele = null; this.rival = { d: 0, x: -lado, v: 0, s: 0 }; this.manchas = []; this.teclas = {}; this.fundo = null; this.acabou = false; this.giroCeu = 0; this.volta = Math.floor(this.e.d / this.p.volta); this.sorteio = null; this.tinta = 0; this.olhoH = null; this.pende = 0
     if (this.a?.[this.outro]?.p) this.rival.d = (this.a[this.outro].p / 1000) * this.p.total
   }
   fechou() { motor(null) }
   get botao() { const r = limita(this.H * 0.075, 26, 40); return { x: this.W / 2, y: this.H - r - 10, r } }
   aperta(p, id) { const b = this.botao; if (this.e?.item && Math.hypot(p.x - b.x, p.y - b.y) < b.r * 1.35) { this.dedos.delete(id); this.usa() } }
   tecla(c, desce, repete) {
-    const k = { ArrowLeft: 'e', KeyA: 'e', ArrowRight: 'd', KeyD: 'd' }[c]
+    const k = { ArrowLeft: 'e', KeyA: 'e', ArrowRight: 'd', KeyD: 'd', ArrowDown: 'f', KeyS: 'f' }[c]
     if (k) { this.teclas[k] = desce; return true }
     if (c === 'Space' || c === 'ArrowUp') { if (desce && !repete) this.usa(); return true }
-    return c === 'ArrowDown'
+    return false
   }
   usa() {
     const e = this.e; if (!e?.item || this.relogio < 0 || this.meuFim != null || this.acabou) return
     const it = e.item; e.item = null
-    if (it === 'turbo') { e.turbo = 1.7; som('lanca'); this.grita('Turbo!', true, 700) }
+    if (it === 'escudo') { e.escudo = true; som('passa'); this.grita('Escudo ligado', true, 800) }
+    if (it === 'tinta') { this.enviar({ i: this.i, j: this.eu, at: 'tinta' }); som('agua'); this.grita(`Tinta em ${this.nomes[1]}!`, true) }
+    if (it === 'turbo') { e.turbo = 1.5; som('lanca'); this.grita('Turbo!', true, 700) }
     if (it === 'oleo') { const m = { d: e.d - 4, x: e.x }; this.manchas.push(m); this.enviar({ i: this.i, j: this.eu, at: 'oleo', ...m }); som('agua') }
     if (it === 'raio') { this.enviar({ i: this.i, j: this.eu, at: 'raio' }); som('fogo'); this.grita(`Raio em ${this.nomes[1]}!`, true); this.raioNele = performance.now() }
   }
   chegou(m) {
     if (m.at === 'oleo') { this.manchas.push({ d: m.d, x: m.x }); return }
-    if (m.at === 'raio') { if (this.meuFim == null) { this.e.lento = 1.7; this.e.turbo = 0; this.clarao = performance.now(); this.grita('Tomou um raio!', false); som('fogo'); navigator.vibrate?.(90) } return }
+    if (m.at) { if (this.meuFim == null && !this.acabou) this.fato(sofre(this.e, m.at)[0], performance.now()); return }
     if (m.d != null) this.dele = m
   }
   quadro(t, dt) {
     const e = this.e, r = this.relogio, vale = r >= 0 && !this.parado && !this.acabou
-    // direção: metade esquerda ou direita da tela, ou as setas
-    let quer = (this.teclas.d ? 1 : 0) - (this.teclas.e ? 1 : 0)
-    if (this.dedos.size) { const u = [...this.dedos.values()].at(-1); quer = u.x < this.W / 2 ? -1 : 1 }
+    // direção: metade esquerda ou direita da tela, ou as setas. Os dois lados juntos (ou seta pra baixo) freiam
+    let quer = (this.teclas.d ? 1 : 0) - (this.teclas.e ? 1 : 0), freia = !!this.teclas.f
+    if (this.dedos.size) { const l = [...this.dedos.values()].map((u) => (u.x < this.W / 2 ? -1 : 1)); quer = l.at(-1); if (l.includes(1) && l.includes(-1)) freia = true }
+    this.freia = freia && vale
     this.mira += limita(quer - this.mira, -dt * 7.5, dt * 7.5)
     if (this.dele) { // onde o outro deve estar agora, contando o tempo da viagem do aviso
-      const m = this.dele, alvo = m.d + m.v * limita(r - m.t, 0, 0.7), k = 1 - Math.exp(-dt * 9)
-      this.rival.d = Math.abs(alvo - this.rival.d) > 40 ? alvo : this.rival.d + m.v * dt + (alvo - this.rival.d - m.v * dt) * k
-      this.rival.x += (m.x - this.rival.x) * k; this.rival.v = m.v; this.rival.s = m.s; this.rival.g = m.g; this.rival.b = m.b
+      const m = this.dele, alvo = m.d + m.v * limita(r - m.t, 0, 0.7), k = 1 - Math.exp(-dt * 7), R = this.rival
+      R.v += (m.v - R.v) * (1 - Math.exp(-dt * 10)); R.d = Math.abs(alvo - R.d) > 40 ? alvo : R.d + R.v * dt + (alvo - R.d - R.v * dt) * k
+      R.x += (m.x - R.x) * k; R.s = (R.s || 0) + (m.s - (R.s || 0)) * k; R.g = m.g; R.b = m.b; R.e = m.e
     }
+    const P = 1 / 120
     if (vale && this.meuFim == null) {
       this.sobra += dt
-      while (this.sobra >= 1 / 60) {
-        this.sobra -= 1 / 60
-        for (const fato of passoKart(this.p, e, this.mira, 1 / 60, this.rival, this.manchas)) this.fato(fato, t)
-        if (e.d >= this.p.total) { this.chegada(); break }
+      while (this.sobra >= P) {
+        this.sobra -= P
+        for (const fato of passoKart(this.p, e, this.mira, this.freia, P, r - this.sobra, this.rival, this.manchas)) this.fato(fato, t)
+        if (e.d >= this.p.total) { this.chegada(); this.sobra = 0; break }
       }
       this.avanco(Math.floor((e.d / this.p.total) * 12) / 12)
       const v = Math.floor(e.d / this.p.volta); if (v > this.volta && v < VOLTAS) { this.volta = v; this.grita('Última volta!', true); som('passa') }
       motor(e.v / VMAX, e.turbo > 0)
     } else { this.sobra = 0; if (this.meuFim != null) { e.d += e.v * dt; e.v *= Math.exp(-dt * 0.9); e.x *= Math.exp(-dt) } motor(r < 0 && r > -3.5 ? 0.12 + 0.1 * Math.abs(Math.sin(t / 260)) : null) }
-    if (r > -2) this.manda(t, { d: +e.d.toFixed(1), x: +e.x.toFixed(2), v: +e.v.toFixed(1), s: +this.mira.toFixed(1), g: e.roda ? 1 : 0, b: e.turbo ? 1 : 0, t: +r.toFixed(3) })
+    // roleta da caixa
+    const so = this.sorteio
+    if (so) {
+      const n = Math.floor((t - so.t) / 90); if (n !== so.n && t - so.t < 800) { so.n = n; som('toque') }
+      if (t - so.t > 850) { this.sorteio = null; if (AZAR[so.sai]) this.fato(sofre(e, so.sai)[0], t, true); else { e.item = so.sai; som('marca') } }
+    }
+    if (r > -2) this.manda(t, { d: +e.d.toFixed(1), x: +e.x.toFixed(2), v: +e.v.toFixed(1), s: +this.mira.toFixed(1), g: e.roda ? 1 : 0, b: e.turbo ? 1 : 0, e: e.escudo ? 1 : 0, t: +r.toFixed(3) })
     this.giroCeu += trechoEm(this.p, e.d).c * e.v * dt * 1.3
     this.desenha(t, dt)
   }
+  // o que sai da caixa: quem está na frente tem mais azar
+  sorteia() {
+    const atras = this.rival.d - this.e.d, s = Math.random(), azar = atras > 15 ? 0.12 : atras < -15 ? 0.34 : 0.24
+    if (s < azar) return Object.keys(AZAR)[Math.floor(Math.random() * 3)]
+    const l = atras > 15 ? ['turbo', 'turbo', 'raio', 'tinta', 'escudo'] : atras < -15 ? ['oleo', 'oleo', 'escudo', 'tinta', 'turbo'] : ['turbo', 'oleo', 'raio', 'tinta', 'escudo']
+    return l[Math.floor(Math.random() * l.length)]
+  }
   fato(f, t) {
-    const e = this.e, meio = this.W / 2, chao = this.H * 0.8
-    if (f === 'turbo') { som('lanca'); this.turboEm = t }
-    if (f === 'caixa' && !e.item) {
-      const atras = this.rival.d - e.d, s = Math.random()
-      e.item = atras > 12 ? (s < 0.55 ? 'turbo' : 'raio') : atras < -12 ? (s < 0.65 ? 'oleo' : 'turbo') : ['turbo', 'oleo', 'raio'][Math.floor(s * 3)]
-      som('marca'); this.estilhaca(meio + e.x * 60, chao - 40, '#ffd166', 12)
-    }
-    if (f === 'cone') { som('erro'); navigator.vibrate?.(40); this.estilhaca(meio, chao, '#ff8a3c', 14); this.bateuEm = t }
-    if (f === 'oleo') { som('erro'); navigator.vibrate?.(60); this.grita('Escorregou!', false, 800) }
-    if (f === 'encosta' && t - (this.encostou || 0) > 500) { this.encostou = t; som('peca'); this.bateuEm = t; this.estilhaca(meio + (this.rival.x - e.x) * 60, chao, '#ffe08a', 8) }
+    const e = this.e, meio = this.meuX ?? this.W / 2, chao = this.H * 0.8, ruim = (frase) => { som('erro'); navigator.vibrate?.(60); if (frase) this.grita(frase, false, 900) }
+    if (f === 'turbo') { som('lanca'); this.grita('Turbo!', true, 600) }
+    if (f === 'derrapou') { som('lanca'); this.grita(e.turbo > 0.6 ? 'Super derrapagem!' : 'Boa derrapagem!', true, 700) }
+    if (f === 'caixa' && !e.item && !this.sorteio) { this.sorteio = { t, sai: this.sorteia(), n: -1 }; this.estilhaca(meio, chao - 40, '#ffd166', 12) }
+    if (f === 'ruim') { this.estilhaca(meio, chao - 40, '#c23b50', 14); const k = Object.keys(AZAR); return this.fato(sofre(e, k[Math.floor(Math.random() * k.length)])[0], t) }
+    if (f === 'furado' || f === 'troca') ruim(AZAR[f])
+    if (f === 'tinta') this.suja(AZAR.tinta)
+    if (f === 'escudo') { som('peca'); this.grita('O escudo segurou', true, 800) }
+    if (f === 'cone') { ruim(); this.estilhaca(meio, chao, '#ff8a3c', 14); this.bateuEm = t }
+    if (f === 'oleo') ruim('Escorregou!')
+    if (f === 'gelo') { som('agua'); this.grita('Gelo!', false, 700) }
+    if (f === 'bicho') { ruim(BICHO[this.f.fase % 3]); this.estilhaca(meio, chao, '#fff', 12); this.bateuEm = t }
+    if (f === 'raio') { this.clarao = t; ruim('Tomou um raio!'); som('fogo') }
+    if (f === 'muro') { som('crava'); ruim('Bateu no muro!'); this.estilhaca(meio + Math.sign(e.x) * 30, chao - 20, '#ffd166', 22, 330); this.bateuEm = t }
+    if (f === 'encosta') { som('peca'); this.estilhaca(meio + Math.sign(this.rival.x - e.x) * 40, chao, '#ffe08a', 7) }
   }
 
   pintaFundo() {
@@ -531,12 +564,16 @@ class Kart extends AoVivo {
   }
   desenha(t, dt) {
     if (!this.fundo) this.pintaFundo()
-    const g = this.g, { W, H, tema, p, e } = this, fase = this.f.fase % 3, N = p.segs.length
-    const abre = e.turbo ? 0.86 : e.vacuo ? 0.95 : 1; this.foco = (this.foco || 1) + (abre - (this.foco || 1)) * (1 - Math.exp(-dt * 6))
+    const g = this.g, { W, H, tema, p } = this, fase = this.f.fase % 3, N = p.segs.length, r = Math.max(0, this.relogio)
+    // posição entre um passo e outro da conta: sem isso o kart anda aos soquinhos
+    const q0 = this.e, liso = this.sobra || 0, e = { ...q0, d: q0.d + q0.v * liso, x: limita(q0.x + ((q0.vx - trechoEm(p, q0.d).c * q0.v * q0.v * JOGA) * liso) / LARGO, -MURO, MURO) }
+    const abre = e.turbo ? 0.9 : 1; this.foco = (this.foco || 1) + (abre - (this.foco || 1)) * (1 - Math.exp(-dt * 3.5))
     const F = Math.min(W * 0.78, H * 0.64) * this.foco, hz = H * 0.36
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.fundo, 0, 0)
-    const q = t - (this.bateuEm || -1e9), tr = q < 240 ? Math.sin(q / 14) * 6 * (1 - q / 240) : 0; g.setTransform(this.z, 0, 0, this.z, tr * this.z, 0)
-    const cam = e.d - ATRAS, hKart = alturaEm(p, e.d), olho = hKart + ALTO, camX = e.x * LARGO * 0.8
+    const q = t - (this.bateuEm || -1e9), tr = q < 200 ? Math.sin(q / 200 * Math.PI) * 5 : 0; g.setTransform(this.z, 0, 0, this.z, 0, tr * this.z)
+    const cam = e.d - ATRAS, hKart = alturaEm(p, e.d)
+    this.olhoH = this.olhoH == null ? hKart : this.olhoH + (hKart - this.olhoH) * (1 - Math.exp(-dt * 12))
+    const olho = this.olhoH + ALTO, camX = e.x * LARGO * 0.8
     // o horizonte sobe e desce com a ladeira
     const incl = (alturaEm(p, e.d + 30) - hKart) / 30; this.incl = (this.incl || 0) + (incl - (this.incl || 0)) * (1 - Math.exp(-dt * 4))
     const lh = H * 0.24, lw = lh * 6, hy = hz + this.incl * H * 0.12 + 3, off = (((this.giroCeu * 9) % lw) + lw) % lw
@@ -544,19 +581,20 @@ class Kart extends AoVivo {
     g.fillStyle = tema.chao[0]; g.fillRect(0, hy - 1, W, H - hy + 2)
     // projeta os trechos à frente
     const b0 = Math.floor(cam / SEG), frac = cam / SEG - b0, em = (k) => ((k % N) + N) % N, P = []
-    let x = 0, dx = -(p.segs[em(b0)].c * frac)
+    // o desenho da curva parte exatamente de onde a câmera está dentro do trecho; se partisse do começo dele, a
+    // pista inteira daria um tranco a cada 5 metros
+    const c0 = p.segs[em(b0)].c
+    let x = (c0 * frac * frac) / 2, dx = 0
     for (let n = 0; n <= VISAO; n++) {
       const z = Math.max(0.35, (n - frac) * SEG), alt = p.segs[em(b0 + n - 1)].h, esc = F / z
       P.push({ x: W / 2 + (x - camX) * esc, y: Math.round((hz + (olho - alt) * esc) * this.z) / this.z, e: esc, cx: x, z })
-      x += dx; dx += p.segs[em(b0 + n)].c
+      if (n === 0) { x = (c0 * (1 - frac) ** 2) / 2; dx = c0 * (1 - frac) }
+      else { const c = p.segs[em(b0 + n)].c; x += dx + c / 2; dx += c }
     }
     const lugar = (n, fr, lx) => { const a = P[n], b = P[n + 1], z = mistura(n - frac, n + 1 - frac, fr) * SEG; if (z < 1.2) return null; const esc = F / z, alt = mistura(p.segs[em(b0 + n - 1)].h, p.segs[em(b0 + n)].h, fr); return { x: W / 2 + (mistura(a.cx, b.cx, fr) + lx * LARGO - camX) * esc, y: hz + (olho - alt) * esc, e: esc } }
     // coisas soltas na pista, separadas por trecho
     const soltos = new Map(), poe = (d, o) => { const n = Math.floor(d / SEG) - b0; if (n >= 0 && n < VISAO) { if (!soltos.has(n)) soltos.set(n, []); soltos.get(n).push({ ...o, n, fr: d / SEG - Math.floor(d / SEG) }) } }
-    const naVolta = (d) => { const v = Math.floor(cam / p.volta); return [d + v * p.volta, d + (v + 1) * p.volta] }
-    for (const o of p.turbos) for (const d of naVolta(o.d)) poe(d, { que: 'turbo', x: o.x })
-    for (const o of p.caixas) for (const d of naVolta(o.d)) poe(d, { que: 'caixa', x: o.x })
-    for (const o of p.cones) for (const d of naVolta(o.d)) poe(d, { que: 'cone', x: o.x })
+    for (const o of p.coisas) if (o.d > cam && o.d < cam + VISAO * SEG) poe(o.d, { que: o.que, x: lugarDe(o, r), o })
     for (const m of this.manchas) if (!m.usada) poe(m.d, { que: 'oleo', x: m.x })
     const ri = this.rival; let dif = ri.d - e.d; if (dif > p.volta / 2) dif -= p.volta; if (dif < -p.volta / 2) dif += p.volta
     if (dif > 0) poe(e.d + dif, { que: 'rival', x: ri.x })
@@ -567,13 +605,16 @@ class Kart extends AoVivo {
         const l1 = LARGO * a.e, l2 = LARGO * b.e, B1 = Math.min(y1, H + 400)
         g.fillStyle = tema.chao[par]; g.fillRect(0, y2, W, B1 - y2 + 1)
         const faixa = (u, v, cor) => { g.fillStyle = cor; g.beginPath(); g.moveTo(a.x + u * l1, y1 + 1); g.lineTo(a.x + v * l1, y1 + 1); g.lineTo(b.x + v * l2, y2); g.lineTo(b.x + u * l2, y2); g.fill() }
-        faixa(-1.13, 1.13, tema.zebra[par]); faixa(-1, 1, tema.asfalto[par])
+        faixa(-1.12, 1.12, tema.zebra[par]); faixa(-1, 1, tema.asfalto[par])
         faixa(-0.965, -0.94, tema.linha); faixa(0.94, 0.965, tema.linha)
         if (par) for (const l of [-0.33, 0.33]) faixa(l - 0.014, l + 0.014, tema.linha)
         if (n < 14 && k % 5 < 2) { const m = Math.sin(k * 7.3) * 0.7; faixa(m - 0.03, m + 0.03, 'rgb(0 0 0 / 0.09)'); faixa(m + 0.16, m + 0.22, 'rgb(0 0 0 / 0.09)') } // marcas de pneu
         if (k < 2) for (let c = 0; c < 10; c++) faixa(-1 + c * 0.2, -0.8 + c * 0.2, (c + k) % 2 ? '#f4f1ea' : '#1d1a24') // largada
         if (n > VISAO * 0.45) { g.fillStyle = `rgb(${tema.nevoa} / ${((n / VISAO - 0.45) / 0.55) * 0.6})`; g.fillRect(0, y2, W, B1 - y2) }
       }
+      this.muro(a, b, k, par)
+      const c = p.segs[k].c
+      if (Math.abs(c) > FECHADA * 0.75 && k % 2 === 0 && a.z > 4) this.placa(a, -Math.sign(c), t) // seta na parte de fora da curva
       if (k === 2 && a.e < 200) this.portico(a, t)
       const beira = p.segs[k].beira
       if (beira && a.z > 2.5) { g.globalAlpha = Math.min(1, (a.z - 2.5) / 3) * (n > VISAO * 0.8 ? (VISAO - n) / (VISAO * 0.2) : 1); for (const o of beira) { const h = 6.2 * o.t * a.e * (o.q === 2 && fase < 2 ? 0.6 : 1), w = h * 0.77, ox = a.x + o.x * LARGO * a.e; if (ox + w > 0 && ox - w < W) { g.save(); g.translate(ox, a.y); if (o.x > 0) g.scale(-1, 1); if (fase === 2 && o.q === 2 && o.x > 0) g.scale(-1, 1); g.drawImage(this.beira[o.q], -w / 2, -h, w, h); g.restore() } } g.globalAlpha = 1 }
@@ -581,14 +622,37 @@ class Kart extends AoVivo {
     }
     // os karts
     const eu = this.pontoKart(P, frac, e.x, camX, F, hz, olho, hKart), fuma = Math.abs(e.x) > 1.02 && e.v > 5 ? ['#d9bd7c', '#ffffff', '#5a5490'][fase] : Math.abs(this.mira) > 0.9 && e.v > 38 ? 'rgb(230 230 240)' : null
-    this.kart(eu.x, eu.y, 1.95 * eu.e, AZUL, this.mira, e.roda, e.turbo > 0, t, fuma)
+    this.meuX = eu.x
+    // na derrapagem o kart vai de lado e solta faísca
+    const drift = e.carga > 0.25 ? Math.min(1, e.carga) * e.lado : 0; this.pende += (drift - this.pende) * (1 - Math.exp(-dt * 9))
+    this.kart(eu.x, eu.y, 1.95 * eu.e, AZUL, (e.troca ? -this.mira : this.mira) + this.pende * 1.6, e.roda, e.turbo > 0, t, fuma)
+    if (e.carga > 0.4 && Math.random() < dt * 60) { const cor = e.carga > 1.7 ? '#ff8a2b' : e.carga > 0.95 ? '#ffe066' : '#7fd4ff'; for (const l of [-1, 1]) this.faiscas.push({ x: eu.x + l * eu.e * 0.8, y: eu.y - 3, vx: -e.lado * (60 + Math.random() * 160), vy: -60 - Math.random() * 150, cor, t: 0.35, s: 2.5 + Math.random() * 3 }) }
+    if (e.escudo) { g.strokeStyle = `rgb(140 230 255 / ${0.7 + Math.sin(t / 150) * 0.2})`; g.lineWidth = 4; g.beginPath(); g.ellipse(eu.x, eu.y - 0.9 * eu.e, 1.35 * eu.e, 1.25 * eu.e, 0, 0, 7); g.stroke() }
+    if (this.freia) for (const l of [-1, 1]) disco(g, eu.x + l * 0.62 * eu.e, eu.y - 0.72 * eu.e, 0.11 * eu.e, '#ff3344')
     if (dif <= 0 && dif > -3.4) { const z = ATRAS + dif, esc = F / z, xr = W / 2 + (P[1].cx + ri.x * LARGO - camX) * esc, yr = hz + (olho - alturaEm(p, e.d + dif)) * esc; g.save(); g.globalAlpha = limita((dif + 3.4) / 1.6, 0, 1); this.kart(xr, yr, 1.95 * esc, corDele(), ri.s || 0, ri.g, ri.b, t); g.restore() }
     this.riscos(t, e); this.desenhaFaiscas(dt)
     const cl = t - (this.clarao || -1e9); if (cl < 260) { g.fillStyle = `rgb(255 255 220 / ${0.8 * (1 - cl / 260)})`; g.fillRect(-10, 0, W + 20, H) }
     if (e.lento) this.raio(eu.x, eu.y - 90 * (eu.e / 50), t)
+    this.desenhaTinta(t)
     this.painel(t, dif); this.contagem(t); this.desenhaGritos(t)
   }
   pontoKart(P, frac, x, camX, F, hz, olho, h) { const esc = F / ATRAS, n = Math.min(P.length - 2, Math.floor(ATRAS / SEG + frac)), k = ATRAS / SEG + frac - n; return { x: this.W / 2 + (mistura(P[n].cx, P[n + 1].cx, k) + x * LARGO - camX) * esc, y: hz + (olho - h) * esc, e: esc } }
+  // mureta dos dois lados
+  muro(a, b, k, par) {
+    const g = this.g
+    for (const l of [-1, 1]) {
+      const m = l * (MURO + 0.2) * LARGO, x1 = a.x + m * a.e, x2 = b.x + m * b.e, h1 = 0.75 * a.e, h2 = 0.75 * b.e
+      if ((x1 < -20 && x2 < -20) || (x1 > this.W + 20 && x2 > this.W + 20)) continue
+      caminho(g, [x1, a.y + 1, x2, b.y, x2, b.y - h2, x1, a.y - h1]); g.fillStyle = this.tema.zebra[par]; g.fill()
+      caminho(g, [x1, a.y - h1 * 0.45, x2, b.y - h2 * 0.45, x2, b.y, x1, a.y + 1]); g.fillStyle = 'rgb(20 16 40 / 0.22)'; g.fill()
+      if (a.e > 6) { const w = l * 0.25; caminho(g, [x1, a.y - h1, x2, b.y - h2, x2 + w * b.e, b.y - h2, x1 + w * a.e, a.y - h1]); g.fillStyle = clareia(this.tema.zebra[par], 0.35); g.fill() }
+    }
+  }
+  placa(a, l, t) {
+    const g = this.g, e = a.e, x = a.x + l * (MURO + 0.34) * LARGO * e, w = 1.9 * e, h = 1.15 * e, y = a.y - 1.9 * e; if (w < 5 || x < -w || x > this.W + w) return
+    g.fillStyle = '#3a3646'; g.fillRect(x - 0.07 * e, y, 0.14 * e, 1.9 * e); pilula(g, x - w / 2, y - h / 2, w, h, 0.1 * e, '#e2404c'); g.fillStyle = Math.sin(t / 110) > -0.3 ? '#fff' : '#ffd166'
+    const s = -l; for (const k of [-0.24, 0.2]) { const c = x + k * w; caminho(g, [c - s * 0.13 * w, y - h * 0.34, c + s * 0.02 * w, y - h * 0.34, c + s * 0.17 * w, y, c + s * 0.02 * w, y + h * 0.34, c - s * 0.13 * w, y + h * 0.34, c + s * 0.02 * w, y]); g.fill() }
+  }
   portico(a, t) {
     const g = this.g, w = LARGO * 1.2 * a.e, h = 5.2 * a.e, b = 1.1 * a.e, q = b / 2, n = Math.floor((w * 2) / q)
     for (const s of [-1, 1]) { g.fillStyle = '#e9e5f2'; g.fillRect(a.x + s * w - 0.15 * a.e, a.y - h, 0.3 * a.e, h) }
@@ -596,20 +660,49 @@ class Kart extends AoVivo {
   }
   solto(o, c, t) {
     const g = this.g, e = c.e
-    if (o.que === 'turbo') { const w = 1.7 * e, h = 0.3 * e; caminho(g, [c.x - w, c.y + h, c.x + w, c.y + h, c.x + w * 0.86, c.y - h, c.x - w * 0.86, c.y - h]); g.fillStyle = '#ff9d2e'; g.fill(); g.fillStyle = Math.sin(t / 70) > 0 ? '#fff3b0' : '#ffd166'; for (const k of [-0.5, 0, 0.5]) { caminho(g, [c.x + (k - 0.17) * w, c.y + h * 0.8, c.x + k * w, c.y - h * 0.8, c.x + (k + 0.17) * w, c.y + h * 0.8, c.x + k * w, c.y + h * 0.1]); g.fill() } }
+    if (o.que === 'turbo') { const w = 1.15 * e, h = 0.3 * e; caminho(g, [c.x - w, c.y + h, c.x + w, c.y + h, c.x + w * 0.86, c.y - h, c.x - w * 0.86, c.y - h]); g.fillStyle = '#ff9d2e'; g.fill(); g.fillStyle = Math.sin(t / 70) > 0 ? '#fff3b0' : '#ffd166'; for (const k of [-0.5, 0, 0.5]) { caminho(g, [c.x + (k - 0.17) * w, c.y + h * 0.8, c.x + k * w, c.y - h * 0.8, c.x + (k + 0.17) * w, c.y + h * 0.8, c.x + k * w, c.y + h * 0.1]); g.fill() } }
+    if (o.que === 'gelo') { g.fillStyle = 'rgb(170 225 250 / 0.85)'; g.beginPath(); g.ellipse(c.x, c.y, 1.75 * e, 0.36 * e, 0, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 0.06 * e; g.beginPath(); g.moveTo(c.x - e, c.y - 0.08 * e); g.lineTo(c.x - 0.2 * e, c.y + 0.06 * e); g.moveTo(c.x + 0.2 * e, c.y - 0.14 * e); g.lineTo(c.x + 0.9 * e, c.y + 0.02 * e); g.stroke() }
+    if (o.que === 'bicho') this.bicho(o, c, t)
     if (o.que === 'oleo') { g.fillStyle = 'rgb(18 12 34 / 0.88)'; g.beginPath(); g.ellipse(c.x, c.y, 1.25 * e, 0.24 * e, 0, 0, 7); g.fill(); g.fillStyle = 'rgb(150 120 255 / 0.4)'; g.beginPath(); g.ellipse(c.x - 0.35 * e, c.y - 0.05 * e, 0.45 * e, 0.07 * e, 0, 0, 7); g.fill() }
     if (o.que === 'cone') { const w = 0.42 * e, h = 1.15 * e; pilula(g, c.x - w * 1.2, c.y - 0.1 * e, w * 2.4, 0.16 * e, 0.04 * e, '#c9531a'); caminho(g, [c.x - w * 0.8, c.y - 0.1 * e, c.x + w * 0.8, c.y - 0.1 * e, c.x + w * 0.16, c.y - h, c.x - w * 0.16, c.y - h]); g.fillStyle = '#ff7a2b'; g.fill(); caminho(g, [c.x - w * 0.55, c.y - h * 0.4, c.x + w * 0.55, c.y - h * 0.4, c.x + w * 0.37, c.y - h * 0.63, c.x - w * 0.37, c.y - h * 0.63]); g.fillStyle = '#fff'; g.fill() }
-    if (o.que === 'caixa') {
+    if (o.que === 'caixa' || o.que === 'ruim') {
+      const mau = o.que === 'ruim'
       const s = 0.62 * e, y = c.y - 1.15 * e + Math.sin(t / 260 + o.x * 4) * 0.12 * e, k = Math.cos(t / 420 + o.x) * 0.32
       g.fillStyle = 'rgb(10 8 24 / 0.25)'; g.beginPath(); g.ellipse(c.x, c.y, s * 0.9, s * 0.18, 0, 0, 7); g.fill()
-      g.save(); g.translate(c.x, y); g.rotate(k * 0.4); g.globalAlpha = 0.92; caminho(g, [-s, -s, s * k, -s * 1.2, s * k, s * 0.9, -s, s]); g.fillStyle = '#ffd166'; g.fill(); caminho(g, [s * k, -s * 1.2, s, -s, s, s, s * k, s * 0.9]); g.fillStyle = '#f29f3d'; g.fill(); g.globalAlpha = 1
-      if (s > 6) { g.fillStyle = '#fff'; g.font = `700 ${s * 1.3}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('V', 0, 0) } g.restore()
+      g.save(); g.translate(c.x, y); g.rotate(k * 0.4); g.globalAlpha = 0.92; caminho(g, [-s, -s, s * k, -s * 1.2, s * k, s * 0.9, -s, s]); g.fillStyle = mau ? '#d23a4a' : '#ffd166'; g.fill(); caminho(g, [s * k, -s * 1.2, s, -s, s, s, s * k, s * 0.9]); g.fillStyle = mau ? '#8f2233' : '#f29f3d'; g.fill(); g.globalAlpha = 1
+      if (s > 6) { g.fillStyle = '#fff'; g.font = `700 ${s * 1.3}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mau ? '!' : '?', 0, 0) } g.restore()
     }
     if (o.que === 'rival') { this.kart(c.x, c.y, 1.95 * e, corDele(), this.rival.s || 0, this.rival.g, this.rival.b, t); this.etiqueta(this.nomes[1], c.x, c.y - 2.15 * e - 12, corDele()); if (t - (this.raioNele || -1e9) < 1600) this.raio(c.x, c.y - 2 * e, t) }
   }
+  // atravessa a pista: caranguejo na praia, bola de neve na serra, táxi na cidade
+  bicho(o, c, t) {
+    const g = this.g, e = c.e, fase = this.f.fase % 3, vai = Math.cos(o.o.fase + this.relogio * o.o.w) >= 0 ? 1 : -1
+    g.save(); g.translate(c.x, c.y); g.fillStyle = 'rgb(10 8 24 / 0.3)'; g.beginPath(); g.ellipse(0, 0, 0.95 * e, 0.16 * e, 0, 0, 7); g.fill()
+    if (fase === 0) {
+      const p = Math.sin(t / 60) * 0.08 * e; g.strokeStyle = '#c9402f'; g.lineWidth = 0.1 * e; g.lineCap = 'round'
+      for (const l of [-1, 1]) { for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(l * 0.4 * e, -0.4 * e); g.lineTo(l * (0.75 + k * 0.1) * e, (-0.42 + k * 0.05) * e + (k % 2 ? p : -p)); g.lineTo(l * (0.85 + k * 0.1) * e, 0); g.stroke() } g.beginPath(); g.moveTo(l * 0.5 * e, -0.55 * e); g.lineTo(l * 0.85 * e, -0.95 * e + p); g.stroke(); disco(g, l * 0.9 * e, -1.1 * e + p, 0.22 * e, '#e8543f'); g.fillStyle = '#c9402f'; caminho(g, [l * 0.9 * e, -1.1 * e + p, l * 0.8 * e, -1.4 * e + p, l * 1.02 * e, -1.4 * e + p]); g.fill() }
+      g.fillStyle = '#e8543f'; g.beginPath(); g.ellipse(0, -0.5 * e, 0.65 * e, 0.42 * e, 0, 0, 7); g.fill(); g.fillStyle = 'rgb(255 255 255 / 0.3)'; g.beginPath(); g.ellipse(-0.1 * e, -0.68 * e, 0.36 * e, 0.14 * e, 0, 0, 7); g.fill()
+      for (const l of [-1, 1]) { disco(g, l * 0.22 * e, -0.98 * e, 0.15 * e, '#fff'); disco(g, l * 0.22 * e + vai * 0.05 * e, -0.98 * e, 0.07 * e, '#1d1a24') }
+    } else if (fase === 1) {
+      const R = 0.85 * e; g.translate(0, -R); const b = g.createRadialGradient(-R * 0.3, -R * 0.4, R * 0.1, 0, 0, R); b.addColorStop(0, '#fff'); b.addColorStop(1, '#a9c3e2'); disco(g, 0, 0, R, b); g.rotate(vai * t / 210); g.strokeStyle = 'rgb(110 145 190 / 0.6)'; g.lineWidth = 0.07 * e; for (const k of [0, 2.1, 4.2]) { g.beginPath(); g.arc(Math.cos(k) * R * 0.4, Math.sin(k) * R * 0.4, R * 0.28, k, k + 2); g.stroke() }
+    } else {
+      g.scale(vai, 1); pilula(g, -1.25 * e, -0.95 * e, 2.5 * e, 0.68 * e, 0.16 * e, '#ffc52e'); caminho(g, [-0.8 * e, -0.92 * e, -0.55 * e, -1.45 * e, 0.4 * e, -1.45 * e, 0.75 * e, -0.92 * e]); g.fillStyle = '#ffc52e'; g.fill(); caminho(g, [-0.62 * e, -0.95 * e, -0.45 * e, -1.35 * e, 0.32 * e, -1.35 * e, 0.58 * e, -0.95 * e]); g.fillStyle = '#26355c'; g.fill(); g.fillStyle = '#1d1a24'; for (let k = -6; k < 6; k++) if (k & 1) g.fillRect(k * 0.2 * e, -0.72 * e, 0.2 * e, 0.12 * e)
+      pilula(g, -0.28 * e, -1.68 * e, 0.5 * e, 0.22 * e, 0.05 * e, '#fff3c4'); disco(g, 1.2 * e, -0.66 * e, 0.12 * e, '#fffbe0'); for (const x of [-0.7, 0.72]) { disco(g, x * e, -0.24 * e, 0.27 * e, '#17151d'); disco(g, x * e, -0.24 * e, 0.12 * e, '#9aa1b8') }
+    }
+    g.restore()
+  }
+  icone(q, x, y, k) {
+    const g = this.g; g.fillStyle = '#fff'
+    if (q === 'turbo') for (const d of [-0.5, 0.35]) { caminho(g, [x - k * 0.8, y + k * (d + 0.6), x, y + k * (d - 0.35), x + k * 0.8, y + k * (d + 0.6), x, y + k * (d + 0.2)]); g.fill() }
+    if (q === 'raio') { caminho(g, [x + k * 0.3, y - k * 1.1, x - k * 0.7, y + k * 0.2, x - k * 0.05, y + k * 0.2, x - k * 0.3, y + k * 1.1, x + k * 0.7, y - k * 0.2, x + k * 0.05, y - k * 0.2]); g.fill() }
+    if (q === 'oleo') { g.beginPath(); g.moveTo(x, y - k); g.quadraticCurveTo(x + k * 1.2, y + k * 0.4, x, y + k); g.quadraticCurveTo(x - k * 1.2, y + k * 0.4, x, y - k); g.fill() }
+    if (q === 'escudo') { g.beginPath(); g.moveTo(x, y - k); g.lineTo(x + k * 0.85, y - k * 0.6); g.quadraticCurveTo(x + k * 0.8, y + k * 0.55, x, y + k); g.quadraticCurveTo(x - k * 0.8, y + k * 0.55, x - k * 0.85, y - k * 0.6); g.fill() }
+    if (q === 'tinta') { g.beginPath(); for (let n = 0; n <= 40; n++) { const a = (n / 40) * 6.283, r = k * (0.72 + 0.26 * Math.sin(a * 6)); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) } g.fill() }
+    if (q === 'azar') { g.font = `700 ${k * 2.1}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x, y) }
+  }
   raio(x, y, t) { const g = this.g; g.strokeStyle = Math.sin(t / 30) > 0 ? '#ffe66d' : '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 6, y - 40); g.lineTo(x + 6, y - 24); g.lineTo(x - 5, y - 18); g.lineTo(x + 5, y); g.stroke() }
   riscos(t, e) {
-    const k = e.turbo ? 1 : e.vacuo ? 0.45 : 0; if (!k) return
+    this.forca = (this.forca || 0) + ((e.turbo ? 1 : e.vacuo ? 0.4 : 0) - (this.forca || 0)) * 0.12; const k = this.forca; if (k < 0.05) return
     const g = this.g, { W, H } = this; g.strokeStyle = `rgb(255 255 255 / ${0.55 * k})`; g.lineWidth = 2
     for (let n = 0; n < 22; n++) { const a = (n / 22) * 6.283 + 0.1, f = ((t / 230 + n * 0.37) % 1), r1 = Math.max(W, H) * (0.36 + f * 0.4), r2 = r1 + 46; g.beginPath(); g.moveTo(W / 2 + Math.cos(a) * r1, H * 0.42 + Math.sin(a) * r1); g.lineTo(W / 2 + Math.cos(a) * r2, H * 0.42 + Math.sin(a) * r2); g.stroke() }
   }
@@ -623,17 +716,18 @@ class Kart extends AoVivo {
     disco(g, em(this.rival.d), 11.5, 6, corDele()); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); disco(g, em(e.d), 11.5, 7, AZUL); g.lineWidth = 2; g.stroke()
     // aviso de quem vem colado atrás
     if (dif < -2.6 && dif > -45 && r > 2) { const x = W / 2 + limita((this.rival.x - e.x) * W * 0.4, -W * 0.4, W * 0.4); g.globalAlpha = 1 + dif / 60; const y = H - (this.botao.r * 2 + 30); this.etiqueta(this.nomes[1], x, y, corDele(), 0.55 + 0.4 * (1 + dif / 45)) }
-    const b = this.botao
-    if (e.item) {
-      const s = 1 + Math.sin(t / 130) * 0.05; disco(g, b.x, b.y, b.r * s * 1.12, 'rgb(255 255 255 / 0.95)'); disco(g, b.x, b.y, b.r * s, { turbo: '#ff8a2b', oleo: '#2b2150', raio: '#e6b800' }[e.item]); g.fillStyle = '#fff'; const k = b.r * 0.5
-      if (e.item === 'turbo') for (const d of [-0.5, 0.35]) { caminho(g, [b.x - k * 0.8, b.y + k * (d + 0.6), b.x, b.y + k * (d - 0.35), b.x + k * 0.8, b.y + k * (d + 0.6), b.x, b.y + k * (d + 0.2)]); g.fill() }
-      if (e.item === 'raio') { caminho(g, [b.x + k * 0.3, b.y - k * 1.1, b.x - k * 0.7, b.y + k * 0.2, b.x - k * 0.05, b.y + k * 0.2, b.x - k * 0.3, b.y + k * 1.1, b.x + k * 0.7, b.y - k * 0.2, b.x + k * 0.05, b.y - k * 0.2]); g.fill() }
-      if (e.item === 'oleo') { g.beginPath(); g.moveTo(b.x, b.y - k); g.quadraticCurveTo(b.x + k * 1.2, b.y + k * 0.4, b.x, b.y + k); g.quadraticCurveTo(b.x - k * 1.2, b.y + k * 0.4, b.x, b.y - k); g.fill() }
-      g.font = '600 12px "Instrument Sans", sans-serif'; g.textAlign = 'center'; const s2 = document.documentElement.classList.contains('pc') ? `${ITENS[e.item]}: espaço` : ITENS[e.item]; g.lineWidth = 3; g.strokeStyle = 'rgb(20 18 40 / 0.7)'; g.strokeText(s2, b.x, b.y - b.r - 12); g.fillText(s2, b.x, b.y - b.r - 12)
+    const b = this.botao, so = this.sorteio, mostra = so ? ['turbo', 'raio', 'azar', 'oleo', 'tinta', 'escudo'][Math.floor((t - so.t) / 90) % 6] : e.item
+    if (mostra) {
+      const s = so ? 0.92 : 1 + Math.sin(t / 130) * 0.05; disco(g, b.x, b.y, b.r * s * 1.12, 'rgb(255 255 255 / 0.95)'); disco(g, b.x, b.y, b.r * s, COR_ITEM[mostra]); this.icone(mostra, b.x, b.y, b.r * 0.5)
+      g.font = '600 12px "Instrument Sans", sans-serif'; g.textAlign = 'center'; const s2 = so ? 'Sorteando' : document.documentElement.classList.contains('pc') ? `${ITENS[mostra]}: espaço` : ITENS[mostra]; g.lineWidth = 3; g.strokeStyle = 'rgb(20 18 40 / 0.7)'; g.strokeText(s2, b.x, b.y - b.r - 12); g.fillStyle = '#fff'; g.fillText(s2, b.x, b.y - b.r - 12)
     }
+    // curva fechada chegando
+    const f1 = trechoEm(p, e.d + 28 + e.v * 0.7).c, f0 = trechoEm(p, e.d + 4).c
+    if (Math.abs(f1) > FECHADA && Math.abs(f0) < FECHADA && r > 1 && this.meuFim == null) { const s = Math.sign(f1), x = W / 2, y = baixo ? 46 : 92, m = Math.sin(t / 80) * 3 * s; pilula(g, x - 34, y - 19, 68, 38, 19, '#e2404c'); g.fillStyle = '#fff'; for (const k of [-0.6, 0.6]) { const c = x + k * 17 + m; caminho(g, [c - s * 7, y - 9, c - s, y - 9, c + s * 7, y, c - s, y + 9, c - s * 7, y + 9, c + s, y]); g.fill() } }
+    if (e.troca) this.etiqueta('Direção trocada', W / 2, H * 0.56, '#6a3fb5', 0.95)
     // comandos, até a pessoa pegar o jeito
     const pc = document.documentElement.classList.contains('pc'), some = limita(1 - (r - 3) / 1.5, 0, 1)
-    if (some && this.f.fase === 0) { g.globalAlpha = some * 0.92; g.font = '600 14px "Instrument Sans", sans-serif'; g.textAlign = 'center'; if (pc) { const s = 'Setas viram, espaço usa o item', w2 = g.measureText(s).width + 26; pilula(g, W / 2 - w2 / 2, H - 46, w2, 32, 16, 'rgb(20 18 40 / 0.7)'); g.fillStyle = '#fff'; g.fillText(s, W / 2, H - 29) } else for (const l of [-1, 1]) { const x = W / 2 + l * W * 0.33, y = H * 0.7; disco(g, x, y, 27, 'rgb(20 18 40 / 0.55)'); g.fillStyle = '#fff'; caminho(g, [x + l * 13, y, x - l * 8, y - 12, x - l * 8, y + 12]); g.fill(); g.fillText('Segure', x, y + 42) } g.globalAlpha = 1 }
-    if (Math.abs(e.x) > 1.02 && !e.roda && r > 1) { g.textAlign = 'center'; g.font = '600 13px "Instrument Sans", sans-serif'; pilula(g, W / 2 - 58, 66, 116, 26, 13, '#c23b50'); g.fillStyle = '#fff'; g.fillText('Volte pra pista', W / 2, 80) }
+    if (some && this.f.fase === 0) { g.globalAlpha = some * 0.92; g.font = '600 14px "Instrument Sans", sans-serif'; g.textAlign = 'center'; if (pc) { const s = 'Setas viram, seta pra baixo freia, espaço usa o item', w2 = g.measureText(s).width + 26; pilula(g, W / 2 - w2 / 2, H - 46, w2, 32, 16, 'rgb(20 18 40 / 0.7)'); g.fillStyle = '#fff'; g.fillText(s, W / 2, H - 29) } else for (const l of [-1, 1]) { const x = W / 2 + l * W * 0.33, y = H * 0.7; disco(g, x, y, 27, 'rgb(20 18 40 / 0.55)'); g.fillStyle = '#fff'; caminho(g, [x + l * 13, y, x - l * 8, y - 12, x - l * 8, y + 12]); g.fill(); g.fillText('Segure', x, y + 42) } if (!pc) { const s = 'Os dois lados juntos freiam', w2 = g.measureText(s).width + 24; pilula(g, W / 2 - w2 / 2, H * 0.7 + 58, w2, 28, 14, 'rgb(20 18 40 / 0.6)'); g.fillStyle = '#fff'; g.fillText(s, W / 2, H * 0.7 + 73) } g.globalAlpha = 1 }
+    if (Math.abs(e.x) > 1.04 && !e.roda && r > 1) { g.textAlign = 'center'; g.font = '600 13px "Instrument Sans", sans-serif'; pilula(g, W / 2 - 58, 66, 116, 26, 13, '#c23b50'); g.fillStyle = '#fff'; g.fillText('Volte pra pista', W / 2, 80) }
   }
 }

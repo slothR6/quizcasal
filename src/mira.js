@@ -59,6 +59,7 @@ const CORES = { meu: '#2f6fb0', get dele() { return document.documentElement.dat
 export function cena(el, tipo) {
   let c = cenas.get(el)
   if (!c) cenas.set(el, (c = tipo === 'dardos' ? new Dardos(el) : new Arco(el)))
+  if (import.meta.env.MODE === 'teste') window.__mira = c // pro robô dos testes
   return c
 }
 
@@ -150,50 +151,84 @@ const caminho = (g, pts) => { g.beginPath(); pts.forEach(([x, y], n) => (n ? g.l
 const disco = (g, x, y, r, cor) => { g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fillStyle = cor; g.fill() }
 
 // ------------------------------------------------------------ dardos
-// O dardo sai na direção do gesto. A força decide a altura: a força "certa" é a que a pessoa costuma usar.
-const FORCA = 'quiz-casal:forca-dardo'
+// Um toque só: segurar e arrastar leva a mira, e um peteleco pra cima joga. O dardo vai pra onde a mira estava quando
+// o peteleco começou. Nada é sorteado: o que desvia é a mão que balança (dá pra ver na mira), peteleco fraco demais,
+// forte demais ou torto, e o jogo diz qual foi.
+// O mundo é em raios do alvo: a parede fica em z = PAREDE, a câmera em z = 0, e y cresce pra baixo.
+const PAREDE = 6, MAO = 3.2, COMPRIDO = 0.86
+const PARTIDA = { x: 0, y: 0.42 } // onde a mira começa em cada dardo
+const GANHO = 1.5 // a mira anda mais que o dedo, pra mão não cobrir o alvo
+const PETELECO = 380, FIRME = [620, 3400] // px/s num alvo de 146 px de raio; dentro da faixa não desvia nada
 class Dardos extends Cena {
-  duracao() { return 380 }
-  constructor(el) {
-    super(el)
-    try { this.normal = limita(Number(localStorage.getItem(FORCA)) || 5, 2, 14) } catch { this.normal = 5 }
-  }
+  constructor(el) { super(el); this.alvo = { ...PARTIDA }; this.zoom = 0 }
+  duracao() { return 720 }
   get c() { const r = Math.min(this.W * 0.375, this.H * 0.325); return { x: this.W / 2, y: Math.max(r * 1.3 + 4, this.H * 0.38), r } }
-  get mao() { return { x: this.W / 2, y: this.H - Math.min(this.H * 0.15, 90) } }
-  pega(p) { this.trilha = [p]; this.pegou = p; this.pos = { ...this.mao }; som('toque') }
-  move(ev) {
-    for (const e of ev.getCoalescedEvents?.().length ? ev.getCoalescedEvents() : [ev]) this.trilha.push({ ...this.lugar(e), t: e.timeStamp || performance.now() })
-    this.trilha = this.trilha.slice(-24)
-    const p = this.trilha.at(-1), m = this.mao
-    this.pos = { x: limita(m.x + p.x - this.pegou.x, 10, this.W - 10), y: m.y + limita(p.y - this.pegou.y, -this.H * 0.28, 40) }
+  get mao() { return { x: this.W / 2, y: this.H - Math.min(this.H * 0.12, 80) } }
+  ponto(x, y, z) { const { x: cx, y: cy, r } = this.c, e = (r * PAREDE) / z; return { x: cx + x * e, y: cy + y * e, e } }
+  // balanço da mão: calmo no começo, cresce depois de três segundos segurando e um pouco a cada rodada
+  balanco(t) {
+    const s = t / 1000, preso = this.segurou ? (t - this.segurou) / 1000 : 0, mao = Math.floor((this.t?.feitos[this.eu] || 0) / POR_VEZ)
+    const a = Math.min(0.17, 0.058 * (1 + mao * 0.2) + Math.max(0, preso - 3) * 0.022)
+    return { x: a * (Math.sin(s * 2.1) * 0.75 + Math.sin(s * 4.7 + 1) * 0.25), y: a * (Math.sin(s * 2.9 + 2) * 0.75 + Math.sin(s * 5.3) * 0.25) }
   }
+  miraEm(t, a = this.alvo) { const b = this.balanco(t); return { x: a.x + b.x, y: a.y + b.y } }
+  pega(p) { this.segurou = p.t; this.base = { p, alvo: { ...this.alvo } }; this.trilha = [{ ...p, alvo: { ...this.alvo } }]; som('toque') }
+  move(ev) {
+    const { r } = this.c, { p: p0, alvo: a0 } = this.base
+    const lista = ev.getCoalescedEvents?.() || []
+    for (const e of lista.length ? lista : [ev]) {
+      const p = { ...this.lugar(e), t: e.timeStamp || performance.now() }
+      this.alvo = { x: limita(a0.x + ((p.x - p0.x) / r) * GANHO, -1.25, 1.25), y: limita(a0.y + ((p.y - p0.y) / r) * GANHO, -1.25, 1.25) }
+      this.trilha.push({ ...p, alvo: this.alvo })
+    }
+    this.trilha = this.trilha.slice(-120)
+  }
+  // acha o peteleco no fim do gesto: anda pra trás enquanto o dedo ainda subia rápido
+  peteleco(agora) {
+    const l = this.trilha, fim = l.at(-1)
+    if (l.length < 2 || agora - fim.t > 120) return null
+    const perto = (i, ms) => { let k = i; while (k > 0 && l[i].t - l[k].t < ms) k--; return k }
+    const vel = (i) => { const k = perto(i, 28); return i === k ? 0 : (l[k].y - l[i].y) / Math.max(8, l[i].t - l[k].t) * 1000 }
+    let pico = 0
+    for (let i = l.length - 1; i > 0 && fim.t - l[i].t < 110; i--) pico = Math.max(pico, vel(i))
+    if (pico < PETELECO * this.escala) return null
+    let ini = l.length - 1
+    while (ini > 0 && fim.t - l[ini].t < 240 && (vel(ini) > pico * 0.3 || fim.t - l[ini].t < 30)) ini--
+    if (ini > 0 && l[ini - 1].y - l[ini].y > 3) ini-- // o ponto parado antes do primeiro salto
+    const a = l[ini], sobe = a.y - fim.y
+    if (sobe < 14) return null
+    return { v: pico / this.escala, torto: (fim.x - a.x) / sobe, alvo: a.alvo, t: a.t }
+  }
+  get escala() { return limita(this.c.r / 146, 0.75, 1.6) }
   solta(ev, valeu) {
     this.dedo = null
-    const agora = ev.timeStamp || performance.now(), fim = this.trilha.at(-1), de = this.pos
-    let ini = this.trilha.find((p, n) => n > 0 && fim.t - p.t < 110)
-    if (ini === fim) ini = this.trilha.at(-2) // aparelho lento: um movimento só
-    this.pos = null
-    if (!valeu || !ini) return this.volta(de)
-    const { r } = this.c, dt = Math.max(12, fim.t - ini.t) / 1000, vx = (fim.x - ini.x) / dt / r, vy = (fim.y - ini.y) / dt / r, v = Math.hypot(vx, vy)
-    if (vy > -0.9 || v < 1.1 || agora - fim.t > 140) return this.volta(de, 'Mais força')
-    const acaso = () => (Math.random() - 0.5) * 0.03
-    const y = -limita(Math.log2(v / this.normal) * 0.75, -1.5, 1.5) + acaso()
-    const x = ((de.x - this.c.x) / r) * 0.45 + limita(vx / -vy, -1.6, 1.6) * 1.15 + acaso()
-    this.normal = limita(this.normal * 0.85 + v * 0.15, 2, 14)
-    try { localStorage.setItem(FORCA, this.normal.toFixed(2)) } catch {}
-    this.manda(x, y, de)
+    const t = performance.now(), p = valeu && this.peteleco(ev.timeStamp || t)
+    if (!p) { // só soltou: a mira fica onde está
+      if (valeu && this.trilha.length > 1) this.alvo = this.trilha.at(-1).alvo
+      this.segurou = null
+      if (valeu) this.avisa = t
+      return
+    }
+    const m = this.miraEm(p.t, p.alvo)
+    this.segurou = null
+    const lado = Math.sign(p.torto) * limita((Math.abs(p.torto) - 0.2) * 0.7, 0, 0.8)
+    const alt = p.v < FIRME[0] ? limita(Math.log2(FIRME[0] / p.v) * 0.8, 0, 0.9) : p.v > FIRME[1] ? -limita(Math.log2(p.v / FIRME[1]) * 0.5, 0, 0.6) : 0
+    this.marca = { ...m, t }
+    this.nota = Math.abs(lado) > 0.03 && Math.abs(lado) >= Math.abs(alt) ? `Saiu torto pra ${lado < 0 ? 'esquerda' : 'direita'}` : alt > 0.03 ? 'Fraco, caiu antes' : alt < -0.03 ? 'Forte demais, subiu' : 'Firme, foi na mira'
+    this.manda(m.x + lado, m.y + alt, this.deMao)
+    if (this.esperando) this.alvo = { ...PARTIDA }
   }
-  volta(de, frase) { this.voltando = { de, t: performance.now() }; if (frase) this.grita(frase, this.W / 2, this.mao.y - 60, false, performance.now()) }
-  partiu() { som('lanca') }
+  partiu() { som('lanca'); navigator.vibrate?.(10) }
   chegou(l, t) {
     const { x, y, r } = this.c
     som(l.v ? 'crava' : 'erro'); if (l.alto) setTimeout(() => som('certo'), 90)
     navigator.vibrate?.(l.alto ? [20, 30, 40] : 15)
     this.tremor = t
     this.brilho = l.v ? { l, t } : null
-    this.grita(l.nome === String(l.v) ? `+${l.v}` : l.alto || !l.v ? l.nome : `${l.nome} +${l.v}`, x + (l.p[0] / 1000) * r, y + (l.p[1] / 1000) * r - 30, l.alto, t)
+    this.poeira = Array.from({ length: 9 }, (_, n) => ({ a: n * 0.7 + l.p[0], v: 0.25 + ((n * 37) % 10) / 18 }))
+    this.grita(l.nome === String(l.v) ? `+${l.v}` : l.alto || !l.v ? l.nome : `${l.nome} +${l.v}`, x + (l.p[0] / 1000) * r, y + (l.p[1] / 1000) * r - r * 0.42, l.alto, t)
   }
-  depois(l) { return (l.n + 1) % POR_VEZ === 0 ? 1500 : 450 }
+  depois(l) { return (l.n + 1) % POR_VEZ === 0 ? 1500 : 420 }
   // os dardos da mão que está sendo jogada
   naParede() { const u = this.lances.at(-1); if (!u) return []; const mao = Math.floor(u.n / POR_VEZ); return this.lances.filter((l) => l.j === u.j && Math.floor(l.n / POR_VEZ) === mao) }
   pintaFundo() {
@@ -228,56 +263,138 @@ class Dardos extends Cena {
     SETORES.forEach((s, n) => { const a = (n / 20) * Math.PI * 2 - Math.PI / 2; g.fillText(s, x + Math.cos(a) * r * 1.13, y + Math.sin(a) * r * 1.13 + 1) })
     this.fundo = o
   }
-  // o dardo visto por trás: a ponta em (x, y) e as penas na direção `ang`
-  dardo(x, y, tam, ang, classe, sombra = 0) {
-    const g = this.g, cor = CORES[classe]
-    if (sombra) { g.save(); g.translate(x + tam * 0.1, y + tam * 0.16); g.rotate(ang); g.fillStyle = 'rgb(0 0 0 / 0.3)'; g.beginPath(); g.ellipse(tam * 0.5, 0, tam * 0.5, tam * 0.07, 0, 0, 7); g.fill(); g.restore() }
-    g.save(); g.translate(x, y); g.rotate(ang)
-    g.strokeStyle = '#d9dde0'; g.lineWidth = tam * 0.03; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 0); g.lineTo(tam * 0.25, 0); g.stroke()
-    const metal = g.createLinearGradient(0, -tam * 0.05, 0, tam * 0.05); metal.addColorStop(0, '#f2d58a'); metal.addColorStop(0.5, '#b8862e'); metal.addColorStop(1, '#6e4c16')
-    caminho(g, [[tam * 0.2, -tam * 0.02], [tam * 0.27, -tam * 0.05], [tam * 0.52, -tam * 0.05], [tam * 0.58, -tam * 0.025], [tam * 0.58, tam * 0.025], [tam * 0.52, tam * 0.05], [tam * 0.27, tam * 0.05], [tam * 0.2, tam * 0.02]]); g.fillStyle = metal; g.fill()
-    g.strokeStyle = 'rgb(60 36 8 / 0.55)'; g.lineWidth = tam * 0.012; for (let n = 0; n < 5; n++) { g.beginPath(); g.moveTo(tam * (0.31 + n * 0.045), -tam * 0.048); g.lineTo(tam * (0.31 + n * 0.045), tam * 0.048); g.stroke() }
-    g.strokeStyle = '#2a2320'; g.lineWidth = tam * 0.035; g.beginPath(); g.moveTo(tam * 0.58, 0); g.lineTo(tam * 0.95, 0); g.stroke()
-    for (const [s, c] of [[-1, cor], [1, cor]]) { caminho(g, [[tam * 0.7, 0], [tam * 0.8, s * tam * 0.15], [tam * 1.02, s * tam * 0.15], [tam * 0.97, 0]]); g.fillStyle = c; g.fill(); g.strokeStyle = 'rgb(255 255 255 / 0.45)'; g.lineWidth = tam * 0.012; g.stroke() }
-    caminho(g, [[tam * 0.7, 0], [tam * 0.82, tam * 0.05], [tam * 1.02, tam * 0.05], [tam * 0.97, 0]]); g.fillStyle = 'rgb(255 255 255 / 0.35)'; g.fill()
-    g.restore()
+  // dardo em 3D: `p` é a ponta, `d` a direção pra onde ela aponta, `giro` a volta das penas
+  dardo(p, d, giro, classe) {
+    const g = this.g, em = (k) => this.ponto(p.x - d.x * COMPRIDO * k, p.y - d.y * COMPRIDO * k, Math.max(0.6, p.z - d.z * COMPRIDO * k))
+    const tubo = (a, b, ra, rb, cor) => {
+      const A = em(a), B = em(b), dx = B.x - A.x, dy = B.y - A.y, c = Math.hypot(dx, dy) || 1, nx = -dy / c, ny = dx / c, wa = ra * A.e, wb = rb * B.e
+      const pinta = (k, tinta) => { caminho(g, [[A.x + nx * wa * k, A.y + ny * wa * k], [B.x + nx * wb * k, B.y + ny * wb * k], [B.x - nx * wb, B.y - ny * wb], [A.x - nx * wa, A.y - ny * wa]]); g.fillStyle = tinta; g.fill() }
+      disco(g, A.x, A.y, wa, cor[1]); pinta(1, cor[1]); pinta(0.1, cor[0]); disco(g, B.x, B.y, wb, cor[2])
+    }
+    const aco = ['#f4f6f7', '#a9b0b5', '#c9ced2'], latao = ['#f5dc95', '#a8782a', '#d3a648'], haste = ['#55484a', '#231c1e', '#3a3032']
+    tubo(0, 0.26, 0.004, 0.012, aco); tubo(0.24, 0.3, 0.014, 0.034, latao); tubo(0.3, 0.56, 0.036, 0.036, latao)
+    g.strokeStyle = 'rgb(70 42 10 / 0.6)'
+    for (let n = 0; n < 5; n++) { const A = em(0.34 + n * 0.045), B = em(0.35 + n * 0.045), c = Math.hypot(B.x - A.x, B.y - A.y) || 1, w = 0.034 * A.e; g.lineWidth = Math.max(0.6, 0.008 * A.e); g.beginPath(); g.moveTo(A.x - ((B.y - A.y) / c) * w, A.y + ((B.x - A.x) / c) * w); g.lineTo(A.x + ((B.y - A.y) / c) * w, A.y - ((B.x - A.x) / c) * w); g.stroke() }
+    tubo(0.56, 0.78, 0.018, 0.016, haste)
+    // quatro penas em volta da haste, a de trás primeiro
+    const h = Math.hypot(d.x, d.z) || 1, u = { x: d.z / h, y: 0, z: -d.x / h }, w = { x: d.y * u.z, y: d.z * u.x - d.x * u.z, z: -d.y * u.x }
+    const pena = (k, raio, an) => { const cs = Math.cos(an) * raio, sn = Math.sin(an) * raio; return this.ponto(p.x - d.x * COMPRIDO * k + u.x * cs + w.x * sn, p.y - d.y * COMPRIDO * k + w.y * sn, Math.max(0.6, p.z - d.z * COMPRIDO * k + u.z * cs + w.z * sn)) }
+    const cor = CORES[classe]
+    ;[0, 1, 2, 3].map((n) => giro + (n * Math.PI) / 2).sort((a, b) => Math.sin(a) - Math.sin(b)).forEach((an) => {
+      caminho(g, [[0.7, 0.01], [0.78, 0.135], [0.98, 0.15], [1, 0.01]].map(([k, raio]) => { const q = pena(k, raio, an); return [q.x, q.y] }))
+      g.fillStyle = cor; g.fill(); g.fillStyle = `rgb(255 255 255 / ${0.06 + 0.2 * Math.abs(Math.cos(an))})`; g.fill(); g.strokeStyle = 'rgb(255 255 255 / 0.55)'; g.lineWidth = Math.max(0.7, em(1).e * 0.01); g.stroke()
+    })
+    const f = em(1); disco(g, f.x, f.y, 0.02 * f.e, '#e9dfd0')
+  }
+  // sombra do dardo na parede: some de longe e encosta na ponta quando crava
+  sombra(p, d, forca) {
+    const g = this.g, na = (k) => { const z = Math.min(PAREDE, p.z - d.z * COMPRIDO * k), h = PAREDE - z; return this.ponto(p.x - d.x * COMPRIDO * k + h * 0.12, p.y - d.y * COMPRIDO * k + h * 0.26, PAREDE) }, a = na(0), b = na(0.72), f = na(1), r = this.c.r
+    g.save(); g.globalAlpha = forca; g.strokeStyle = g.fillStyle = '#0c0706'; g.lineCap = 'round'; g.lineWidth = r * 0.05
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(f.x, f.y); g.stroke(); g.lineWidth = r * 0.17; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(f.x, f.y); g.stroke(); g.restore()
+  }
+  // cada dardo crava num ângulo seu; sai da posição do lance, então é igual nos dois aparelhos
+  pousado(l) {
+    const a = Math.sin(l.p[0] * 12.9 + l.p[1] * 78.2 + l.n) * 43758.5, s = a - Math.floor(a), b = a * 7.3 - Math.floor(a * 7.3), x = -(l.p[0] / 1000) * 0.12 + (s - 0.5) * 0.5, y = 0.3 + b * 0.24
+    const c = Math.hypot(x, y, 0.85)
+    return { x: x / c, y: y / c, z: 0.85 / c }
+  }
+  cravado(l, t) {
+    const d = { ...this.pousado(l) }, q = t - (this.tremor || -1e9)
+    if (l === this.lances.at(-1) && q < 520) { const k = Math.sin(q / 19) * Math.exp(-q / 130); d.y += k * 0.16; d.x += k * 0.05 }
+    const p = { x: l.p[0] / 1000, y: l.p[1] / 1000, z: PAREDE }
+    this.sombra(p, d, 0.34); this.dardo(p, d, 0.6 + l.n, l.j === this.eu ? 'meu' : 'dele')
+  }
+  // na mão a ponta fica pra cima e pro fundo
+  naMao(pos) { const { x, y, r } = this.c, e = (r * PAREDE) / MAO; return { x: (pos.x - x) / e, y: (pos.y - y) / e, z: MAO } }
+  // o voo é um arremesso de verdade: anda reto pra frente e sobe e cai com a gravidade
+  voa(v, p) {
+    const l = v.lance, a = v.de || this.naMao({ x: this.mao.x, y: this.mao.y - this.c.r * 0.9 }), x = l.p[0] / 1000, y = l.p[1] / 1000
+    const arco = limita(0.86 + y * 0.27, 0.6, 1.1), em = (s) => ({ x: a.x + (x - a.x) * s, y: a.y + (y - a.y) * s - 4 * arco * s * (1 - s), z: a.z + (PAREDE - a.z) * s })
+    const q = em(p), vx = x - a.x, vy = y - a.y - 4 * arco * (1 - 2 * p), vz = PAREDE - a.z, c = Math.hypot(vx, vy, vz)
+    const reto = { x: vx / c, y: vy / c, z: vz / c }, chega = this.pousado(l), m0 = this.pontaMao, k0 = limita(p / 0.18, 0, 1), k1 = limita((p - 0.82) / 0.18, 0, 1)
+    let d = { x: m0.x + (reto.x - m0.x) * k0, y: m0.y + (reto.y - m0.y) * k0, z: m0.z + (reto.z - m0.z) * k0 }
+    d = { x: d.x + (chega.x - d.x) * k1, y: d.y + (chega.y - d.y) * k1, z: d.z + (chega.z - d.z) * k1 }
+    const n = Math.hypot(d.x, d.y, d.z); d.x /= n; d.y /= n; d.z /= n
+    return { q, d, em }
+  }
+  pontaMao = { x: 0, y: -0.72, z: 0.69 }
+  pintaMira(t) {
+    const g = this.g, m = this.miraEm(t), { r } = this.c, p = this.ponto(m.x, m.y, PAREDE), preso = this.dedo != null, R0 = r * (preso ? 0.1 : 0.12)
+    for (const [cor, w] of [['rgb(10 8 8 / 0.75)', 5], [preso ? '#ffd166' : '#fff', 2.4]]) {
+      g.strokeStyle = cor; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.arc(p.x, p.y, R0, 0, 7); g.stroke()
+      g.beginPath(); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(p.x + x * R0 * 0.65, p.y + y * R0 * 0.65); g.lineTo(p.x + x * R0 * 1.45, p.y + y * R0 * 1.45) } g.stroke()
+    }
+    disco(g, p.x, p.y, 2.6, '#fff')
+    // o que essa mira vale
+    const v = valorDardo([this.alvo.x * 1000, this.alvo.y * 1000]), s = v.v ? `${v.nome.replace(/!$/, '')}${v.nome === String(v.v) ? '' : ` = ${v.v}`}` : 'Fora'
+    g.font = '600 13px "Instrument Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
+    const w = g.measureText(s).width + 18, q = this.ponto(this.alvo.x, this.alvo.y, PAREDE), x = limita(q.x, w / 2 + 6, this.W - w / 2 - 6), y = q.y - r * 0.33 < 16 ? q.y + r * 0.36 : q.y - r * 0.33
+    g.fillStyle = 'rgb(20 16 14 / 0.86)'; g.beginPath(); g.roundRect(x - w / 2, y - 12, w, 24, 12); g.fill(); g.fillStyle = v.alto ? '#ffd166' : '#fff'; g.fillText(s, x, y + 1)
   }
   desenha(t) {
     if (!this.W || !this.H) return
     if (!this.fundo) this.pintaFundo()
-    const g = this.g, { x, y, r } = this.c, m = this.mao
-    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.fundo, 0, 0); g.setTransform(this.z, 0, 0, this.z, 0, 0)
-    const q = t - (this.tremor || -1e9)
-    if (q < 220) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.fundo, 0, Math.sin(q / 14) * 3 * (1 - q / 220) * this.z); g.restore() }
+    const g = this.g, { x, y, r } = this.c, m = this.mao, voo = this.voo, z = this.z
+    // a câmera chega perto junto com o dardo e volta devagar
+    const p = voo ? limita((t - voo.t0) / voo.dur, 0, 1) : 0, ultimo = voo?.lance || this.lances.at(-1), q = t - (this.tremor || -1e9)
+    const quer = voo ? p * p * (3 - 2 * p) : q < 420 ? 1 : 0
+    this.zoom = voo ? Math.max(this.zoom, quer) : this.zoom + (quer - this.zoom) * 0.1
+    if (this.zoom < 0.002) this.zoom = 0
+    const k = 1 + this.zoom * 0.16, fx = ultimo ? x + (limita(ultimo.p[0] / 1000, -1, 1)) * r : x, fy = ultimo ? y + (limita(ultimo.p[1] / 1000, -1, 1)) * r : y
+    const treme = q < 160 ? Math.sin((q / 160) * Math.PI * 2) * 2.5 * (1 - q / 160) : 0
+    g.setTransform(k * z, 0, 0, k * z, fx * (1 - k) * z, (fy * (1 - k) + treme) * z)
+    g.drawImage(this.fundo, 0, 0, this.W, this.H)
     // a casa acertada acende
     if (this.brilho && t - this.brilho.t < 700) {
-      const [px, py] = this.brilho.l.p, d = Math.hypot(px, py) / 1000, n = Math.round((Math.atan2(px, -py) / (Math.PI * 2)) * 20), a = (n / 20) * Math.PI * 2 - Math.PI / 2, z = Math.PI / 20
+      const [px, py] = this.brilho.l.p, d = Math.hypot(px, py) / 1000, n = Math.round((Math.atan2(px, -py) / (Math.PI * 2)) * 20), a = (n / 20) * Math.PI * 2 - Math.PI / 2, zz = Math.PI / 20
       const [i, o] = d <= R.mosca ? [0, R.mosca] : d <= R.meia ? [R.mosca, R.meia] : d >= R.d0 ? [R.d0, R.d1] : d >= R.t0 && d <= R.t1 ? [R.t0, R.t1] : d < R.t0 ? [R.meia, R.t0] : [R.t1, R.d0]
       g.globalAlpha = 0.75 * (1 - (t - this.brilho.t) / 700); g.fillStyle = '#ffe08a'; g.beginPath()
-      if (d <= R.meia) { g.arc(x, y, r * o, 0, 7); g.arc(x, y, r * i, 7, 0, true) } else { g.arc(x, y, r * o, a - z, a + z); g.arc(x, y, r * i, a + z, a - z, true) }
+      if (d <= R.meia) { g.arc(x, y, r * o, 0, 7); g.arc(x, y, r * i, 7, 0, true) } else { g.arc(x, y, r * o, a - zz, a + zz); g.arc(x, y, r * i, a + zz, a - zz, true) }
       g.fill(); g.globalAlpha = 1
     }
-    const classe = (j) => (j === this.eu ? 'meu' : 'dele'), pousado = Math.PI * 0.36
-    const some = this.voo && this.voo.lance.n % POR_VEZ === 0 ? 0 : 1 // mão nova: os dardos de antes saem da parede
-    if (some) for (const l of this.naParede()) this.dardo(x + (l.p[0] / 1000) * r, y + (l.p[1] / 1000) * r, r * 0.46, pousado, classe(l.j), 1)
-    if (this.voo) {
-      const { lance, t0, dur } = this.voo, p = limita((t - t0) / dur, 0, 1), de = this.voo.de || m, ex = x + (lance.p[0] / 1000) * r, ey = y + (lance.p[1] / 1000) * r
-      const e = 1 - (1 - p) ** 1.7, px = de.x + (ex - de.x) * e, py = de.y + (ey - de.y) * e - Math.sin(p * Math.PI) * r * 0.22, tam = r * (0.95 - 0.49 * e)
-      this.dardo(px, py, tam, Math.PI / 2 + (pousado - Math.PI / 2) * e, classe(lance.j))
-    } else if (this.minhaVez()) {
-      const v = this.voltando, k = v ? limita((performance.now() - v.t) / 220, 0, 1) : 1
-      const pos = this.pos || (v && k < 1 ? { x: v.de.x + (m.x - v.de.x) * k, y: v.de.y + (m.y - v.de.y) * k } : { x: m.x, y: m.y + Math.sin(t / 420) * 4 })
-      const f = this.pos && this.trilha.length > 2 ? limita((this.trilha.at(-1).x - this.trilha.at(-3).x) / 60, -0.35, 0.35) : 0
-      this.dardo(pos.x, pos.y - r * 0.5, r * 0.95, Math.PI / 2 + f, 'meu')
-      if (!this.pos && !this.lances.some((l) => l.j === this.eu)) this.dica(t, m, r)
+    const some = voo && voo.lance.n % POR_VEZ === 0 ? 0 : 1 // mão nova: os dardos de antes saem da parede
+    if (some) for (const l of this.naParede()) this.cravado(l, t)
+    // onde a mira estava na hora do arremesso, pra dar pra comparar
+    if (this.marca && t - this.marca.t < 1900) {
+      const a = 1 - limita((t - this.marca.t - 1400) / 500, 0, 1), c = this.ponto(this.marca.x, this.marca.y, PAREDE)
+      g.globalAlpha = a * 0.9; g.strokeStyle = '#ffd166'; g.lineWidth = 2; g.setLineDash([4, 4]); g.beginPath(); g.arc(c.x, c.y, r * 0.1, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 1
     }
+    if (this.poeira && q < 380 && ultimo && !voo) for (const s of this.poeira) { const f = q / 380, c = this.ponto(ultimo.p[0] / 1000 + Math.cos(s.a) * s.v * f, ultimo.p[1] / 1000 + Math.sin(s.a) * s.v * f + f * f * 0.3, PAREDE); g.globalAlpha = 1 - f; disco(g, c.x, c.y, r * 0.018, '#f3d9a4') } g.globalAlpha = 1
+    if (voo) {
+      const { q: pt, d, em } = this.voa(voo, p), classe = voo.lance.j === this.eu ? 'meu' : 'dele'
+      this.sombra(pt, d, 0.08 + 0.26 * p * p)
+      for (let n = 1; n < 9; n++) { const s = p - n * 0.018; if (s <= 0.04) break; const a = em(s), b = em(s - 0.018), A = this.ponto(a.x, a.y, a.z), B = this.ponto(b.x, b.y, b.z); g.strokeStyle = `rgb(255 244 220 / ${0.3 * (1 - n / 9)})`; g.lineWidth = A.e * 0.045 * (1 - n / 11); g.lineCap = 'round'; g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.stroke() }
+      this.dardo(pt, d, 0.6 + voo.lance.n - (1 - p) * 5, classe)
+    } else if (this.minhaVez()) {
+      const preso = this.dedo != null, b = this.balanco(t)
+      this.pintaMira(t)
+      // a mão acompanha a mira e recua um pouco quando segura, armando o braço
+      this.arma = (this.arma || 0) + ((preso ? 1 : 0) - (this.arma || 0)) * 0.18
+      const l = this.trilha, sobe = preso && l?.length > 2 ? limita((l.at(-3).y - l.at(-1).y) / 60, 0, 1) : 0
+      const pos = { x: m.x + this.alvo.x * r * 0.42 + b.x * r * 0.9, y: m.y - r * 0.9 + this.arma * r * 0.16 - sobe * r * 0.3 + b.y * r * 0.6 }
+      this.deMao = this.naMao(pos)
+      this.dardo(this.deMao, this.pontaMao, 0.6, 'meu')
+      if (!preso && !this.lances.some((s) => s.j === this.eu)) this.dica(t, m, r)
+      if (this.avisa && t - this.avisa < 1600) this.legenda('Mirou. Agora jogue: um toque rápido pra cima', t - this.avisa, 1600)
+    }
+    g.setTransform(z, 0, 0, z, 0, 0)
+    if (this.nota && this.marca && !voo && q < 1300 && ultimo?.j === this.eu) this.legenda(this.nota, q, 1300)
     this.desenhaGritos(t)
   }
-  // antes do primeiro arremesso, mostra o gesto
+  legenda(s, q, dur) {
+    const g = this.g; g.font = '600 14px "Instrument Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
+    const w = Math.min(this.W - 12, g.measureText(s).width + 26), y = Math.min(this.H - 22, this.c.y + this.c.r * 1.27 + 24)
+    g.globalAlpha = Math.min(1, q / 120, (dur - q) / 250); g.fillStyle = 'rgb(20 16 14 / 0.86)'; g.beginPath(); g.roundRect(this.W / 2 - w / 2, y - 15, w, 30, 15); g.fill(); g.fillStyle = '#fff'; g.fillText(s, this.W / 2, y + 1); g.globalAlpha = 1
+  }
+  // antes do primeiro arremesso, mostra o gesto: arrasta devagar, para, e dispara pra cima
   dica(t, m, r) {
-    const g = this.g, p = (t % 1500) / 1500, a = p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35, y = m.y + 14 - Math.min(1, p / 0.6) ** 2 * r * 0.95
-    g.globalAlpha = 0.85 * a; disco(g, m.x + r * 0.42, y, 13, 'rgb(255 255 255 / 0.9)')
-    g.strokeStyle = '#fff'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(m.x + r * 0.42, m.y + 14); g.lineTo(m.x + r * 0.42, y); g.stroke(); g.globalAlpha = 1
+    const g = this.g, p = (t % 2600) / 2600, x0 = m.x + r * 0.62, y0 = m.y + 6
+    const k = p < 0.45 ? p / 0.45 : 1, f = p < 0.62 ? 0 : limita((p - 0.62) / 0.1, 0, 1), a = p > 0.85 ? (1 - p) / 0.15 : 1
+    const x = x0 + Math.sin(k * Math.PI) * r * 0.14, y = y0 - k * r * 0.3 - f * r * 0.6
+    g.globalAlpha = 0.9 * a; g.strokeStyle = '#fff'; g.lineWidth = 4; g.lineCap = 'round'
+    if (f > 0) { g.beginPath(); g.moveTo(x, y0 - r * 0.3); g.lineTo(x, y); g.stroke() }
+    disco(g, x, y, 14, 'rgb(255 255 255 / 0.95)'); g.font = '600 13px "Instrument Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = 'rgb(20 16 14 / 0.8)'
+    const s = p < 0.55 ? 'Mire' : 'Jogue'; g.strokeText(s, x, y + 28); g.fillStyle = '#fff'; g.fillText(s, x, y + 28); g.globalAlpha = 1
   }
 }
 

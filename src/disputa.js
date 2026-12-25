@@ -7,7 +7,7 @@ import { som, nota } from './som.js'
 import { corrida, placarCorrida } from './corrida.js'
 import { dardos, arco, cena, POR_VEZ, VISITAS, FLECHAS } from './mira.js'
 
-export const TEMPO_DISPUTA = { ligue: 240, arma: 60, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13, dardos: 330, arco: 330, subida: 154, kart: 124 }
+export const TEMPO_DISPUTA = { ligue: 240, arma: 60, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13, dardos: 330, arco: 330, subida: 154, kart: 144 }
 export const REGRAS_DISPUTA = {
   linha: ['Na sua vez, toque numa coluna pra soltar uma peça.', 'Ganha quem juntar quatro seguidas: deitadas, em pé ou na diagonal.', 'São três partidas.'],
   batalha: ['Esconda os seus quatro navios.', 'Na sua vez, atire no mar do outro. Acertou, atira de novo.', 'Cada um tem uma bomba, que pega cinco casas de uma vez.', 'Ganha quem afundar mais navios.'],
@@ -16,10 +16,10 @@ export const REGRAS_DISPUTA = {
   pares: ['Na sua vez, vire duas cartas.', 'Se forem iguais, o par é seu e você joga de novo.', 'Ganha quem achar mais pares.'],
   cores: ['Aparece o nome de uma cor pintado com outra tinta.', 'Primeira rodada: toque na cor da tinta. Segunda: toque na cor que está escrita.', 'Acerto vale 1, erro tira 1. São 30 segundos.'],
   genius: ['As cores piscam numa ordem. Repita igual.', 'A cada acerto entra mais uma. Errou, acabou pra você.', 'Vale 1 ponto por ordem completa.'],
-  dardos: ['Arraste o dardo pra cima e solte, como se jogasse de verdade.', 'A direção do gesto é a direção do dardo. Mais rápido vai mais alto.', 'O anel de fora vale o dobro, o do meio vale o triplo, e a mosca vale 50.', 'São três vezes de três dardos. Ganha quem somar mais.'],
+  dardos: ['Segure e arraste pra levar a mira até onde quiser. A mão balança, então espere a hora certa.', 'Sem soltar, jogue com um movimento rápido e reto pra cima. O dardo vai pra onde a mira estava.', 'Fraco demais cai antes, forte demais sobe e torto abre pro lado.', 'O anel de fora vale o dobro, o do meio vale o triplo e a mosca vale 50. São três vezes de três dardos.'],
   arco: ['Segure na tela e arraste pra baixo pra puxar a corda. Quanto mais puxar, mais força.', 'Levar o dedo pra um lado manda a flecha pro outro, como num estilingue.', 'Não demore: o braço cansa e tudo começa a tremer. E o vento empurra a flecha.', 'São cinco flechas, de 10 até 32 metros. Quanto mais longe, mais força precisa.'],
   subida: ['Cada toque é um pulo. Vá subindo e passe por cada obstáculo na hora certa.', 'Bateu, volta pro último checkpoint. A bandeira verde mostra qual é.', 'A gota joga tinta na tela do outro. O escudo aguenta uma batida.', 'São três torres, cada uma mais difícil. Quem chegar primeiro no topo ganha.'],
-  kart: ['O kart acelera sozinho. Segure o lado esquerdo ou direito da tela pra virar.', 'As faixas laranja dão turbo. As caixas dão um item: toque no botão pra usar.', 'Ande colado atrás do outro pra pegar o vácuo e ultrapassar.', 'São três pistas de duas voltas. Ganha quem vencer mais corridas.'],
+  kart: ['O kart acelera sozinho. Segure o lado esquerdo ou direito pra virar; os dois juntos freiam.', 'Curva com placa vermelha é fechada: freie ou entre por dentro, senão você vai parar no muro.', 'Segure a curva até sair faísca e solte: a derrapagem vira turbo.', 'A caixa amarela é sorteio, e pode dar azar. A vermelha é sempre armadilha.'],
   puxa: ['Espere o "Já!" e toque no botão o mais rápido que puder.', 'A corda anda pro lado de quem toca mais.', 'São três puxadas.'],
 }
 const contra = (j) => (j === 1 ? 2 : 1)
@@ -430,7 +430,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
   const instrucao = {
     ligue: () => 'Toque numa coluna', velha: (t) => (t.na[eu()].length === 3 ? 'Ponha uma, a clarinha sai' : 'Escolha uma casa'), pontinhos: () => 'Ligue dois pontos',
     pares: (t) => (t.primeira === null ? 'Vire uma carta' : 'Agora ache o par'), batalha: () => 'Escolha onde atirar',
-    dardos: () => 'Jogue o dardo pra cima', arco: () => 'Puxe pra baixo e solte',
+    dardos: () => 'Mire e jogue pra cima', arco: () => 'Puxe pra baixo e solte',
   }
   const COM_PLACAR = { pontinhos: 'quadrados', pares: 'pares', batalha: 'navios' }
   const placarMesa = (f, t) => (COM_PLACAR[f.tipo] ? `<p class="placar-mesa"><span class="meu">Você <b>${t.pontos[eu()]}</b></span><small>${COM_PLACAR[f.tipo]}</small><span class="dele"><b>${t.pontos[outro()]}</b> ${O()}</span></p>` : `<p class="legenda"><span><i class="meu"></i>Você</span><span><i class="dele"></i>${O()}</span></p>`)

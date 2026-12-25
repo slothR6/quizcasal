@@ -137,6 +137,7 @@ function montarFases(jogo) {
   return l
 }
 const ehNovo = (f) => TIPOS_NOVOS.includes(f.tipo)
+const ehExplicacao = (f) => f?.tipo === 'intro' || f?.tipo === 'introjogo'
 const ehPergunta = (f) => ehNovo(f) || ['conhece', 'euvoce', 'memoria', 'nota', 'stop', 'stopnota', 'anagrama', 'termo'].includes(f.tipo)
 
 // ------------------------------------------------------------ leitura do estado
@@ -211,6 +212,7 @@ function completo(f, a) {
 // a fase pode acabar antes do tempo?
 function acabouCedo(f, a) {
   if (ehNovo(f)) return acabouNovo(f, a) && agora() - Math.max(a[1]?._v || 0, a[2]?._v || 0) >= (PAUSA_NO_FIM[f.tipo] || 0)
+  if (ehExplicacao(f)) return !!(a[1]?.pular && a[2]?.pular) // os dois já sabem as regras
   if (f.tipo === 'stop') return !!(a[1]?.stop || a[2]?.stop)
   if (ehPergunta(f) || f.tipo === 'reflexo') return completo(f, a[1]) && completo(f, a[2])
   return false
@@ -374,6 +376,7 @@ function proximaSala(st) {
   const tipo = fases.jogo?.tipo
   return {
     menu: {},
+    pular: st.fila.length ? { proximos: st.fila, seq: st.seq } : {},
     proximo: { proximos: st.fila, seq: st.seq },
     denovo: { proximos: [tipo, ...st.fila], seq: st.seq },
     sequencia: { proximos: st.seq, seq: st.seq },
@@ -507,6 +510,13 @@ function tique() {
 
   if (f.tipo === 'final') return
   const a = st.resp[st.ev.i] || {}
+  if (ehExplicacao(f)) {
+    const meu = !!a[eu()]?.pular, dele = !!a[outro()]?.pular, txt = app.querySelector('[data-pulou] span:last-child'), bt = app.querySelector('[data-acao=pular-regras]')
+    const frase = meu ? `Falta ${nome(outro())} também querer começar` : dele ? `${nome(outro())} já quer começar` : 'Já vai começar'
+    if (txt && txt.textContent !== frase) txt.textContent = frase
+    const rot = meu ? `Esperando ${nome(outro())}` : 'Já sei jogar, começar'
+    if (bt) { bt.disabled = meu; if (bt.textContent !== rot) bt.textContent = rot }
+  }
   const acabou = resta <= 0 || acabouCedo(f, a)
   if (esperando) { faltou = true; if (acabou) return }
   else if (faltou) {
@@ -706,6 +716,12 @@ function telaContagem() {
 }
 
 const listaRegras = (l) => `<ol class="regras">${l.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>`
+const peDaExplicacao = () => `
+      <p class="espera" data-pulou><span class="pulso"></span> <span>Já vai começar</span></p>
+      <div class="pe">
+        <button class="btn largo" data-acao="pular-regras">Já sei jogar, começar</button>
+        <button class="link" data-acao="recomecar-sim" data-modo="pular">Pular este jogo</button>
+      </div>`
 function telaIntro(f) {
   const r = RODADAS[f.rodada]
   return `
@@ -713,7 +729,7 @@ function telaIntro(f) {
       <p class="sobretitulo">Rodada ${f.rodada} de 3</p>
       <h1>${r.nome}</h1>
       ${listaRegras(r.regras(nome(outro())))}
-      <p class="espera"><span class="pulso"></span> Já vai começar</p>
+      ${peDaExplicacao()}
     </section>`
 }
 
@@ -732,7 +748,7 @@ function telaIntroJogo() {
       <p class="sobretitulo">Como funciona</p>
       <h1>${JOGOS[j].nome}</h1>
       ${listaRegras(REGRAS_NOVOS[j] || REGRAS[j])}
-      <p class="espera"><span class="pulso"></span> Já vai começar</p>
+      ${peDaExplicacao()}
     </section>`
 }
 
@@ -1148,7 +1164,7 @@ function barra(st, final) {
   const v = st.votos, meu = v[eu()], dele = v[outro()]
   const o = esc(nome(outro()))
   const prox = st.fila.length ? JOGOS[st.fila[0]].nome : ''
-  const oQue = (m) => ({ proximo: `jogar ${prox}`, denovo: `jogar ${JOGOS[fases.jogo.tipo].nome} de novo`, sequencia: 'repetir a mesma sequência', menu: final ? 'escolher outros jogos' : 'encerrar este jogo' }[m] || 'mudar de jogo')
+  const oQue = (m) => ({ proximo: `jogar ${prox}`, pular: prox ? `pular este jogo e ir pra ${prox}` : 'pular este jogo e escolher outro', denovo: `jogar ${JOGOS[fases.jogo.tipo].nome} de novo`, sequencia: 'repetir a mesma sequência', menu: final ? 'escolher outros jogos' : 'encerrar este jogo' }[m] || 'mudar de jogo')
   if (meu && meu === dele) return ['ambos', `<div class="barra"><p class="espera"><span class="pulso"></span> Preparando</p></div>`]
   if (dele) return [`o${final}${dele}${meu}`, `<div class="barra alerta"><p><b>${o} quer ${oQue(dele)}.</b>${meu ? ` Você pediu pra ${oQue(meu)}.` : ''} Vamos?</p><div class="par"><button class="btn" data-acao="recomecar-sim" data-modo="${dele}">Vamos</button><button class="btn fantasma" data-acao="recomecar-nao">${final ? 'Agora não' : 'Continuar jogando'}</button></div></div>`]
   if (meu) return [`e${final}${meu}`, `<div class="barra"><p class="espera"><span class="pulso"></span> Você pediu pra ${oQue(meu)}. Falta ${o} aceitar.</p><button class="link" data-acao="recomecar-nao">Cancelar</button></div>`]
@@ -1179,7 +1195,7 @@ function abrirMenu() {
   folha.innerHTML = `
     <p class="sobretitulo">Sala ${esc(sessao.codigo)} · modo ${modo() === 'amigos' ? 'amigos' : 'casal'}</p>
     <button class="btn largo" data-m="voltar">${jogando ? 'Continuar jogando' : 'Voltar'}</button>
-    ${jogando ? `<button class="btn largo fantasma" data-m="encerrar">Encerrar este jogo</button><p class="contexto">${esc(nome(outro()))} precisa aceitar. Depois vocês votam em outros jogos.</p>` : ''}
+    ${jogando ? `${st.fila.length ? `<button class="btn largo fantasma" data-m="pular">Pular pra ${esc(JOGOS[st.fila[0]].nome)}</button>` : ''}<button class="btn largo fantasma" data-m="encerrar">${st.fila.length ? 'Encerrar e votar de novo' : 'Pular este jogo'}</button><p class="contexto">${esc(nome(outro()))} precisa aceitar.${st.fila.length ? '' : ' Depois vocês votam em outro jogo.'}</p>` : ''}
     ${controlesDeSom()}
     <button class="link" data-m="sair">Sair da sala</button>`
   folha.showModal()
@@ -1188,6 +1204,7 @@ folha.addEventListener('click', (ev) => {
   const m = ev.target.dataset.m
   if (ev.target === folha || m === 'voltar') return folha.close()
   if (m === 'encerrar') { folha.close(); votar(true) }
+  if (m === 'pular') { folha.close(); votar(true, 'pular') }
   if (m === 'sair') {
     if (ev.target.dataset.certeza) { folha.close(); sair() }
     else { ev.target.dataset.certeza = '1'; ev.target.textContent = 'Toque de novo pra sair da sala' }
@@ -1436,6 +1453,7 @@ app.addEventListener('click', async (ev) => {
     return enviar({ validas: validasAtuais(fases[st.ev.i], st) })
   }
   if ((el.dataset.i != null || ['lance', 'bomba'].includes(acao)) && novos.clique(acao, el, estado())) return
+  if (acao === 'pular-regras') { const st = estado(); if (ehExplicacao(st.f)) { el.disabled = true; gravar(st.ev.i, { pular: true }); tique() } return }
   if (acao === 'recomecar-sim') return votar(true, el.dataset.modo)
   if (acao === 'recomecar-nao') return votar(false)
   if (acao === 'sair') return sair()

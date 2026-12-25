@@ -866,3 +866,9 @@ h1 em.meu { color: var(--azul); } h1 em.dele { color: var(--vinho); }
 .deitado .revela:has(> [data-mesa]) { display: grid; grid-template-columns: 1fr 1.15fr; column-gap: 24px; grid-template-rows: repeat(4, min-content) 1fr; align-content: start; }
 .deitado .revela:has(> [data-mesa]) > * { grid-column: 1; }
 .deitado .revela > .folha[data-mesa] { grid-column: 2; grid-row: 1 / span 9; height: calc(var(--alt) - 96px); }
+/* pular a explicação ou o jogo */
+.intro .pe .link { display: block; margin: 10px auto 0; }
+.pc .tela.intro .pe, .deitado .tela.intro .pe { position: sticky; display: flex; align-items: center; gap: 24px; }
+.pc .intro .pe .link, .deitado .intro .pe .link { margin: 0; flex: none; }
+@media (max-height: 760px) { .pc .intro .regras li { padding: 11px 0; font-size: 21px; } }
+.cel .intro .regras li { padding: 10px 0; font-size: 17.5px; }
