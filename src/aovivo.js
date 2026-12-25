@@ -1,5 +1,6 @@
 // Base das corridas ao vivo: relógio comum, quadro a quadro, dedos, contagem, gritos e faíscas.
 import { som, motor } from './som.js'
+import { bordas } from './hud.js'
 
 export const LARGADA = 4 // segundos de "3, 2, 1" antes de valer
 export const placarCorrida = (a) => {
@@ -52,6 +53,7 @@ export class AoVivo {
     this.W = W; this.H = H; this.z = z
     this.cv.width = Math.round(W * z); this.cv.height = Math.round(H * z)
     this.fundo = null
+    this.margem = bordas() // topo, entalhe e base: o que os botões e o aparelho cobrem
   }
   // chamada a cada tique com o que está no banco e o relógio comum (segundos desde que a fase abriu)
   recebe(f, i, a, info) {

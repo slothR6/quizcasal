@@ -3,6 +3,7 @@
 // centro. Os pontos saem daí, iguais nos dois celulares, e o voo é animado dos dois lados.
 import { som } from './som.js'
 import { item } from './visual.js'
+import { bordas } from './hud.js'
 
 const contra = (j) => (j === 1 ? 2 : 1)
 export const POR_VEZ = 3 // dardos seguidos de cada um
@@ -78,6 +79,7 @@ class Cena {
     this.cv.addEventListener('pointerdown', (ev) => this.desce(ev))
     this.cv.addEventListener('pointermove', (ev) => this.dedo === ev.pointerId && this.move(ev))
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.cv.addEventListener(t, (ev) => this.dedo === ev.pointerId && this.solta(ev, t === 'pointerup'))
+    this.cv.addEventListener('contextmenu', (ev) => ev.preventDefault())
     this.medir()
     const quadro = () => { if (!this.cv.isConnected) return; requestAnimationFrame(quadro); const t = performance.now(); this.medir(); this.passo(t); this.desenha(t) }
     requestAnimationFrame(quadro)
@@ -88,6 +90,7 @@ class Cena {
     this.W = W; this.H = H; this.z = z
     this.cv.width = Math.round(W * z); this.cv.height = Math.round(H * z)
     this.fundo = null
+    this.margem = bordas() // topo, entalhe e base: o que o placar e o aparelho cobrem
   }
   // chega o estado novo da partida; o que for tiro novo entra na fila pra voar
   recebe(f, t, viu, info) {
@@ -153,28 +156,30 @@ const caminho = (g, pts) => { g.beginPath(); pts.forEach(([x, y], n) => (n ? g.l
 const disco = (g, x, y, r, cor) => { g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fillStyle = cor; g.fill() }
 
 // ------------------------------------------------------------ dardos
-// Segura o dardo, puxa se quiser e joga com um movimento rápido pra cima. Nada é sorteado: a força do dedo decide a
-// altura e o lado sai da posição do dardo mais a direção do movimento. O mesmo gesto cai sempre no mesmo lugar.
+// Segura o dardo e joga com um movimento rápido pra cima. Nada é sorteado: a força do dedo decide a altura e o lado sai
+// da posição do dardo mais a direção do movimento. A força certa se ajusta à mão de quem joga: errar o alvo por cima ou
+// por baixo puxa a medida pra perto do gesto da pessoa, e ela fica guardada no aparelho.
 // O mundo é em raios do alvo: a parede fica em z = PAREDE, a câmera em z = 0, e y cresce pra baixo.
 const PAREDE = 6, MAO = 3.2, COMPRIDO = 0.86
 const PETELECO = 330 // px/s, num alvo de 146 px de raio: abaixo disso é só arrastar
 const CERTA = { touch: 1350, mouse: 1900 } // velocidade que acerta a altura da mosca
-const SENTE_DARDO = 0.58 // raios que o dardo sobe quando a velocidade dobra
+const SENTE_DARDO = 0.46 // raios que o dardo sobe quando a velocidade dobra
+const CHAVE_FORCA = 'quiz-casal:forca'
 class Dardos extends Cena {
-  constructor(el) { super(el); this.zoom = 0; this.forcas = [] }
-  duracao() { return 640 }
-  get c() { const r = Math.min(this.W * 0.375, this.H * 0.325); return { x: this.W / 2, y: Math.max(r * 1.3 + 4, this.H * 0.38), r } }
-  get mao() { return { x: this.W / 2, y: this.H - Math.min(this.H * 0.12, 80) } }
+  constructor(el) { super(el); this.zoom = 0; this.incl = 0; try { this.jeito = JSON.parse(localStorage.getItem(CHAVE_FORCA)) || {} } catch { this.jeito = {} } }
+  duracao() { return 430 }
+  get c() { const r = Math.min(this.W * 0.385, this.H * 0.325), alto = this.W < r * 2.54 + 520 ? this.margem.topo : 0; return { x: this.W / 2, y: Math.max(r * 1.3 + alto + 6, this.H * 0.38), r } }
+  get mao() { return { x: this.W / 2, y: this.H - Math.min(this.H * 0.15, 118) - this.margem.base } }
   get escala() { return limita(this.c.r / 146, 0.75, 1.6) }
   ponto(x, y, z) { const { x: cx, y: cy, r } = this.c, e = (r * PAREDE) / z; return { x: cx + x * e, y: cy + y * e, e } }
-  pega(p) { this.base = p; this.trilha = [p]; this.puxa = { x: 0, y: 0 }; this.volta = null; som('toque') }
+  pega(p) { this.pe = p; this.trilha = [p]; this.puxa = { x: 0, y: 0 }; this.volta = null; som('toque') }
   move(ev) {
     const lista = ev.getCoalescedEvents?.() || []
     for (const e of lista.length ? lista : [ev]) this.trilha.push({ ...this.lugar(e), t: e.timeStamp || performance.now() })
     this.trilha = this.trilha.slice(-120)
     const p = this.trilha.at(-1), { r } = this.c
     this.tipo = ev.pointerType
-    this.puxa = { x: limita(p.x - this.base.x, -r * 1.1, r * 1.1), y: limita(p.y - this.base.y, -r * 0.75, r * 0.3) }
+    this.puxa = { x: limita(p.x - this.pe.x, -r * 1.3, r * 1.3), y: limita(p.y - this.pe.y, -r * 1.7, r * 0.35) }
   }
   // o fim do gesto: a velocidade dos últimos instantes e a direção
   peteleco(agora) {
@@ -193,9 +198,11 @@ class Dardos extends Cena {
     this.dedo = null
     const t = performance.now(), p = valeu && this.peteleco(ev.timeStamp || t)
     if (!p) { this.volta = { de: this.puxa, t }; this.puxa = null; if (valeu && this.trilha.length > 2) this.avisa = t; return }
-    const { r } = this.c, forca = Math.log2(p.v / (this.tipo === 'mouse' ? CERTA.mouse : CERTA.touch)) * SENTE_DARDO
-    this.forcas.push(limita(forca, -1.3, 1.3)); this.forcas = this.forcas.slice(-4)
-    this.manda((this.puxa.x / r) * 0.8 + p.torto * 0.95, -limita(forca, -1.6, 1.45), this.deMao)
+    const { r } = this.c, q = this.tipo === 'mouse' ? 'mouse' : 'touch', certa = CERTA[q] * 2 ** (this.jeito[q] || 0), forca = Math.log2(p.v / certa) * SENTE_DARDO
+    // passou do alvo: a medida anda metade do que sobrou
+    if (Math.abs(forca) > 1) { this.jeito[q] = limita((this.jeito[q] || 0) + ((forca - Math.sign(forca) * 0.6) / SENTE_DARDO) * 0.5, -1.2, 1.2); try { localStorage.setItem(CHAVE_FORCA, JSON.stringify(this.jeito)) } catch {} }
+    this.falta = forca > 1 ? 'Forte demais' : forca < -1 ? 'Faltou força' : ''
+    this.manda((this.puxa.x / r) * 0.8 + p.torto * 0.7, -limita(forca, -1.6, 1.45), this.deMao)
     this.puxa = null
   }
   partiu() { som('lanca'); navigator.vibrate?.(10) }
@@ -206,7 +213,7 @@ class Dardos extends Cena {
     this.tremor = t
     this.brilho = l.v ? { l, t } : null
     this.poeira = Array.from({ length: 9 }, (_, n) => ({ a: n * 0.7 + l.p[0], v: 0.25 + ((n * 37) % 10) / 18 }))
-    this.grita(l.nome === String(l.v) ? `+${l.v}` : l.alto || !l.v ? l.nome : `${l.nome} +${l.v}`, x + (l.p[0] / 1000) * r, y + (l.p[1] / 1000) * r - r * 0.42, l.alto, t)
+    this.grita(l.nome === String(l.v) ? `+${l.v}` : !l.v ? (l.j === this.eu && this.falta) || l.nome : l.alto ? l.nome : `${l.nome} +${l.v}`, x + (l.p[0] / 1000) * r, y + (l.p[1] / 1000) * r - r * 0.42, l.alto, t)
   }
   depois(l) { return (l.n + 1) % POR_VEZ === 0 ? 1500 : 420 }
   // os dardos da mão que está sendo jogada
@@ -289,23 +296,16 @@ class Dardos extends Cena {
   // o voo é um arremesso de verdade: anda reto pra frente e sobe e cai com a gravidade
   voa(v, p) {
     const l = v.lance, a = v.de || this.naMao({ x: this.mao.x, y: this.mao.y - this.c.r * 0.9 }), x = l.p[0] / 1000, y = l.p[1] / 1000
-    const arco = limita(0.86 + y * 0.27, 0.6, 1.1), em = (s) => ({ x: a.x + (x - a.x) * s, y: a.y + (y - a.y) * s - 4 * arco * s * (1 - s), z: a.z + (PAREDE - a.z) * s })
+    const arco = limita(0.42 + y * 0.16, 0.24, 0.6), em = (s) => ({ x: a.x + (x - a.x) * s, y: a.y + (y - a.y) * s - 4 * arco * s * (1 - s), z: a.z + (PAREDE - a.z) * s })
     const q = em(p), vx = x - a.x, vy = y - a.y - 4 * arco * (1 - 2 * p), vz = PAREDE - a.z, c = Math.hypot(vx, vy, vz)
-    const reto = { x: vx / c, y: vy / c, z: vz / c }, chega = this.pousado(l), m0 = this.pontaMao, k0 = limita(p / 0.18, 0, 1), k1 = limita((p - 0.82) / 0.18, 0, 1)
+    const reto = { x: vx / c, y: vy / c, z: vz / c }, chega = this.pousado(l), m0 = v.de ? this.pontaMao : { x: 0, y: -0.72, z: 0.69 }, k0 = limita(p / 0.18, 0, 1), k1 = limita((p - 0.82) / 0.18, 0, 1)
     let d = { x: m0.x + (reto.x - m0.x) * k0, y: m0.y + (reto.y - m0.y) * k0, z: m0.z + (reto.z - m0.z) * k0 }
     d = { x: d.x + (chega.x - d.x) * k1, y: d.y + (chega.y - d.y) * k1, z: d.z + (chega.z - d.z) * k1 }
     const n = Math.hypot(d.x, d.y, d.z); d.x /= n; d.y /= n; d.z /= n
     return { q, d, em }
   }
-  pontaMao = { x: 0, y: -0.72, z: 0.69 }
-  // régua da força: o risco do meio é a altura da mosca, e as bolinhas são os últimos arremessos
-  pintaForca() {
-    const g = this.g, { W, H } = this, h = Math.min(150, H * 0.3), x = W - 22, y = H - h - 24, em = (f) => y + h / 2 - (f / 1.3) * (h / 2 - 9)
-    g.fillStyle = 'rgb(20 14 12 / 0.62)'; g.beginPath(); g.roundRect(x - 8, y, 16, h, 8); g.fill()
-    g.fillStyle = '#b3303a'; g.fillRect(x - 11, em(0) - 1.5, 22, 3)
-    this.forcas.forEach((f, n, l) => { const u = n === l.length - 1; g.globalAlpha = u ? 1 : 0.25 + n * 0.15; disco(g, x, em(f), u ? 7 : 5, u ? '#ffd166' : '#fff') }); g.globalAlpha = 1
-    g.fillStyle = '#fff'; g.font = '600 12px "Instrument Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Força', x - 4, y - 11)
-  }
+  // na mão, a ponta se inclina pro lado em que o dedo anda
+  get pontaMao() { const x = this.incl * 0.5, c = Math.hypot(x, 0.72, 0.69); return { x: x / c, y: -0.72 / c, z: 0.69 / c } }
   desenha(t) {
     if (!this.W || !this.H) return
     if (!this.fundo) this.pintaFundo()
@@ -337,18 +337,18 @@ class Dardos extends Cena {
       this.dardo(pt, d, 0.6 + voo.lance.n - (1 - p) * 5, classe)
     } else if (this.minhaVez()) {
       const preso = this.dedo != null, v = this.volta, k = v ? Math.exp(-(t - v.t) / 70) : 0, puxa = preso ? this.puxa : v ? { x: v.de.x * k, y: v.de.y * k } : { x: 0, y: 0 }
+      const lado = preso && this.trilha.length > 3 ? limita((this.trilha.at(-1).x - this.trilha.at(-4).x) / 40, -1, 1) : 0; this.incl += (lado - this.incl) * 0.25
       this.deMao = this.naMao({ x: m.x + puxa.x, y: m.y - r * 0.9 + puxa.y + (preso ? 0 : Math.sin(t / 420) * 4) })
       this.dardo(this.deMao, this.pontaMao, 0.6, 'meu')
       if (!preso && !this.lances.some((s) => s.j === this.eu)) this.dica(t, m, r)
-      if (this.avisa && t - this.avisa < 1500) this.legenda('Jogue com um movimento rápido pra cima', t - this.avisa, 1500)
+      if (this.avisa && t - this.avisa < 1500) this.legenda('Jogue mais rápido', t - this.avisa, 1500)
     }
     g.setTransform(z, 0, 0, z, 0, 0)
-    if (this.t?.vez === this.eu || (ultimo?.j === this.eu && q < 1300)) this.pintaForca()
     this.desenhaGritos(t)
   }
   legenda(s, q, dur) {
     const g = this.g; g.font = '600 14px "Instrument Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
-    const w = Math.min(this.W - 12, g.measureText(s).width + 26), y = Math.min(this.H - 22, this.c.y + this.c.r * 1.27 + 24)
+    const w = Math.min(this.W - 12, g.measureText(s).width + 26), y = Math.min(this.H - 22 - this.margem.base, this.c.y + this.c.r * 1.27 + 24)
     g.globalAlpha = Math.min(1, q / 120, (dur - q) / 250); g.fillStyle = 'rgb(20 16 14 / 0.86)'; g.beginPath(); g.roundRect(this.W / 2 - w / 2, y - 15, w, 30, 15); g.fill(); g.fillStyle = '#fff'; g.fillText(s, this.W / 2, y + 1); g.globalAlpha = 1
   }
   // antes do primeiro arremesso, mostra o gesto
@@ -362,10 +362,10 @@ class Dardos extends Cena {
 // ------------------------------------------------------------ arco e flecha
 // Cena em 3D de verdade: tudo tem posição em metros e a tela mostra a projeção. Segurar abre a mira, que anda com o dedo
 // e balança; soltar atira. O anel em volta enche com o tempo: no começo a mão ainda está se firmando, no fim ela cansa,
-// e com o anel cheio a flecha sai sozinha. O vento empurra a flecha, então é preciso mirar um pouco pro lado contrário.
+// e com o anel cheio o arco relaxa e é preciso puxar de novo. O vento empurra a flecha, então é preciso mirar um pouco pro lado contrário.
 // O alvo tem raio 1, e o lance guarda onde a flecha passou no plano do alvo.
 const OLHO = 2, CENTRO = 1.3, SAIDA = { y: 1.35, z: 2.6 }
-const FOLEGO = 6.5 // segundos até a flecha sair sozinha
+const FOLEGO = 8 // segundos até cansar
 const COMECA = [[-1, 0.5], [1, 0.3], [-0.8, -0.7], [1, -0.5], [-1, 0.2]] // de que lado a mira aparece em cada flecha
 const ventoEmMetros = (v, n) => v * 0.004 * DISTANCIAS[n]
 // o arco em pé, com o punho em (0, 0); `k` é quanto a corda está puxada
@@ -377,6 +377,11 @@ export function desenhaArco(g, e, k, [escuro, meio, claro]) {
   g.strokeStyle = 'rgb(255 255 255 / 0.22)'; g.lineWidth = 2 * e; for (let n = 0; n < 5; n++) { g.beginPath(); g.moveTo(-9 * e, n * 8 * e); g.lineTo(9 * e, (n * 8 - 3) * e); g.stroke() }
 }
 class Arco extends Cena {
+  constructor(el) {
+    super(el)
+    const esc = (ev) => { if (!this.cv.isConnected) removeEventListener('keydown', esc); else if (ev.key === 'Escape' && this.desde != null) this.desiste() }
+    addEventListener('keydown', esc)
+  }
   get n() { return this.voo ? this.voo.lance.n : Math.min(FLECHAS - 1, this.segura(performance.now()) ? this.lances.at(-1).n : this.t?.feitos[this.t.vez] ?? 0) }
   segura(t) { return this.lances.length > 0 && t < this.ate && !this.fila.length }
   duracao(l) { return 430 + DISTANCIAS[l.n] * 15 }
@@ -384,26 +389,42 @@ class Arco extends Cena {
   get u() { return Math.min(this.W * 0.42, this.H * 0.27) }
   get ventoAgora() { return this.f?.ventos?.[this.n] || 0 }
   // metros para a tela
-  ponto(x, y, z) { const e = (9.2 * this.u) / Math.max(0.5, z - this.cam); return { x: this.W / 2 + x * e, y: this.H * 0.24 + (OLHO - y) * e, e } }
+  ponto(x, y, z) { const e = (9.2 * this.u) / Math.max(0.5, z - this.cam); return { x: this.W / 2 + x * e, y: this.hz + (OLHO - y) * e, e } }
+  get hz() { return Math.max(this.H * 0.24, this.margem.topo + 62) } // horizonte, sempre abaixo do placar
 
+  // A mira começa pertinho do alvo, do lado em que o dedo está: assim o caminho até o centro é sempre pra dentro da
+  // tela. Ela anda com o quanto o dedo andou (mais, se for rápido) e para na beirada, então nunca se perde.
   pega(p) {
-    this.pegou = p; this.dedoEm = p; this.desde = performance.now(); this.passoSom = 0
-    const [x, y] = COMECA[this.n]; this.inicio = { x: x * Math.min(this.W * 0.3, 130), y: y * Math.min(this.H * 0.14, 70) }
+    this.dedoEm = p; this.desde = performance.now(); this.passoSom = 0; this.naZona = false; this.ladoZona = p.x < this.W * 0.45 ? 0.73 : 0.27
+    const [x, y] = COMECA[this.n], baixo = p.y > this.H * 0.55
+    this.desl = { x: Math.abs(x) * Math.sign(p.x - this.W / 2 || 1) * Math.min(this.W * 0.14, 56), y: (baixo ? Math.abs(y) : y) * Math.min(this.H * 0.08, 44) }
   }
-  move(ev) { this.dedoEm = this.lugar(ev) }
+  move(ev) {
+    const p = this.lugar(ev), dx = p.x - this.dedoEm.x, dy = p.y - this.dedoEm.y, v = (Math.hypot(dx, dy) / Math.max(4, p.t - this.dedoEm.t)) * 1000
+    const k = (this.toque ? 0.95 : 0.75) + limita((v - 90) / 600, 0, 1) * (this.toque ? 1.05 : 0.5), a = this.alvo()
+    this.desl.x = limita(this.desl.x + dx * k, 26 - a.x, this.W - 26 - a.x)
+    this.desl.y = limita(this.desl.y + dy * k, this.margem.topo + 20 - a.y, this.H * 0.72 - a.y)
+    this.dedoEm = p
+    const z = this.zona, perto = Math.abs(p.x - z.x) < z.w / 2 + 14 && Math.abs(p.y - z.y) < 40
+    if (perto !== this.naZona) { this.naZona = perto; navigator.vibrate?.(8) }
+  }
+  alvo() { return this.ponto(0, CENTRO, this.D ?? DISTANCIAS[this.n]) }
+  // botão de cancelar, embaixo e longe de onde o dedo começou: solta o dedo nele e a flecha volta pro arco
+  get zona() { return { x: this.W * (this.ladoZona || 0.27), y: this.H - 44 - this.margem.base, w: 132 } }
+  desiste(frase) { this.dedo = null; this.desde = null; this.naZona = false; som('toque'); if (frase) this.grita(frase, this.W / 2, this.H * 0.55, false, performance.now()) }
   // onde a mira está agora, na tela (sx, sy) e no plano do alvo (x, y)
   mira(t) {
-    const s = (t - this.desde) / 1000, a = this.ponto(0, CENTRO, this.D ?? DISTANCIAS[this.n])
+    const s = (t - this.desde) / 1000, a = this.alvo()
     const firme = Math.exp(-s / 0.55) * 11 + 2.6 + Math.max(0, s - 3.2) ** 1.4 * 3.4 // px de balanço
-    const onda = (p, q, c) => Math.sin(s * p + c) * 0.65 + Math.sin(s * q + 1.3 + c) * 0.35, k = this.toque ? 0.85 : 0.7
-    const sx = a.x + this.inicio.x + (this.dedoEm.x - this.pegou.x) * k + firme * onda(2.3, 6.1, 0), sy = a.y + this.inicio.y + (this.dedoEm.y - this.pegou.y) * k + firme * onda(3.1, 7.3, 2)
+    const onda = (p, q, c) => Math.sin(s * p + c) * 0.65 + Math.sin(s * q + 1.3 + c) * 0.35
+    const sx = a.x + this.desl.x + firme * onda(2.3, 6.1, 0), sy = a.y + this.desl.y + firme * onda(3.1, 7.3, 2)
     return { s, p: limita(s / FOLEGO, 0, 1), firme, sx, sy, x: (sx - a.x) / a.e, y: (a.y - sy) / a.e }
   }
   solta(ev, valeu) {
     if (this.desde == null) { this.dedo = null; return }
+    if (!valeu || this.naZona) return this.desiste()
     const m = this.mira(performance.now())
     this.dedo = null; this.desde = null
-    if (!valeu) return
     if (m.s < 0.35) return this.grita('Segure pra mirar', this.W / 2, this.H * 0.6, false, performance.now())
     this.atira(m)
   }
@@ -433,7 +454,7 @@ class Arco extends Cena {
 
   pintaFundo() {
     const novo = () => { const o = document.createElement('canvas'); o.width = this.cv.width; o.height = this.cv.height; const g = o.getContext('2d'); g.scale(this.z, this.z); return [o, g] }
-    const [o, g] = novo(), { W, H } = this, hz = H * 0.24
+    const [o, g] = novo(), { W, H } = this, hz = this.hz
     const ceu = g.createLinearGradient(0, 0, 0, hz); ceu.addColorStop(0, '#6fa9cb'); ceu.addColorStop(0.65, '#f0dcb0'); ceu.addColorStop(1, '#f6c98a')
     g.fillStyle = ceu; g.fillRect(0, 0, W, hz + 2)
     const sol = g.createRadialGradient(W * 0.8, hz * 0.55, 3, W * 0.8, hz * 0.55, hz * 1.1); sol.addColorStop(0, 'rgb(255 247 214 / 0.95)'); sol.addColorStop(0.12, 'rgb(255 236 180 / 0.7)'); sol.addColorStop(1, 'rgb(255 220 150 / 0)')
@@ -453,7 +474,7 @@ class Arco extends Cena {
     this.arvore = a
   }
   campo() {
-    const g = this.g, { W, H } = this, hz = H * 0.24
+    const g = this.g, { W, H } = this, hz = this.hz
     // faixas do gramado, a cada 3 metros
     const chaoEm = (z) => Math.min(H + 2, this.ponto(0, 0, z).y)
     g.fillStyle = 'rgb(255 255 255 / 0.085)'
@@ -561,7 +582,7 @@ class Arco extends Cena {
       const vel = v * 0.022 + (v ? 0 : 0.004), larg = W + 60, x = ((((k * 137 + t * vel * (0.7 + (k % 3) * 0.25)) % larg) + larg) % larg) - 30, y = H * (0.1 + ((k * 0.093) % 0.62)) + Math.sin(t / 500 + k) * 9
       g.save(); g.translate(x, y); g.rotate(t / 420 + k); g.globalAlpha = 0.75; g.fillStyle = k % 2 ? '#c9762f' : '#a8b84a'; g.beginPath(); g.ellipse(0, 0, 6, 2.6, 0, 0, 7); g.fill(); g.restore()
     }
-    const x = W / 2, y = 22, meia = v ? 112 : 88
+    const x = W / 2, y = (W > 900 ? 34 : this.margem.topo + 22), meia = v ? 112 : 88
     g.fillStyle = 'rgb(24 40 34 / 0.75)'; g.beginPath(); g.roundRect(x - meia, y - 16, meia * 2, 32, 16); g.fill()
     g.fillStyle = '#fff'; g.font = '600 15px "Instrument Sans", sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left'
     g.fillText(`${DISTANCIAS[this.n]} m`, x - meia + 16, y + 1)
@@ -572,8 +593,13 @@ class Arco extends Cena {
     g.strokeStyle = Math.abs(v) >= 4 ? '#ff9a5c' : '#ffd166'; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round'
     g.beginPath(); g.moveTo(a, y); g.lineTo(b, y); g.moveTo(b - s * 8, y - 7); g.lineTo(b, y); g.lineTo(b - s * 8, y + 7); g.stroke()
   }
+  pintaCancelar() {
+    const g = this.g, { x, y, w } = this.zona, on = this.naZona, h = on ? 50 : 44
+    g.fillStyle = on ? '#c23b50' : 'rgb(24 40 34 / 0.6)'; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, h / 2); g.fill()
+    g.fillStyle = '#fff'; g.font = '600 15px "Instrument Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(on ? 'Solte o dedo' : 'Cancelar', x, y + 1)
+  }
   dica(t) {
-    const g = this.g, s = 'Segure pra mirar, solte pra atirar'; g.font = '600 16px "Instrument Sans", sans-serif'; const w = g.measureText(s).width + 30, y = this.H * 0.86
+    const g = this.g, s = 'Segure, mire e solte'; g.font = '600 16px "Instrument Sans", sans-serif'; const w = g.measureText(s).width + 30, y = this.H * 0.86
     g.fillStyle = 'rgb(24 40 34 / 0.78)'; g.beginPath(); g.roundRect(this.W / 2 - w / 2, y - 18, w, 36, 18); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 0.75 + Math.sin(t / 300) * 0.25; g.fillText(s, this.W / 2, y + 1); g.globalAlpha = 1
   }
   desenha(t) {
@@ -600,9 +626,9 @@ class Arco extends Cena {
     if (!vejo && !this.t.fim) {
       const m = this.desde != null ? this.mira(t) : null
       if (m && Math.floor(m.p * 6) > this.passoSom) { this.passoSom = Math.floor(m.p * 6); som('estica') }
-      if (m && m.p >= 1) { this.desde = null; this.dedo = null; this.atira(m) }
+      if (m && m.p >= 1) this.desiste('Cansou! Puxe de novo')
       if (this.t.vez === this.eu && !this.voo) {
-        this.pintaArco(t, m); if (m) this.pintaMira(m, t)
+        this.pintaArco(t, m); if (m) { if (!this.naZona) this.pintaMira(m, t); this.pintaCancelar() }
         if (!m && !this.lances.some((l) => l.j === this.eu) && this.minhaVez()) this.dica(t)
       }
       if (!this.voo) this.pintaVento(t)

@@ -81,16 +81,16 @@ export class Mundo {
     const { p, tema, cena } = this, f = p.fase % 3, faz = (geo, mat) => { const m = new T.Mesh(geo, mat); cena.add(m); return m }
     const asfalto = desenho(256, 256, (g) => {
       g.fillStyle = tema.pista; g.fillRect(0, 0, 256, 256); const r = sorteio(3)
-      for (let k = 0; k < 900; k++) { g.fillStyle = r() < 0.5 ? 'rgb(0 0 0 / 0.07)' : 'rgb(255 255 255 / 0.05)'; g.fillRect(r() * 256, r() * 256, 2 + r() * 3, 2 + r() * 3) }
-      g.fillStyle = f === 2 ? '#ffd166' : '#f4f1ea'; g.fillRect(6, 0, 5, 256); g.fillRect(245, 0, 5, 256); for (const x of [85, 169]) g.fillRect(x - 2, 0, 4, 110)
+      for (let k = 0; k < 26; k++) { g.fillStyle = r() < 0.5 ? 'rgb(0 0 0 / 0.03)' : 'rgb(255 255 255 / 0.025)'; g.fillRect(r() * 256, r() * 256, 30 + r() * 60, 40 + r() * 80) } // manchas largas e leves
+      g.fillStyle = f === 2 ? '#ffd166' : '#f4f1ea'; g.fillRect(6, 0, 5, 256); g.fillRect(245, 0, 5, 256); g.globalAlpha = 0.7; g.fillRect(125, 0, 5, 110)
     }); asfalto.wrapS = asfalto.wrapT = T.RepeatWrapping; asfalto.anisotropy = 8
     faz(fita(p, [-1, -0.5, 0, 0.5, 1].map((l) => [l * LARGO, 0]), { uv: Math.round(p.volta / 12) }), new T.MeshLambertMaterial({ map: asfalto }))
     for (const s of [-1, 1]) {
       const a = [[s * LARGO, 0], [s * (LARGO + 0.85), 0.07]], b = [[s * (LARGO + 0.85), 0], [s * (MURO + 1), -0.02], [s * (MURO + 7), -0.45]], alto = f === 2 ? 1.15 : 0.95
       const m = [[s * MURO, 0], [s * MURO, alto], [s * (MURO + 0.7), alto], [s * (MURO + 0.7), -0.5]], ordem = (l) => (s < 0 ? [...l].reverse() : l)
-      faz(fita(p, ordem(a), { cor: (k) => tema.zebra[k % 2] }), new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
+      faz(fita(p, ordem(a), { cor: (k) => tema.zebra[Math.abs(p.am[k % p.N].c) > 0.014 ? k % 2 : 0] }), new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
       faz(fita(p, ordem(b), { cor: (k) => tema.beira[(k >> 1) % 2], passo: 2 }), new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
-      faz(fita(p, ordem(m), { cor: (k) => tema.muro[(k >> 1) % 2] }), fosco({ side: T.DoubleSide, ...(f === 2 ? { emissive: '#ffffff', emissiveIntensity: 0.12 } : {}) }))
+      faz(fita(p, ordem(m), { cor: (k) => tema.muro[(k >> 3) % 2] }), fosco({ side: T.DoubleSide, ...(f === 2 ? { emissive: '#ffffff', emissiveIntensity: 0.12 } : {}) }))
     }
     // largada: xadrez no chão e portal
     const x = new T.Mesh(new T.PlaneGeometry(LARGO * 2, 3.4).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: desenho(256, 64, (g) => { for (let a = 0; a < 16; a++) for (let b = 0; b < 4; b++) { g.fillStyle = (a + b) % 2 ? '#f4f1ea' : '#1d1a24'; g.fillRect(a * 16, b * 16, 16, 16) } }) })); this.assenta(x, 0, 0, 0.04); cena.add(x)
@@ -110,11 +110,11 @@ export class Mundo {
     const { p, cena, tema } = this, f = p.fase % 3, r = sorteio(p.N * 31 + f), tipos = ENFEITES[f].map((faz) => ({ geo: faz(), l: [] })), predios = []
     const pos = (x, z, d, t, e, gira) => { eul.set(0, gira, 0); t.push(new T.Matrix4().compose(new T.Vector3(x, this.altoEm(x, z, d) - 0.1, z), q4.setFromEuler(eul), new T.Vector3(e, e * (0.85 + r() * 0.35), e)).clone()) }
     for (let s = 0; s < p.volta; s += f === 2 ? 11 : 6.5) for (const lado of [-1, 1]) { // fileira junto da pista
-      const l = lado * (MURO + 4 + r() * (f === 2 ? 1 : 9)), q = ponto(p, s + r() * 4, l), d = this.longeDaPista(q.x, q.z); if (d < MURO + 3 || r() < 0.2) continue
+      const l = lado * (MURO + 4 + r() * (f === 2 ? 1 : 9)), q = ponto(p, s + r() * 4, l), d = this.longeDaPista(q.x, q.z); if (d < MURO + 3 || r() < 0.42) continue
       const n = f === 2 ? (r() < 0.55 ? 0 : 1 + Math.floor(r() * 2)) : r() < 0.68 ? 0 : 1 + Math.floor(r() * 2)
       pos(q.x, q.z, d, tipos[n].l, f === 2 ? 1 : 0.8 + r() * 0.5, f === 2 ? q.ang - lado * -Math.PI / 2 : r() * 6.28)
     }
-    for (let k = 0; k < 520; k++) { // e espalhados mais longe
+    for (let k = 0; k < (f === 2 ? 520 : 340); k++) { // e espalhados mais longe
       const x = (r() - 0.5) * 520, z = (r() - 0.5) * 520, d = this.longeDaPista(x, z); if (d < MURO + 13) continue
       if (f === 2) { if (d < MURO + 15 || predios.some((q) => Math.abs(q.x - x) < 17 && Math.abs(q.z - z) < 17)) continue; predios.push({ x, z, w: 9 + r() * 6, h: 14 + r() * (d > 60 ? 62 : 34), c: Math.floor(r() * 3) }) }
       else if ((f === 0 && this.altoEm(x, z, d) > -9) || (f === 1 && this.altoEm(x, z, d) < 34)) pos(x, z, d, tipos[r() < 0.8 ? 0 : 2].l, 0.8 + r() * 0.7, r() * 6.28)
@@ -130,7 +130,7 @@ export class Mundo {
     if (f === 0) { // barquinhos no mar
       const l = []; for (let k = 0; k < 9; k++) { const a = r() * 6.283, d = 250 + r() * 70, x = Math.cos(a) * d, z = Math.sin(a) * d; l.push([new T.BoxGeometry(9, 2, 3.4), k % 2 ? '#c23b50' : '#f4f1ea', [x, -10, z], [0, a, 0]], [new T.ConeGeometry(4, 11, 3), '#fff', [x, -3, z], [0, a, 0], [1, 1, 0.25]]) } cena.add(new T.Mesh(junta(l), fosco()))
     }
-    if (f === 1) { const g = new T.BufferGeometry(), l = []; for (let k = 0; k < 500; k++) l.push((r() - 0.5) * 60, r() * 26, (r() - 0.5) * 60); g.setAttribute('position', new T.Float32BufferAttribute(l, 3)); this.neve = new T.Points(g, new T.PointsMaterial({ color: '#fff', size: 0.16, transparent: true, opacity: 0.9 })); this.neve.frustumCulled = false; cena.add(this.neve) }
+    if (f === 1) { const g = new T.BufferGeometry(), l = []; for (let k = 0; k < 260; k++) l.push((r() - 0.5) * 60, r() * 26, (r() - 0.5) * 60); g.setAttribute('position', new T.Float32BufferAttribute(l, 3)); this.neve = new T.Points(g, new T.PointsMaterial({ color: '#fff', size: 0.1, transparent: true, opacity: 0.9 })); this.neve.frustumCulled = false; cena.add(this.neve) }
   }
   poeCoisas() { for (const { o, m } of this.coisas) { const alto = { caixa: 1.15, ruim: 1.15, turbo: 0.05, oleo: 0.05, gelo: 0.05 }[o.que] || 0; m.position.set(o.base.x, this.p.altura(o.base.x, o.base.z) + alto, o.base.z); this.inclina(m, o.s, o.lado, o.base.ang); if (!o.amp) { const l = lugarDe(o, 0); m.position.set(l.x, this.p.altura(l.x, l.z) + alto, l.z) } } }
   // deita a peça na ladeira

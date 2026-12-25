@@ -12,10 +12,10 @@ const MAX_PONTOS = 4000
 const ehMais = (f) => f.tipo in TEMPO_MAIS
 
 export const REGRAS_NOVOS = {
-  cinco: ['Primeiro cada um escreve, em segredo, cinco coisas sobre o outro.', 'Depois você tenta adivinhar o que o outro escreveu sobre você.', 'Cada palavra certa vale 1 ponto. Palavra em branco dá o ponto de graça.'],
-  desenho: ['Um recebe uma palavra e desenha. O outro vê o traço ao vivo e chuta.', 'Quem adivinha ganha 2 pontos (3 antes da dica). Quem desenhou ganha 1.', 'Depois troca. Não vale escrever a palavra.'],
-  mentira: ['Escreva duas verdades e uma mentira sobre você.', 'Depois aponte qual das três do outro é a mentira.', 'Acertou, o ponto é seu. Errou, é de quem enganou.'],
-  sintonia: ['Aparece um tema e cada um escreve a primeira palavra que vier.', 'Se for a mesma, é ponto dos dois. Aqui vocês jogam juntos.', 'Nada de combinar na conversa.'],
+  cinco: ['Escreva, em segredo, cinco coisas sobre o outro.', 'Depois adivinhe o que escreveram sobre você.'],
+  desenho: ['Um desenha a palavra, o outro chuta ao vivo.', 'Depois troca.', 'Não vale escrever.'],
+  mentira: ['Escreva duas verdades e uma mentira.', 'Depois ache a mentira do outro.'],
+  sintonia: ['Sai um tema. Escreva a primeira palavra que vier.', 'Igual à do outro? Ponto dos dois.'],
   ...REGRAS_MAIS,
 }
 

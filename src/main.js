@@ -5,19 +5,20 @@ import { medir, vigiarTela, celular } from './tela.js'
 import { TERMO } from './conteudo.js'
 import { JOGOS, jogosDoModo, gerarConteudo, anotarUsados, normalizar } from './jogos.js'
 import { TEMPO_NOVOS, TIPOS_NOVOS, REGRAS_NOVOS, fasesNovas, pontosNovos, completoNovo, acabouNovo, criarNovos } from './novos.js'
-import { PAUSA_NO_FIM } from './disputa.js'
+import { PAUSA_NO_FIM, REGRAS_A_FUNDO } from './disputa.js'
+import { ehImerso, jogoCheio, vestirImerso, botoesDoTopo, placarHud, podeEncher, cheia, encher, esvaziar } from './hud.js'
 import { chegouCorrida, preparaKart } from './corrida.js'
 import { festejar } from './festa.js'
-import { apurar, telaVotacao, limparVotacao, filtrar } from './votacao.js'
+import { arte, apurar, telaVotacao, limparVotacao, filtrar } from './votacao.js'
 import { meuVisual, chegouVisual, vestirPagina, limpo, visuais } from './visual.js'
-import { abrirLoja, pintarVitrine, lojaAberta, fecharLoja } from './loja.js'
+import { abrirLoja, provaDoJogo, pintarProvas, pintarVitrine, lojaAberta, fecharLoja } from './loja.js'
 import { MODOS, arteModo, telaEntrada } from './entrada.js'
 import { criarRobo, JOGOS_ROBO, mudarNivel } from './robo.js'
 import { criarPresenca } from './presenca.js'
 import { som, musica, controlesDeSom, ligarControles, estadoDoSom } from './som.js'
 
 // Tempo de cada parte, em segundos
-const TEMPO = { ...TEMPO_NOVOS, termo: 25, contagem: 4, intro: 8, introjogo: 9, conhece: 30, euvoce: 30, memoria: 60, nota: 25, revela: 9, stop: 90, parou: 3, stopnota: 40, anagrama: 30, reflexo: 4, curta: 5 }
+const TEMPO = { ...TEMPO_NOVOS, termo: 25, contagem: 4, intro: 90, introjogo: 90, conhece: 30, euvoce: 30, memoria: 60, nota: 25, revela: 9, stop: 90, parou: 3, stopnota: 40, anagrama: 30, reflexo: 4, curta: 5 }
 if (new URLSearchParams(location.search).has('teste-rapido')) for (const k in TEMPO) TEMPO[k] = Math.max(2, TEMPO[k] / 5)
 
 // Linhas especiais em quiz_respostas (passo negativo)
@@ -33,9 +34,9 @@ const P_TOPA = -6 // desempate: { jogo: true | false } de quem não tinha votado
 const app = document.getElementById('app')
 const store = modoLocal ? sessionStorage : localStorage
 const RODADAS = {
-  1: { nome: 'Quem me conhece mais', regras: (o) => [`Cada pergunta tem duas partes. Na primeira, responda sobre você.`, `Na segunda, adivinhe o que ${o} respondeu.`, 'Acertou, 1 ponto.'] },
-  2: { nome: 'Quem dos dois?', regras: () => ['Aparece uma pergunta sobre vocês dois.', 'Cada um aponta uma pessoa, sem ver a resposta do outro.', 'Se os dois apontarem a mesma, bateu.'] },
-  3: { nome: 'Memórias', regras: (o) => ['Perguntas sobre a história de vocês.', 'Cada um escreve o que lembra.', `Depois você dá a nota pra resposta de ${o}.`] },
+  1: { nome: 'Quem me conhece mais', regras: (o) => ['Primeiro, responda sobre você.', `Depois, adivinhe a resposta de ${o}.`] },
+  2: { nome: 'Quem dos dois?', regras: () => ['Sai uma pergunta sobre vocês dois.', 'Cada um aponta uma pessoa, em segredo.'] },
+  3: { nome: 'Memórias', regras: (o) => ['Escreva o que você lembra.', `Depois dê a nota pra resposta de ${o}.`] },
 }
 
 // ------------------------------------------------------------ estado
@@ -95,7 +96,7 @@ function montarFases(jogo) {
     })
   }
   if (REGRAS_NOVOS[jogo.tipo]) {
-    add({ tipo: 'introjogo', dur: TEMPO.introjogo + 3 + 7 * Math.max(0, REGRAS_NOVOS[jogo.tipo].length - 3) }) // mais regra, mais tempo pra ler
+    add({ tipo: 'introjogo' })
     fasesNovas(jogo, add, TEMPO.revela)
   }
   if (jogo.tipo === 'dilema') {
@@ -107,7 +108,7 @@ function montarFases(jogo) {
     })
   }
   if (jogo.tipo === 'stop') {
-    add({ tipo: 'introjogo', dur: TEMPO.introjogo + 3 })
+    add({ tipo: 'introjogo' })
     c.rodadas.forEach(({ letra, cats }, n, a) => {
       const base = { titulo: 'Stop', n: n + 1, de: a.length, letra, cats }
       const i = add({ tipo: 'stop', ...base })
@@ -125,7 +126,7 @@ function montarFases(jogo) {
   }
   if (ehTermo(jogo.tipo)) {
     const { titulo } = TERMO[jogo.tipo]
-    add({ tipo: 'introjogo', dur: TEMPO.introjogo + 3 })
+    add({ tipo: 'introjogo' })
     c.cartas.forEach((s, n, a) => {
       const i = add({ tipo: 'termo', titulo, n: n + 1, de: a.length, s })
       add({ tipo: 'revela', ref: i, titulo, n: n + 1, de: a.length, dur: TEMPO.revela - 2 })
@@ -355,8 +356,8 @@ function mandarVisual() {
   const meu = meuVisual(), la = dados.mapa.get(P_VISUAL + ':' + eu())?.valor
   if (JSON.stringify(limpo(la)) !== JSON.stringify(meu)) gravar(P_VISUAL, meu)
 }
-const loja = () => abrirLoja(() => { mandarVisual(); vitrines() })
-const vitrines = () => pintarVitrine(app, sessao && dados?.sala?.jogador2 ? [1, 2].map((j) => [visuais(eu())[j], corDoJogador(j)]) : [[meuVisual(), corDoJogador()]])
+const loja = (jogo) => abrirLoja(jogo, () => { mandarVisual(); app.querySelectorAll('.prova-jogo').forEach((b) => (b.outerHTML = provaDoJogo(b.dataset.jogo))); vitrines() })
+const vitrines = () => { pintarProvas(app); pintarVitrine(app, sessao && dados?.sala?.jogador2 ? [1, 2].map((j) => [visuais(eu())[j], corDoJogador(j)]) : [[meuVisual(), corDoJogador()]]) }
 const corDoJogador = (j) => getComputedStyle(document.documentElement).getPropertyValue(j && j !== eu() ? '--vinho' : '--azul').trim()
 
 function sair() {
@@ -522,7 +523,7 @@ function tique() {
       n.textContent = s
       if (ehPergunta(f) && resta > 0 && resta <= 5 && 'fgs'.includes(chaveTela[0])) som('tique')
     }
-    rel.classList.toggle('acabando', ehPergunta(f) && resta <= 5)
+    rel.classList.toggle('acabando', ehPergunta(f) && resta <= (ehImerso(f) ? 15 : 10))
   }
   const c = app.querySelector('.contagem-num')
   if (c) {
@@ -553,10 +554,9 @@ function tique() {
   const a = st.resp[st.ev.i] || {}
   if (ehExplicacao(f)) {
     if (fases.jogo?.tipo === 'kart') preparaKart()
-    const meu = !!a[eu()]?.pular, dele = !!a[outro()]?.pular, txt = app.querySelector('[data-pulou] span:last-child'), bt = app.querySelector('[data-acao=pular-regras]')
-    const frase = meu ? `Falta ${nome(outro())} também querer começar` : dele ? `${nome(outro())} já quer começar` : 'Já vai começar'
-    if (txt && txt.textContent !== frase) txt.textContent = frase
-    const rot = meu ? `Esperando ${nome(outro())}` : 'Já sei jogar, começar'
+    const meu = !!a[eu()]?.pular, dele = !!a[outro()]?.pular, txt = app.querySelector('[data-pulou]'), bt = app.querySelector('[data-acao=pular-regras]')
+    if (txt) { txt.hidden = meu || !dele; txt.textContent = `${nome(outro())} já quer começar` }
+    const rot = meu ? `Esperando ${nome(outro())}` : 'Começar'
     if (bt) { bt.disabled = meu; if (bt.textContent !== rot) bt.textContent = rot }
   }
   const acabou = resta <= 0 || acabouCedo(f, a)
@@ -700,19 +700,18 @@ function faixa(quem, fazer, rotulo) {
 }
 
 function cabecalho(f, st) {
-  const marca = f?.rodada ? `Rodada ${f.rodada}` : f?.titulo || (fases.jogo && st?.ev ? JOGOS[fases.jogo.tipo].nome : '')
-  const pts = st?.ev && f?.tipo !== 'final' ? placar(st.resp, st.ev.i).pts : null
   if (!sessao) return passoInicio ? '<header class="topo"><a class="logo" href="#" data-acao="ir" data-ir="">Valendo<span class="ponto">.</span></a><button data-acao="ir" data-ir="" class="bt-topo">Voltar</button></header>' : ''
-  const comRelogio = f && f.dur && !['contagem', 'reflexo', 'parou'].includes(f.tipo)
-  const n = chat.novas()
-  const cor = (j) => `<span class="pt ${j === eu() ? 'meu' : 'dele'}">${esc(nome(j))} <b>${fmt(pts[j])}</b></span>`
+  const pts = st?.ev && f?.tipo !== 'final' && !ehExplicacao(f) && f?.tipo !== 'contagem' ? placar(st.resp, st.ev.i).pts : null
+  const botoes = dados?.sala?.jogador2 ? botoesDoTopo(chat.novas(), contraRobo()) : ''
+  const relogio = f && f.dur && !['contagem', 'reflexo', 'parou'].includes(f.tipo) && !ehExplicacao(f) ? `<div class="relogio ${ehPergunta(f) ? 'pergunta' : ''}" style="--p:1"><i></i><b></b></div>` : ''
+  if (ehImerso(f)) return `<header class="hud">${relogio}${['kart', 'subida', 'arma'].includes(f.tipo) ? '<span></span>' : placarHud(['Você', esc(nome(outro()))], [pts[eu()], pts[outro()]].map(fmt), f.n ? `${f.n}/${f.de}` : '')}${botoes}</header>`
+  const marca = f?.rodada ? RODADAS[f.rodada].nome : f?.titulo || ''
   return `
     <header class="topo">
-      ${marca ? `<p class="onde"><b>${esc(marca)}</b>${f?.n ? `<span>${f.n} de ${f.de}</span>` : ''}</p>` : dados?.sala?.jogador2 ? `<p class="onde da-sala">${arteModo(contraRobo() ? 'robo' : modo())}<b>${contraRobo() ? 'Contra o robô' : `Modo ${MODOS[modo()].nome.toLowerCase()}`}</b></p>` : '<a class="logo" href="#" data-acao="inicio">Quem conhece quem<span class="ponto">.</span></a>'}
-      ${dados?.sala?.jogador2 ? `<div class="acoes-topo">${contraRobo() ? '' : `<button data-acao="conversa" class="bt-topo">Conversa<b data-novas ${n ? '' : 'hidden'}>${n}</b></button>`}<button data-acao="menu" class="bt-topo">Menu</button></div>` : ''}
-    </header>
-    ${comRelogio ? `<div class="relogio ${ehPergunta(f) ? 'pergunta' : ''}" style="--p:1"><i></i><b></b></div>` : ''}
-    ${pts ? `<div class="placar-mini">${cor(1)}${cor(2)}<span class="selo-modo">${contraRobo() ? 'Treino' : MODOS[modo()].nome}</span></div>` : ''}`
+      ${marca ? `<p class="onde"><b>${esc(marca)}</b>${f?.n ? `<span>${f.n}/${f.de}</span>` : ''}</p>` : '<a class="logo" href="#" data-acao="inicio">Valendo<span class="ponto">.</span></a>'}
+      ${pts ? `<p class="placar-mini">${[eu(), outro()].map((j) => `<span class="pt ${j === eu() ? 'meu' : 'dele'}" aria-label="${esc(nome(j))}: ${fmt(pts[j])}"><b>${fmt(pts[j])}</b></span>`).join('')}</p>` : ''}
+      ${botoes}
+    </header>${relogio}`
 }
 
 let passoInicio = new URLSearchParams(location.search).get('sala') ? 'entrar' : ''
@@ -757,39 +756,38 @@ function telaContagem() {
   return `<section class="tela contagem"><p class="sobretitulo">Valendo</p><p class="contagem-num">3</p></section>`
 }
 
-const listaRegras = (l) => `<ol class="regras">${l.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>`
+const listaRegras = (l, resto) => `<ol class="regras">${l.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>${resto ? `<details class="a-fundo"><summary>Regras completas</summary><ul>${resto.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}`
 const peDaExplicacao = () => `
-      <p class="espera" data-pulou><span class="pulso"></span> <span>Já vai começar</span></p>
       <div class="pe">
-        <button class="btn largo" data-acao="pular-regras">Já sei jogar, começar</button>
+        <p class="espera" data-pulou hidden></p>
+        <button class="btn largo" data-acao="pular-regras">Começar</button>
         <button class="link" data-acao="recomecar-sim" data-modo="pular">Pular este jogo</button>
       </div>`
 function telaIntro(f) {
   const r = RODADAS[f.rodada]
   return `
     <section class="tela intro">
-      <p class="sobretitulo">Rodada ${f.rodada} de 3</p>
-      <h1>${r.nome}</h1>
+      <div class="abertura">${arte('quiz')}<h1>${r.nome}</h1></div>
       ${listaRegras(r.regras(nome(outro())))}
       ${peDaExplicacao()}
     </section>`
 }
 
 const REGRAS = {
-  stop: ['Sai uma letra e seis categorias, que mudam a cada rodada.', 'Quem preencher tudo primeiro aperta STOP, e o outro para na hora.', 'Depois você confere as respostas do outro. Única vale 10, igual vale 5.'],
-  reflexo: ['A tela fica neutra. Quando ficar vermelha, toque o mais rápido que puder.', 'Cuidado: às vezes ela fica azul só pra enganar.', 'Tocou antes da hora, queimou.'],
-  ciume: ['Aparece uma situação com o outro. Marque, em segredo, como você se sentiria.', '"Reparei" enche um pouco o termômetro, "Fiquei de cara" enche mais e "Senti ciúme" estoura na hora.', `Quem chegar a ${LIMITE} primeiro perde. Vale ser honesto.`],
-  treta: ['Aparece uma situação com o outro. Marque, em segredo, como você reagiria.', '"Respirei fundo" enche um pouco o termômetro, "Fechei a cara" enche mais e "Deu treta" estoura na hora.', `Quem chegar a ${LIMITE} primeiro perde. Vale ser honesto.`],
-  anagrama: ['Aparecem letras embaralhadas.', 'Descubra a palavra e mande antes do outro.', 'Pode errar à vontade.'],
-  dilema: ['Aparecem duas opções. Primeiro, marque a que você prefere.', 'Depois, adivinhe qual o outro marcou.', 'Acertou, 1 ponto.'],
+  stop: ['Sai uma letra e seis categorias.', 'Preencheu tudo? Aperte STOP.', 'Única vale 10, igual vale 5.'],
+  reflexo: ['Ficou vermelho? Toque.', 'Azul é pegadinha.'],
+  ciume: ['Leia a situação e marque como se sentiria.', 'Quanto mais ciúme, mais o termômetro enche.', 'Quem estourar primeiro perde.'],
+  treta: ['Leia a situação e marque como reagiria.', 'Quanto mais treta, mais o termômetro enche.', 'Quem estourar primeiro perde.'],
+  anagrama: ['As letras estão embaralhadas.', 'Descubra a palavra antes do outro.'],
+  dilema: ['Marque a opção que você prefere.', 'Depois adivinhe a do outro.'],
 }
 function telaIntroJogo() {
   const j = fases.jogo.tipo
   return `
     <section class="tela intro">
-      <p class="sobretitulo">Como funciona</p>
-      <h1>${JOGOS[j].nome}</h1>
-      ${listaRegras(REGRAS_NOVOS[j] || REGRAS[j])}
+      <div class="abertura">${arte(j)}<h1>${JOGOS[j].nome}</h1></div>
+      ${listaRegras(REGRAS_NOVOS[j] || REGRAS[j], REGRAS_A_FUNDO[j])}
+      ${provaDoJogo(j)}
       ${peDaExplicacao()}
     </section>`
 }
@@ -1240,6 +1238,7 @@ function abrirMenu() {
     <button class="btn largo" data-m="voltar">${jogando ? 'Continuar jogando' : 'Voltar'}</button>
     ${jogando ? `${st.fila.length ? `<button class="btn largo fantasma" data-m="pular">Pular pra ${esc(JOGOS[st.fila[0]].nome)}</button>` : ''}<button class="btn largo fantasma" data-m="encerrar">${st.fila.length ? 'Encerrar e votar de novo' : 'Pular este jogo'}</button>${contraRobo() ? '' : `<p class="contexto">${esc(nome(outro()))} precisa aceitar.${st.fila.length ? '' : ' Depois vocês votam em outro jogo.'}</p>`}` : ''}
     <button class="btn largo fantasma" data-m="loja">Loja</button>
+    ${podeEncher() ? `<button class="btn largo fantasma" data-m="cheia">${cheia() ? 'Sair da tela cheia' : 'Tela cheia'}</button>` : ''}
     ${controlesDeSom()}
     <button class="link" data-m="sair">Sair da sala</button>`
   folha.showModal()
@@ -1248,6 +1247,7 @@ folha.addEventListener('click', (ev) => {
   const m = ev.target.dataset.m
   if (ev.target === folha || m === 'voltar') return folha.close()
   if (m === 'loja') { folha.close(); loja() }
+  if (m === 'cheia') { folha.close(); cheia() ? esvaziar(true) : encher(true) }
   if (m === 'encerrar') { folha.close(); votar(true) }
   if (m === 'pular') { folha.close(); votar(true, 'pular') }
   if (m === 'sair') {
@@ -1340,6 +1340,8 @@ function desenhar(forcar = false) {
   const [chave, f, fn] = decidirTela()
   const st = dados?.sala ? estado() : null
   vestir()
+  vestirImerso(f)
+  if (!st?.ev || f?.tipo === 'final') esvaziar()
   const [cb, htmlBarra] = st && chave !== 'saiu' ? barra(st, f?.tipo === 'final') : ['', '']
   if (forcar || chave !== chaveTela) {
     // o que vem depois da barra vertical na chave atualiza a tela sem pular pro topo nem animar de novo
@@ -1451,10 +1453,10 @@ app.addEventListener('click', async (ev) => {
     if (campo === 'nota') return enviar({ nota: v })
     if (campo === 'termo') return enviar({ v })
   }
-  if (acao === 'pronto') return gravar(P_PRONTO, { lista: estado().lista.join() })
+  if (acao === 'pronto') { if (celular() && jogoCheio(estado().lista[0])) encher(); return gravar(P_PRONTO, { lista: estado().lista.join() }) }
   if (acao === 'ir') return irNoInicio(el.dataset.ir)
   if (acao === 'som') return abrirSom()
-  if (acao === 'loja') return loja()
+  if (acao === 'loja') return loja(el.dataset.jogo)
   if (acao === 'nivel') { mudarNivel(el.dataset.nivel); app.querySelectorAll('[data-nivel]').forEach((b) => b.setAttribute('aria-pressed', b === el)); return }
   if (acao === 'filtrar') { filtrar(el.dataset.tipo); desenhar(true); return app.querySelector('.ancora')?.scrollIntoView({ block: 'start' }) }
   if (acao === 'nao-esperar') { naoEsperar = true; return tique() }
@@ -1466,7 +1468,7 @@ app.addEventListener('click', async (ev) => {
     catch (e) { localStorage.removeItem('quiz-casal:ultima'); desenhar(true); mostrarErro(e.message) }
     return
   }
-  if (acao === 'conversa') return chat.abrir(!chat.aberto())
+  if (acao === 'conversa') { esvaziar(); return chat.abrir(!chat.aberto()) }
   if (acao === 'menu') return abrirMenu()
   if (acao === 'escolher' || acao === 'fechar-voto' || acao === 'reabrir-voto') {
     const { jogos, fechado } = estado().escolhas[eu()]
@@ -1502,7 +1504,7 @@ app.addEventListener('click', async (ev) => {
     return enviar({ validas: validasAtuais(fases[st.ev.i], st) })
   }
   if ((el.dataset.i != null || ['lance', 'bomba'].includes(acao)) && novos.clique(acao, el, estado())) return
-  if (acao === 'pular-regras') { const st = estado(); if (ehExplicacao(st.f)) { el.disabled = true; gravar(st.ev.i, { pular: true }); tique() } return }
+  if (acao === 'pular-regras') { const st = estado(); if (ehExplicacao(st.f)) { if (celular() && jogoCheio(fases.jogo.tipo)) encher(); el.disabled = true; gravar(st.ev.i, { pular: true }); tique() } return }
   if (acao === 'recomecar-sim') return votar(true, el.dataset.modo)
   if (acao === 'recomecar-nao') return votar(false)
   if (acao === 'sair') return sair()

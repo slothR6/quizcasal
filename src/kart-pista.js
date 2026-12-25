@@ -53,10 +53,10 @@ export function montarPista(semente, fase) {
   // ---------- o que tem na pista
   const poe = (o) => { const q = ponto(p, o.s, 0); p.coisas.push({ ...o, id: p.coisas.length, base: q }) }
   const curvaEm = (s) => { let c = 0; for (let k = -3; k < 6; k++) c += Math.abs(noTrecho(p, s + k * 4).c); return c / 9 }
-  const filas = Math.max(4, Math.round(volta / 170)) // fileiras de caixa, sempre com alguma pra pegar
-  for (let k = 0; k < filas; k++) { const s = ((k + 0.45) / filas) * volta, ruim = r() < 0.65 ? Math.floor(r() * 4) : -1; for (let q = 0; q < 4; q++) poe({ que: q === ruim ? 'ruim' : 'caixa', s, lado: (q - 1.5) * 3.1 }) }
+  const filas = Math.max(4, Math.round(volta / 190)) // fileiras de caixa, sempre com alguma pra pegar
+  for (let k = 0; k < filas; k++) { const s = ((k + 0.45) / filas) * volta, ruim = r() < 0.5 ? Math.floor(r() * 3) : -1; for (let q = 0; q < 3; q++) poe({ que: q === ruim ? 'ruim' : 'caixa', s, lado: (q - 1) * 3.9 }) }
   let antes = null
-  for (let s = 45; s < volta - 35; s += entre(24, 38)) {
+  for (let s = 45; s < volta - 35; s += entre(36, 56)) {
     if (p.coisas.some((o) => (o.que === 'caixa') && Math.abs(o.s - s) < 13)) continue
     const c = noTrecho(p, s).c, reta = curvaEm(s) < 0.016, l = [['turbo', 2], ['cone', 1.6], ['oleo', 1.2], ['bicho', 1.1]]
     if (reta) l.push(['rampa', 3]); if (fase % 3 === 1) l.push(['gelo', 2])

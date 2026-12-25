@@ -1,5 +1,5 @@
-// A loja: escolhe a categoria, vê a prévia em movimento, pega e usa. Tudo de graça por enquanto (o preço vem de visual.js).
-import { LOJA, FORMA_DA_FESTA, item, meuVisual, tenho, pegar, forma, pedaco } from './visual.js'
+// A loja, separada por jogo: escolhe o jogo, vê a prévia em movimento e toca no que quer usar.
+import { LOJA, FORMA_DA_FESTA, item, meuVisual, pegar, forma, pedaco } from './visual.js'
 import { boneco } from './boneco.js'
 import { buscar3d } from './kart.js'
 import { desenhaArco } from './mira.js'
@@ -70,56 +70,91 @@ export function pintarVitrine(raiz, lista) {
     lista.forEach(([v, cor], k) => boneco(p.g, p.W / 2 + (k - (n - 1) / 2) * R * 2.3, p.H * 0.6, R, v, cor, { t: 1500 }))
   })
 }
-export const vitrine = '<button class="vitrine" data-acao="loja"><canvas></canvas><span><b>Loja</b><small>Personagem, kart, navios e mais</small></span></button>'
+export const vitrine = '<button class="vitrine" data-acao="loja"><canvas></canvas><b>Loja</b></button>'
+
+// ---------- por jogo: o que dá pra mudar em cada um. A primeira categoria é a que aparece na capa.
+const GRUPOS = [
+  { nome: 'Kart', jogos: ['kart'], cats: ['carro', 'pintura', 'personagem', 'corpo', 'chapeu', 'rastro'] },
+  { nome: 'Subida', jogos: ['subida'], cats: ['personagem', 'corpo', 'chapeu', 'rastro'] },
+  { nome: 'Dardos', jogos: ['dardos'], cats: ['metal', 'penas'] },
+  { nome: 'Arco e flecha', jogos: ['arco'], cats: ['arco', 'penas'] },
+  { nome: 'Batalha naval', jogos: ['batalha'], cats: ['frota'] },
+  { nome: 'Zerou e Memória', jogos: ['zerou', 'pares'], cats: ['cartas'] },
+  { nome: 'Velha e Quatro em linha', jogos: ['velha', 'linha'], cats: ['marca'] },
+  { nome: 'Fim de partida', jogos: [], cats: ['festa'] },
+]
+const grupoDo = (jogo) => GRUPOS.find((g) => g.jogos.includes(jogo))
+const tambem = (g, c) => GRUPOS.filter((x) => x !== g && x.cats.includes(c)).map((x) => x.nome)
+const quadrinho = (c, v) => (EM_HTML.includes(c) ? emHtml(c, v[c]) : `<canvas data-prova="${c}"></canvas>`)
+
+// na tela antes do jogo: o visual de agora, e o atalho pra trocar
+export const provaDoJogo = (jogo) => { const g = grupoDo(jogo); return g ? `<button class="prova-jogo" data-acao="loja" data-jogo="${jogo}"><span>${EM_HTML.includes(g.cats[0]) ? emHtml(g.cats[0], meuVisual()[g.cats[0]], true) : `<canvas data-prova="${g.cats[0]}" data-grande></canvas>`}</span><b>Trocar visual</b></button>` : '' }
+export function pintarProvas(raiz) {
+  const lista = [...raiz.querySelectorAll('canvas[data-prova]')]
+  const pintar = () => lista.forEach((cv) => { const p = cv.isConnected && pronta(cv); if (p) pinta(p.g, cv.dataset.prova, meuVisual(), p.W, p.H, 'grande' in cv.dataset ? 660 : 1500, 'grande' in cv.dataset) })
+  pintar()
+  if (!foto && lista.some((cv) => cv.dataset.prova === 'carro')) buscar3d().then((m) => { foto = m.fotoKart; pintar() }).catch(() => {})
+}
 
 const janela = document.createElement('dialog')
 janela.className = 'loja'
 document.body.append(janela)
-let cat = 'personagem', prova = {}, aoFechar = null
+let grupo = null, cat = 'personagem', aoFechar = null
 
-export function abrirLoja(depois) {
-  aoFechar = depois; prova = { ...meuVisual() }
-  janela.innerHTML = `
-    <header><h2>Loja</h2><p>Tudo grátis por enquanto</p><button class="bt-topo" data-l="fechar">Pronto</button></header>
-    <nav aria-label="Categorias">${Object.entries(LOJA).map(([c, l]) => `<button data-cat="${c}">${l.nome}</button>`).join('')}</nav>
-    <div class="palco"><canvas></canvas><div class="palco-html"></div></div>
-    <div class="leva"><div><b></b><small></small></div><button class="btn" data-l="pegar"></button></div>
-    <div class="itens"></div>`
-  janela.showModal(); mostrar(); requestAnimationFrame(quadro)
+// sem jogo, abre na capa com todos; com jogo, vai direto no que é dele
+export function abrirLoja(jogo, depois) {
+  aoFechar = depois
+  janela.showModal()
+  abrirGrupo(grupoDo(jogo) || null)
+  requestAnimationFrame(quadro)
 }
-const usando = () => meuVisual()[cat] === prova[cat]
+function abrirGrupo(g) {
+  grupo = g
+  janela.classList.toggle('capa', !g)
+  const topo = (t) => `<header>${g ? '<button class="bt-icone" data-l="capa" aria-label="Todos os jogos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>' : ''}<h2>${t}</h2><button class="bt-topo" data-l="fechar">Pronto</button></header>`
+  if (!g) {
+    janela.innerHTML = `${topo('Loja')}<div class="grupos">${GRUPOS.map((x, n) => `<button data-grupo="${n}"><span>${quadrinho(x.cats[0], meuVisual())}</span><b>${x.nome}</b></button>`).join('')}</div>`
+    return pintarProvas(janela)
+  }
+  cat = g.cats[0]
+  janela.innerHTML = `${topo(g.nome)}
+    ${g.cats.length > 1 ? `<nav aria-label="O que mudar">${g.cats.map((c) => `<button data-cat="${c}">${LOJA[c].nome}</button>`).join('')}</nav>` : ''}
+    <div class="palco"><canvas></canvas><div class="palco-html"></div></div>
+    <div class="itens"></div>`
+  mostrar()
+}
 function mostrar() {
   janela.querySelectorAll('nav button').forEach((b) => { const on = b.dataset.cat === cat; b.setAttribute('aria-pressed', on); if (on) { const n = b.parentElement; n.scrollTo({ left: b.offsetLeft - n.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' }) } })
-  const caixa = janela.querySelector('.itens')
-  caixa.innerHTML = LOJA[cat].itens.map((i) => `<button data-item="${i.id}">${EM_HTML.includes(cat) ? emHtml(cat, i.id) : '<canvas></canvas>'}<b>${i.nome}</b><small></small></button>`).join('')
+  const caixa = janela.querySelector('.itens'), outros = tambem(grupo, cat)
+  caixa.innerHTML = LOJA[cat].itens.map((i) => `<button data-item="${i.id}">${EM_HTML.includes(cat) ? emHtml(cat, i.id) : '<canvas></canvas>'}<b>${i.nome}</b></button>`).join('') + (outros.length ? `<p>Vale também em ${outros.join(' e ')}.</p>` : '')
   caixa.scrollTop = 0
-  if (!foto && ['carro', 'pintura'].includes(cat)) buscar3d().then((m) => { foto = m.fotoKart; if (janela.open) mostrar() }).catch(() => {})
-  if (!EM_HTML.includes(cat)) caixa.querySelectorAll('button').forEach((b) => { const p = pronta(b.querySelector('canvas')); if (p) pinta(p.g, cat, { ...prova, [cat]: b.dataset.item }, p.W, p.H, 1500, false) })
+  if (!foto && ['carro', 'pintura'].includes(cat)) buscar3d().then((m) => { foto = m.fotoKart; if (janela.open && grupo) mostrar() }).catch(() => {})
+  if (!EM_HTML.includes(cat)) caixa.querySelectorAll('button').forEach((b) => { const p = pronta(b.querySelector('canvas')); if (p) pinta(p.g, cat, { ...meuVisual(), [cat]: b.dataset.item }, p.W, p.H, 1500, false) })
   acertar()
 }
 function acertar() {
-  const i = item(cat, prova), meu = tenho(cat, i.id), html = EM_HTML.includes(cat)
-  janela.querySelector('.leva b').textContent = i.nome; janela.querySelector('.leva small').textContent = LOJA[cat].onde
-  const b = janela.querySelector('[data-l=pegar]'); b.textContent = usando() ? 'Usando' : meu ? 'Usar' : i.preco ? `Comprar por ${i.preco}` : 'Pegar grátis'; b.disabled = usando()
-  janela.querySelectorAll('.itens button').forEach((x) => { const id = x.dataset.item, uso = meuVisual()[cat] === id; x.setAttribute('aria-pressed', id === prova[cat]); x.classList.toggle('uso', uso); x.querySelector('small').textContent = uso ? 'Usando' : tenho(cat, id) ? 'Seu' : 'Grátis' })
+  const html = EM_HTML.includes(cat)
+  janela.querySelectorAll('.itens button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.item === meuVisual()[cat]))
   janela.querySelector('.palco').classList.toggle('em-html', html)
-  janela.querySelector('.palco-html').innerHTML = html ? emHtml(cat, prova[cat], true) : ''
+  janela.querySelector('.palco-html').innerHTML = html ? emHtml(cat, meuVisual()[cat], true) : ''
 }
 function quadro(t) {
   if (!janela.open) return
   requestAnimationFrame(quadro)
-  if (EM_HTML.includes(cat)) return
+  if (!grupo || EM_HTML.includes(cat)) return
   const p = pronta(janela.querySelector('.palco canvas'))
-  if (p) pinta(p.g, cat, prova, p.W, p.H, t, true)
+  if (p) pinta(p.g, cat, meuVisual(), p.W, p.H, t, true)
 }
 janela.addEventListener('click', (ev) => {
   const b = ev.target.closest('button')
   if (ev.target === janela || b?.dataset.l === 'fechar') return janela.close()
   if (!b) return
-  if (b.dataset.cat) { prova = { ...meuVisual() }; cat = b.dataset.cat; mostrar() }
-  else if (b.dataset.item) { prova = { ...prova, [cat]: b.dataset.item }; acertar() }
-  else if (b.dataset.l === 'pegar') { pegar(cat, prova[cat]); som('certo'); acertar() }
+  if (b.dataset.l === 'capa') abrirGrupo(null)
+  else if (b.dataset.grupo) abrirGrupo(GRUPOS[b.dataset.grupo])
+  else if (b.dataset.cat) { cat = b.dataset.cat; mostrar() }
+  // tocou, vestiu: hoje é tudo de graça. Quando houver preço, é aqui que entra a compra.
+  else if (b.dataset.item) { pegar(cat, b.dataset.item); som('marca'); acertar() }
 })
 janela.addEventListener('close', () => { janela.innerHTML = ''; aoFechar?.() })
 export const lojaAberta = () => janela.open
-export const fecharLoja = () => janela.close()
+export const fecharLoja = () => (grupo && janela.querySelector('[data-l=capa]') ? abrirGrupo(null) : janela.close())

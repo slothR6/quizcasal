@@ -6,10 +6,10 @@ import { TEMPO_DISPUTA, REGRAS_DISPUTA, fasesDisputa, pontosDisputa, completoDis
 export const TEMPO_MAIS = { dica: 50, mira: 35, emoji: 70, adivinha: 60, lista: 40, corta: 25, vdescolhe: 20, vdfaz: 120, ...TEMPO_DISPUTA }
 const ehDisputa = (f) => f.tipo in TEMPO_DISPUTA
 export const REGRAS_MAIS = {
-  escala: ['Cada um recebe uma escala, como de "frio" a "quente", com um ponto secreto marcado.', 'Escreva uma dica que combine com aquele ponto.', 'Depois veja a dica do outro e arraste até onde acha que está o ponto dele. Quanto mais perto, mais pontos: até 3.'],
-  emoji: ['Cada um recebe um filme, uma expressão ou uma cena.', 'Explique usando só emoji, sem letra nem número.', 'Depois adivinhe o do outro. Acertou, 2 pontos pra você (3 antes da dica) e 1 pra quem escreveu.'],
-  lista: ['Aparece um tema. Escreva o máximo de coisas que conseguir em 40 segundos.', 'O que os dois escreveram não vale nada.', 'Cada coisa que só você pensou vale 1 ponto.'],
-  vd: ['Vocês se revezam. Na sua vez, escolha verdade ou desafio.', 'O outro acompanha e diz se você cumpriu.', 'Verdade vale 1 ponto, desafio vale 2.'],
+  escala: ['Só você vê um ponto na escala.', 'Escreva uma dica pra ele.', 'O outro arrasta até onde acha que é.'],
+  emoji: ['Explique usando só emoji.', 'Depois adivinhe o do outro.', 'Quanto antes, mais pontos.'],
+  lista: ['Sai um tema: escreva tudo que lembrar.', 'O que os dois escreveram não vale.'],
+  vd: ['Na sua vez, escolha verdade ou desafio.', 'O outro diz se você cumpriu.', 'Verdade vale 1, desafio vale 2.'],
   ...REGRAS_DISPUTA,
 }
 const contra = (j) => (j === 1 ? 2 : 1)

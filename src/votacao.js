@@ -36,7 +36,7 @@ const DESENHOS = {
   treta: '<path class="cor cheio" d="M32 6c4 12 18 16 18 32a18 18 0 0 1-36 0c0-8 5-11 7-18 5 3 6 6 6 9 5-6 6-14 5-23z"/>',
   ciume: '<path d="M26 38V12a6 6 0 0 1 12 0v26a11 11 0 1 1-12 0z"/><circle class="cor cheio" cx="32" cy="47" r="6"/><path class="cor" d="M32 41V20"/>',
 }
-const arte = (id) => `<svg class="arte" viewBox="0 0 64 64" aria-hidden="true">${DESENHOS[id]}</svg>`
+export const arte = (id) => `<svg class="arte" viewBox="0 0 64 64" aria-hidden="true">${DESENHOS[id]}</svg>`
 
 // sorteio igual nos dois celulares: depende só do código da sala
 function sorteado(lista, semente) {
@@ -103,7 +103,7 @@ export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos, robo }) {
     const doTipo = (t) => jogos.filter((id) => t === 'todos' || JOGOS[id].tipo === t)
     const abas = ['todos', ...Object.keys(TIPOS)].map((t) => `<button data-acao="filtrar" data-tipo="${t}" aria-pressed="${filtro === t}"><b>${TIPOS[t]?.nome || 'Todos'}</b><span>${marcas(doTipo(t))}</span></button>`).join('')
     const grupos = robo ? `<ol class="galeria">${jogos.map(card).join('')}</ol>` : Object.keys(TIPOS).filter((t) => filtro === 'todos' || filtro === t).map((t) => `
-      <h2 class="grupo">${TIPOS[t].nome}<small>${TIPOS[t].frase}</small></h2>
+      <h2 class="grupo">${TIPOS[t].nome}</h2>
       <ol class="galeria ${fechei ? 'fechada' : ''}">${doTipo(t).map(card).join('')}</ol>`).join('')
     const situacao = fechei
       ? `<b>Seu voto está guardado.</b> Falta ${n(O)} terminar de escolher.`
@@ -113,7 +113,6 @@ export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos, robo }) {
     <section class="tela lobby">
       ${robo ? '' : passos(1)}
       <h1>${robo ? 'O que vamos jogar?' : fechei ? `Esperando ${n(O)}` : 'Marque os jogos que você quer'}</h1>
-      <p class="contexto">${robo ? 'Marque um ou vários. O robô topa tudo.' : fechei ? 'Assim que os dois terminarem, vocês combinam a lista.' : `Pode marcar vários. ${n(O)} está marcando ao mesmo tempo.`}</p>
       ${robo ? escolhaDeNivel() : ''}
       ${placar}${vitrine}
       <div class="ancora"></div>
@@ -137,7 +136,7 @@ export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos, robo }) {
     if (agora) return `
     <section class="tela lobby">
       ${passos(2)}
-      <p class="contexto">Pergunta ${minhas.indexOf(agora) + 1} de ${minhas.length}. O jogo ainda não começou.</p>
+      <p class="contexto">${minhas.length > 1 ? `${minhas.indexOf(agora) + 1} de ${minhas.length}` : ''}</p>
       <div class="proposta">${arte(agora.id)}<p>${n(agora.de)} escolheu</p><h1>${JOGOS[agora.id].nome}</h1><p>${JOGOS[agora.id].curta}</p></div>
       ${certos}
       <div class="pe">
@@ -161,7 +160,7 @@ export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos, robo }) {
     <section class="tela lobby">
       ${passos(3)}
       <h1>${sorteio ? 'Ninguém cedeu, então a sorte escolheu' : lista.length === 1 ? 'Vocês vão jogar' : `Vocês vão jogar ${lista.length} jogos`}</h1>
-      <ol class="disputa sequencia">${lista.map((t, i) => `<li><i>${i + 1}</i>${arte(t)}<div><b>${JOGOS[t].nome}</b><small>${JOGOS[t].curta}</small></div></li>`).join('')}</ol>
+      <ol class="disputa sequencia">${lista.map((t, i) => `<li><i>${i + 1}</i>${arte(t)}<div><b>${JOGOS[t].nome}</b></div></li>`).join('')}</ol>
       ${fora.length ? `<p class="garantidos">Ficou pra outro dia: ${nomes(fora.map((s) => s.id))}</p>` : ''}
       <button class="link" data-acao="reabrir-voto">Refazer a votação</button>
       <div class="pe">

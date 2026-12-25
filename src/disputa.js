@@ -7,23 +7,34 @@ import { som, nota } from './som.js'
 import { corrida, preparaKart, placarCorrida } from './corrida.js'
 import { visuais, item, marcaSvg } from './visual.js'
 import { criarRegras, montaZerou, pintaZerou, toqueZerou } from './zerou.js'
+import { acertarHud, avisar, aviso } from './hud.js'
 import { dardos, arco, cena, POR_VEZ, VISITAS, FLECHAS } from './mira.js'
 
 export const TEMPO_DISPUTA = { zerou: 300, ligue: 240, arma: 60, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13, dardos: 330, arco: 330, subida: 215, kart: 144 }
+// três frases curtas por jogo: é o que a pessoa lê antes de começar
 export const REGRAS_DISPUTA = {
-  linha: ['Na sua vez, toque numa coluna pra soltar uma peça.', 'Ganha quem juntar quatro seguidas: deitadas, em pé ou na diagonal.', 'São três partidas.'],
-  batalha: ['Esconda os seus quatro navios.', 'Na sua vez, atire no mar do outro. Acertou, atira de novo.', 'Cada um tem uma bomba, que pega cinco casas de uma vez.', 'Ganha quem afundar mais navios.'],
-  pontinhos: ['Na sua vez, ligue dois pontos vizinhos.', 'Quem fecha um quadrado fica com ele e joga de novo.', 'Ganha quem tiver mais quadrados no fim.'],
-  velha: ['É jogo da velha, mas cada um só tem três peças na mesa.', 'Ao pôr a quarta, a sua mais antiga some. Ela fica clarinha pra avisar.', 'Junte três em linha. São cinco partidas.'],
-  zerou: ['Jogue uma carta da mesma cor, do mesmo número ou do mesmo símbolo da que está na mesa. Não tem? Compre uma, e se ela servir pode jogar na hora.', 'Pula e Inverte tiram a vez do outro. O +2 faz comprar duas e perder a vez. O Coringa troca a cor.', 'O +4 só vale se você não tiver a cor da mesa. Dá pra blefar, mas quem recebe pode duvidar: se era blefe, você compra 4; se não era, quem duvidou compra 6.', 'Com duas cartas na mão, toque em "Última!" antes de jogar. Se esquecer, o outro pode te pegar e você compra duas.', 'Ganha quem zerar a mão. São três partidas.'],
-  pares: ['Na sua vez, vire duas cartas.', 'Se forem iguais, o par é seu e você joga de novo.', 'Ganha quem achar mais pares.'],
-  cores: ['Aparece o nome de uma cor pintado com outra tinta.', 'Primeira rodada: toque na cor da tinta. Segunda: toque na cor que está escrita.', 'Acerto vale 1, erro tira 1. São 30 segundos.'],
-  genius: ['As cores piscam numa ordem. Repita igual.', 'A cada acerto entra mais uma. Errou, acabou pra você.', 'Vale 1 ponto por ordem completa.'],
-  dardos: ['Segure o dardo e jogue com um movimento rápido pra cima, como se fosse de verdade.', 'A força decide a altura e a direção decide o lado. A régua mostra a força dos seus últimos dardos.', 'O anel de fora vale o dobro, o do meio vale o triplo, e a mosca vale 50.', 'São três vezes de três dardos. Ganha quem somar mais.'],
-  arco: ['Segure pra abrir a mira e arraste até o alvo. Solte pra atirar.', 'A mão firma no começo e cansa depois. Quando o anel enche, a flecha sai sozinha.', 'O vento empurra a flecha: mire um pouco pro lado contrário.', 'São cinco flechas, e o alvo fica cada vez mais longe.'],
-  subida: ['Cada toque é um pulo. Seu personagem sobe dentro de uma bolha colorida.', 'A bolha atravessa tudo que for da cor dela e estoura no resto. A estrela troca a cor.', 'Cuidado com as armadilhas de cara brava: nessas, só passando na hora certa.', 'Estourou, volta pra última bandeira. São três torres, e ganha quem chegar primeiro no topo.'],
-  kart: ['O kart acelera sozinho. Arraste o dedo pra virar (no computador, use as setas).', 'Na curva, segure "Derrapar": o kart fecha mais e junta faísca azul, laranja e rosa. Solte pra sair com turbo.', 'Aperte "Derrapar" bem na hora do "Já!" pra largar na frente.', 'As caixas sorteiam poder ou azar. Placa laranja dá turbo, e a rampa faz voar.', 'São três voltas. Quem cruza a linha primeiro ganha.'],
-  puxa: ['Espere o "Já!" e toque no botão o mais rápido que puder.', 'A corda anda pro lado de quem toca mais.', 'São três puxadas.'],
+  linha: ['Toque numa coluna pra soltar a peça.', 'Junte quatro seguidas, em qualquer direção.', 'São três partidas.'],
+  batalha: ['Esconda os seus navios.', 'Atire no mar do outro. Acertou, atira de novo.', 'Afunde a frota toda primeiro.'],
+  pontinhos: ['Ligue dois pontos vizinhos.', 'Fechou um quadrado? É seu, e joga de novo.', 'Ganha quem fechar mais.'],
+  velha: ['Junte três em linha.', 'Cada um só tem três peças: ao pôr a quarta, a mais antiga some.', 'São cinco partidas.'],
+  zerou: ['Jogue uma carta da mesma cor, número ou símbolo.', 'Não tem? Compre uma.', 'Com duas na mão, toque em "Última!" antes de jogar.'],
+  pares: ['Vire duas cartas.', 'Iguais? O par é seu, e joga de novo.', 'Ganha quem achar mais pares.'],
+  cores: ['Na primeira rodada, toque na cor da tinta.', 'Na segunda, toque na cor escrita.', 'Errou, perde 1 ponto.'],
+  genius: ['As cores piscam numa ordem.', 'Repita igual. A cada acerto entra mais uma.', 'Errou, acabou.'],
+  dardos: ['Segure o dardo e jogue pra cima, num movimento só.', 'Mais rápido vai mais alto.', 'O meio vale 50. O anel fino do meio vale o triplo.'],
+  arco: ['Segure, leve a mira ao alvo e solte.', 'O vento empurra a flecha: mire pro lado contrário.', 'Desistiu do tiro? Leve o dedo até Cancelar.'],
+  subida: ['Toque pra pular.', 'Só passe pela cor da sua bolha.', 'Chegue no topo primeiro.'],
+  kart: ['Arraste o dedo pra virar.', 'Na curva, segure Derrapar e solte pra ganhar turbo.', 'São três voltas.'],
+  puxa: ['Espere o "Já!".', 'Toque o mais rápido que puder.', 'São três puxadas.'],
+}
+// o resto das regras, pra quem quiser abrir
+export const REGRAS_A_FUNDO = {
+  batalha: ['Cada um tem uma bomba, que pega cinco casas em cruz.'],
+  zerou: ['Pula e Inverte tiram a vez do outro.', 'O +2 faz comprar duas e perder a vez. O Coringa troca a cor.', 'O +4 só vale se você não tiver a cor da mesa. Dá pra blefar, mas o outro pode duvidar: era blefe, você compra 4; não era, ele compra 6.', 'Esqueceu de avisar a "Última!"? O outro pode te pegar e você compra duas.', 'São três partidas.'],
+  dardos: ['O anel de fora vale o dobro.', 'São três vezes de três dardos.'],
+  arco: ['A mão firma no começo e cansa depois. Se o anel encher, o arco relaxa e você puxa de novo.', 'São cinco flechas, cada uma mais longe.'],
+  subida: ['A estrela troca a sua cor.', 'Estourou, volta pra última bandeira.', 'São três torres.'],
+  kart: ['Faísca azul, laranja e rosa: quanto mais segura, maior o turbo.', 'Aperte Derrapar na hora do "Já!" pra largar na frente.', 'As caixas dão poder ou azar.', 'No computador: setas viram, espaço derrapa, E usa o item.'],
 }
 const contra = (j) => (j === 1 ? 2 : 1)
 const PONTARIA = ['dardos', 'arco']
@@ -254,7 +265,7 @@ export const desenhoNavio = (n, d) => { const L = n * 100; return `<svg viewBox=
 const TINTAS = [['vermelho', '#c0392b'], ['azul', '#2f6fb0'], ['verde', '#2f8f5b'], ['amarelo', '#d99a1c']]
 const calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, faixa, rascunho, meu, umaVez }) {
+export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, rascunho, meu, umaVez }) {
   const O = () => esc(nome(outro()))
   const classe = (j) => (j === eu() ? 'meu' : 'dele')
   const inicial = (j) => esc([...nome(j)][0]?.toUpperCase() || '')
@@ -436,12 +447,11 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
   }
   const agora0 = (el, total) => { if (el.dataset.lance !== String(total)) { el.dataset.lance = total; el.dataset.em = performance.now() } return Number(el.dataset.em) }
 
-  const quemJoga = (t) => (t.fim ? faixa('neutro', '&nbsp;', 'Fim da partida') : t.total < 0 ? faixa('neutro', 'Preparando o mar', 'Quase') : null)
   const instrucao = {
     ligue: () => 'Toque numa coluna', velha: (t) => (t.na[eu()].length === 3 ? 'Ponha uma, a clarinha sai' : 'Escolha uma casa'), pontinhos: () => 'Ligue dois pontos',
     zerou: (t) => (t.comprou != null ? 'Serviu: jogue ou passe' : t.pena ? 'Compre 4 ou duvide' : t.mao[eu()].length === 2 ? 'Avise "Última!" e jogue' : 'Jogue uma carta ou compre'),
-    pares: (t) => (t.primeira === null ? 'Vire uma carta' : 'Agora ache o par'), batalha: () => 'Escolha onde atirar',
-    dardos: () => 'Jogue o dardo pra cima', arco: () => 'Segure, mire e solte',
+    pares: (t) => (t.primeira === null ? 'Vire uma carta' : 'Agora ache o par'), batalha: () => 'Atire no mar do outro',
+    dardos: () => '', arco: () => '',
   }
   const COM_PLACAR = { pontinhos: 'quadrados', pares: 'pares', batalha: 'navios' }
   const placarMesa = (f, t) => (COM_PLACAR[f.tipo] ? `<p class="placar-mesa"><span class="meu">Você <b>${t.pontos[eu()]}</b></span><small>${COM_PLACAR[f.tipo]}</small><span class="dele"><b>${t.pontos[outro()]}</b> ${O()}</span></p>` : `<p class="legenda"><span><i class="meu"></i>Você</span><span><i class="dele"></i>${O()}</span></p>`)
@@ -464,30 +474,36 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
     const sinal = `${t.total}/${t.vez}/${t.fim}/${JSON.stringify(t.pontos)}`
     if (el.dataset.sinal === sinal) return
     el.dataset.sinal = sinal
-    app.querySelector('.faixa').outerHTML = quemJoga(t) || faixa(minha ? 'eu' : 'outro', minha ? instrucao[f.tipo](t) : 'Espere a jogada', minha ? 'Sua vez' : `Vez de ${O()}`)
-    app.querySelector('[data-placar]').innerHTML = f.tipo === 'batalha' ? arsenal(t, minha) : PONTARIA.includes(f.tipo) ? placarPontaria(f, t) : placarMesa(f, t)
+    const O_ = outro(), conta = COM_PLACAR[f.tipo] || PONTARIA.includes(f.tipo)
+    acertarHud({ pts: conta ? [t.pontos[eu()], t.pontos[O_]] : undefined, vez: t.fim || t.total < 0 ? null : minha ? 'meu' : 'dele', meio: meioDaMira(f, t) })
+    // avisa quando a vez muda; quem já jogou duas vezes não precisa mais da instrução
+    const passo = t.total < 0 ? 'mar' : t.fim ? 'fim' : `${t.vez}`
+    if (passo !== el.dataset.passo) {
+      el.dataset.passo = passo
+      const dica = minha && !t.fim && (el.dataset.vezes = +(el.dataset.vezes || 0) + 1) <= 2 ? instrucao[f.tipo](t) : ''
+      avisar(t.fim ? '' : t.total < 0 ? 'Preparando o mar' : minha ? `<b>Sua vez</b>${dica ? `<span>${dica}</span>` : ''}` : `<b>Vez de ${O()}</b>`, minha ? 'meu' : 'dele')
+    }
+    const pe = app.querySelector('[data-placar]')
+    if (pe) pe.innerHTML = arsenal(t, minha)
     if (f.tipo === 'batalha') { mirar(false); if (!t.fim) el.firstElementChild.classList.toggle('foco-seu', !minha) }
   }
-  const arsenal = (t, minha) => `<button class="btn fantasma largo bomba" data-acao="bomba" aria-pressed="false" ${t.bombas[eu()] || !minha || t.fim || t.total < 0 ? 'disabled' : ''}><b>${t.bombas[eu()] ? 'Bomba já usada' : 'Usar a bomba'}</b><small>Pega cinco casas, em cruz</small></button>`
+  // no meio do placar: os dardos que faltam na mão, ou qual flecha é
+  const meioDaMira = (f, t) => {
+    if (f.tipo === 'arco') return `${Math.min(FLECHAS, Math.min(t.feitos[1], t.feitos[2]) + 1)}/${FLECHAS}`
+    if (f.tipo !== 'dardos' || t.fim) return undefined
+    const foram = t.feitos[t.vez] % POR_VEZ
+    return `<span class="mao">${Array.from({ length: POR_VEZ }, (_, k) => `<i class="${k < foram ? 'foi' : ''}"></i>`).join('')}</span>`
+  }
+  const arsenal = (t, minha) => (t.bombas[eu()] ? '' : `<button class="bomba" data-acao="bomba" aria-pressed="false" ${!minha || t.fim || t.total < 0 ? 'disabled' : ''}>Usar bomba</button>`)
   function mirar(sim) {
     mira = sim
     app.querySelector('.mares')?.classList.toggle('mirando', sim)
     app.querySelector('.bomba')?.setAttribute('aria-pressed', sim)
   }
-  const telaMesa = (f, i) => `<section class="tela mesa m-${f.tipo}">${faixa('neutro', '&nbsp;', '&nbsp;')}<div class="folha" data-mesa="${i}">${montar[f.tipo](f)}</div><div data-placar></div></section>`
+  const telaMesa = (f, i) => `<section class="tela mesa m-${f.tipo}"><div class="folha" data-mesa="${i}">${montar[f.tipo](f)}</div>${f.tipo === 'batalha' ? '<div data-placar></div>' : ''}${aviso}</section>`
 
   // ---------- jogos ao mesmo tempo
-  const ritmo = (r) => { // barras dos dois, ao vivo
-    const teto = Math.max(12, r[1], r[2])
-    return [eu(), outro()].map((j) => `<p class="corrida ${classe(j)}"><span>${j === eu() ? 'Você' : O()}</span><i><b style="width:${(r[j] / teto) * 100}%"></b></i><em>${r[j]}</em></p>`).join('')
-  }
-  function pintarRitmo(r) {
-    const el = app.querySelector('[data-ritmo]')
-    if (!el) return
-    if (!el.children.length) el.innerHTML = ritmo({ 1: 0, 2: 0 })
-    const teto = Math.max(12, r[1], r[2])
-    ;[eu(), outro()].forEach((j, n) => { const p = el.children[n]; p.querySelector('b').style.width = `${(r[j] / teto) * 100}%`; const e = p.querySelector('em'); if (e.textContent !== String(r[j])) e.textContent = r[j] })
-  }
+  const pintarRitmo = (r) => acertarHud({ pts: [r[eu()], r[outro()]] })
   const meuJogo = (i, st, ini) => rascunho(i, { ...ini, ...structuredClone(st.resp[i]?.[eu()] || {}) })
 
   function mostrarPalavra(f, e) {
@@ -519,29 +535,27 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
 
   const telas = {
     ...Object.fromEntries(MESAS.map((t) => [t, telaMesa])),
-    ...Object.fromEntries(CORRIDAS.map((t) => [t, (f) => `<section class="tela mesa m-${t}">${faixa('neutro', t === 'subida' ? 'Primeiro no topo ganha' : 'Três voltas', { subida: ['Jardim', 'Nuvens', 'Espaço'], kart: ['Praia', 'Serra nevada', 'Cidade à noite'] }[t][f.fase])}<div class="folha"><div class="cena" data-corrida><canvas></canvas></div></div></section>`])),
+    ...Object.fromEntries(CORRIDAS.map((t) => [t, () => `<section class="tela mesa m-${t}"><div class="folha"><div class="cena" data-corrida><canvas></canvas></div></div></section>`])),
     arma(f, i) {
       const e = rascunho(i, { n: sortearFrota() })
-      return `<section class="tela mesa m-batalha">${faixa('eu', 'Arraste pra mover, toque pra girar', 'Seus navios')}
+      return `<section class="tela mesa m-batalha"><p class="ordem">Arraste pra mover, toque pra girar</p>
         <div class="folha"><div class="tampo mar" style="--r:1"><div class="navios mexe" data-i="${i}">${e.n.map((s, n) => navio(s, 'chega', `data-navio="${n}"`)).join('')}</div>${'<span></span>'.repeat(MAR * MAR)}</div></div>
         <div class="pe"><div class="par"><button class="btn fantasma" data-acao="misturar" data-i="${i}">Mudar de lugar</button><button class="btn" data-acao="zarpar" data-i="${i}">Pronto</button></div></div></section>`
     },
     cores(f, i, st) {
       meuJogo(i, st, { c: 0, e: 0 })
-      return `<section class="tela cores">${faixa('neutro', f.regra === 'tinta' ? 'Ignore o que está escrito' : 'Ignore a tinta', f.regra === 'tinta' ? 'Toque na cor da tinta' : 'Toque na cor escrita')}
-        <div data-ritmo></div><p class="palavra-cor"></p>
+      return `<section class="tela cores"><p class="ordem">Toque na cor ${f.regra === 'tinta' ? 'da <b>tinta</b>' : '<b>escrita</b>'}</p><p class="palavra-cor"></p>
         <div class="botoes-cor">${TINTAS.map(([n, c], k) => `<button data-mudo data-tinta="${k}" data-i="${i}" style="--c:${c}" aria-label="${n}"></button>`).join('')}</div></section>`
     },
     genius(f, i, st) {
       const e = meuJogo(i, st, { n: 0 })
       e.fase = ''
-      return `<section class="tela genius" data-genius="${i}">${faixa('neutro', '<span data-aviso>Olhe a ordem</span>', 'Repita a sequência')}
-        <div data-ritmo></div><div class="folha"><div class="tampo pads trava" style="--r:1">${TINTAS.map(([n, c], k) => `<button data-mudo data-pad="${k}" data-i="${i}" style="--c:${c}" aria-label="${n}"></button>`).join('')}</div></div></section>`
+      return `<section class="tela genius" data-genius="${i}"><p class="ordem" data-aviso>Olhe a ordem</p><div class="folha"><div class="tampo pads trava" style="--r:1">${TINTAS.map(([n, c], k) => `<button data-mudo data-pad="${k}" data-i="${i}" style="--c:${c}" aria-label="${n}"></button>`).join('')}</div></div></section>`
     },
     puxa(f, i, st) {
       const e = meuJogo(i, st, { t: 0 })
       e.salvo = e.t
-      return `<section class="tela puxa">${faixa('neutro', `Você está na esquerda, ${O()} na direita`, 'Puxe a corda')}
+      return `<section class="tela puxa">
         ${corda(i)}<p class="grito" data-grito>Prepara</p>
         <button class="puxador" data-mudo data-puxa data-i="${i}" disabled><span>Espera</span></button><p class="dica-teclado">Clique ou use a barra de espaço</p></section>`
     },

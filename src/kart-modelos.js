@@ -109,7 +109,7 @@ export function modeloKart(visual, corAuto) {
   const rodas = []
   eixos.forEach(([x, y, z, e], k) => { for (const s of [-1, 1]) { const vira = new T.Group(), r = new T.Mesh(PNEU, FOSCO); vira.position.set(s * x, y * 0.98, z); r.scale.setScalar(e); vira.add(r); grupo.add(vira); rodas.push({ vira, r, frente: k === 0 }) } })
   const chamas = canos.map(([x, y, z]) => { const f = new T.Group(), a = new T.Mesh(cone(0.2, 1, 7), FOGO), b = new T.Mesh(cone(0.11, 0.6, 6), MIOLO); a.rotation.x = b.rotation.x = -PI / 2; a.position.z = -0.5; b.position.z = -0.32; f.add(a, b); f.position.set(x, y, z - 0.1); f.visible = false; caro.add(f); return f })
-  const bolha = new T.Mesh(bola(2, 16, 12), new T.MeshLambertMaterial({ color: '#7fd6ff', transparent: true, opacity: 0.28, depthWrite: false, emissive: '#2fa8d8', emissiveIntensity: 0.4 })); bolha.position.y = 0.9; bolha.visible = false
+  const bolha = new T.Mesh(bola(1.8, 20, 14), new T.MeshLambertMaterial({ color: '#7fd6ff', transparent: true, opacity: 0.17, depthWrite: false, emissive: '#2fa8d8', emissiveIntensity: 0.4 })); bolha.position.y = 0.9; bolha.visible = false
   grupo.add(caro, bolha)
   return { grupo, caro, rosto, rodas, chamas, bolha, chama }
 }
