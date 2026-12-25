@@ -294,6 +294,7 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
 }
 .inicio > header.ola { margin: 0; padding: 0; background: none; }
 .inicio > header.ola > div { padding: 0; }
+@media (max-width: 760px) { .inicio > header.ola { padding-top: 22px; } }
 /* na ligação a dois, o Cisco no meio, ligando um ao outro */
 .sala:not(.com-tela, .com-musica, .com-papo) .tiles { position: relative; }
 .sala:not(.com-tela, .com-musica, .com-papo) .tiles::before { content: ''; position: absolute; left: 30%; right: 30%; top: calc(50% - 18px); height: 2px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--destaque) 60%, transparent), transparent); pointer-events: none; }
