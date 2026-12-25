@@ -5,6 +5,8 @@ import * as C from './conteudo.js'
 export const JOGOS = {
   cinco: { tipo: 'conhecer', nome: 'Cinco coisas', curta: 'Adivinhe as cinco coisas que o outro escreveu sobre você.' },
   desenho: { tipo: 'dupla', nome: 'Desenha aí', curta: 'Um desenha, o outro vê ao vivo e chuta.' },
+  dardos: { tipo: 'disputa', nome: 'Dardos', curta: 'Arremesse e some mais pontos. A mosca vale 50.' },
+  arco: { tipo: 'disputa', nome: 'Arco e flecha', curta: 'Mire com o vento, antes que o braço trema.' },
   linha: { tipo: 'disputa', nome: 'Quatro em linha', curta: 'Junte quatro peças antes do outro.' },
   batalha: { tipo: 'disputa', nome: 'Batalha naval', curta: 'Esconda seus navios e afunde os do outro.' },
   pontinhos: { tipo: 'disputa', nome: 'Pontinhos', curta: 'Ligue os pontos e feche mais quadrados.' },
@@ -77,7 +79,7 @@ function bagunca(p) {
   return letras.reverse().join('')
 }
 
-export const RODADAS = { cinco: 2, desenho: 6, mentira: 2, sintonia: 8, stop: 3, reflexo: 7, anagrama: 8, dilema: 8, escala: 3, emoji: 3, lista: 3, vd: 8, linha: 3, batalha: 1, pontinhos: 1, velha: 5, pares: 1, puxa: 3, cores: 2, genius: 2 }
+export const RODADAS = { cinco: 2, desenho: 6, mentira: 2, sintonia: 8, stop: 3, reflexo: 7, anagrama: 8, dilema: 8, escala: 3, emoji: 3, lista: 3, vd: 8, linha: 3, batalha: 1, pontinhos: 1, velha: 5, pares: 1, puxa: 3, cores: 2, genius: 2, dardos: 1, arco: 1 }
 export const POR_PARTIDA = { conhece: 6, euVoce: 6, memorias: 4 }
 
 export function gerarConteudo(tipo, modo) {
@@ -126,7 +128,9 @@ export function gerarConteudo(tipo, modo) {
       const v = tirar('verdade', C.VERDADES, n), d = tirar('desafio', C.DESAFIOS, n)
       return { comeca: um(), rodadas: v.map((x, k) => ({ v: x, d: d[k] })) }
     },
-    ...Object.fromEntries(['linha', 'batalha', 'pontinhos', 'velha', 'puxa'].map((t) => [t, () => ({ rodadas: n, comeca: um() })])),
+    ...Object.fromEntries(['linha', 'batalha', 'pontinhos', 'velha', 'puxa', 'dardos'].map((t) => [t, () => ({ rodadas: n, comeca: um() })])),
+    // vento de cada flecha, igual pros dois: a primeira é sem vento
+    arco: () => ({ rodadas: n, comeca: um(), ventos: [0, 2, 3, 2, 4].map((v) => (v && v + Math.floor(Math.random() * 2)) * (Math.random() < 0.5 ? -1 : 1) || 0) }),
     pares: () => ({ rodadas: n, comeca: um(), cartas: embaralhar([...FIGURAS_PARES, ...FIGURAS_PARES]) }),
     // cada item: [cor escrita, cor da tinta], quase sempre diferentes e sem repetir o anterior
     cores: () => ({ rodadas: n, comeca: um(), series: Array.from({ length: n }, () => {

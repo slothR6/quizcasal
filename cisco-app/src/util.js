@@ -86,6 +86,7 @@ const ic = {
   cheia: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
   mais: '<circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 14 0M19 8v6M16 11h6"/>',
   nota: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  raio: '<path d="M13 2.5 4.5 13.5h6.5l-1 8 8.5-11h-6.5Z"/>',
   play: '<path d="M8 5.5v13l10.5-6.5Z" fill="currentColor"/>',
   pausa: '<path d="M8.5 6v12M15.5 6v12" stroke-width="3.2"/>',
   pular: '<path d="M6 6v12l8.5-6Z" fill="currentColor"/><path d="M18 6v12"/>',

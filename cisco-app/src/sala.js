@@ -2,6 +2,7 @@
 import { criarCall, PRESETS, MIC, TELA, SOM_TELA } from './call.js'
 import { $, esc, ler, gravar, svg, toast } from './util.js'
 import { criarLousa, ligarCaneta, criarFerramentas } from './lousa.js'
+import { marca } from './marcas.js'
 import { menuDeTransmissao, reconhecer } from './transmitir.js'
 import { naWeb, janelasAbertas, escolherNoSeletor, criarRisco } from './nativo.js'
 import { criarMusica } from './musica.js'
@@ -26,6 +27,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
   let fechada = false
   let remoto = { mudo: false, tela: false }
   let musica = null
+  let rapidas = [] // o que está aberto e dá para transmitir com um clique
   let papo = false
   let conectou = 0 // quando a voz conectou, e o tempo de tela transmitida: viram estatística da dupla
   let telaDesde = 0
@@ -57,11 +59,12 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
       <div class="tiles">${pessoa(outro, 'tOutro')}${pessoa(eu, 'tEu')}</div>
       <section class="musica" id="musica" aria-label="Música juntos" hidden></section>
       <div class="papo" id="papo" hidden></div>
-      <div class="rapida" id="rapida" hidden></div>
+      <div class="mini-musica" id="miniMusica" hidden></div>
       <div class="controles">
         <button class="ctl" id="bMic"></button>
         <button class="ctl" id="bFone"></button>
         <div class="junto">
+          <div class="rapida" id="rapida" hidden></div>
           <button class="ctl largo" id="bTela"></button>
           <button class="ctl" id="bTroca" aria-label="Trocar o que transmite" title="Trocar o que transmite" hidden>${svg('troca')}</button>
           <button class="ctl" id="bRisco" aria-label="Desenhar na tela" title="Desenhar na tela" hidden>${svg('caneta')}</button>
@@ -122,11 +125,13 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     nomeOutro: outro.nome,
     enviar: call.enviar,
     outroTem: () => remoto.v >= 2,
+    mini: $('#miniMusica', el),
     prioridade: call.tenhoPrioridade,
     aoMudar: () => {
       if (papo && musica.aberta) return musica.alternar() // a música começa a tocar sem tirar a conversa da frente
-      $('.sala', el).classList.toggle('com-musica', musica.aberta)
+      $('.sala', el).classList.toggle('com-musica', musica.aberta && !musica.tocando) // tocando, a busca abre numa caixinha em cima do player
       $('#bMusica', el).classList.toggle('ligado', musica.tocando)
+      pintarRapidas()
     },
   })
   $('#bMusica', el).onclick = () => {
@@ -343,14 +348,17 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
   $('#bTroca', el).onclick = (e) => menuDeTransmissao(e.currentTarget, transmitir)
 
   // Botões prontos para o que está aberto e é conhecido. Olha de novo a cada 8 s, só com a janela à vista.
-  let rapidas = []
   async function verRapidas() {
     if (document.hidden) return
     const achadas = tela ? [] : reconhecer(await janelasAbertas()).filter((j) => j.conhecido).slice(0, 4)
     if (fechada || achadas.map((j) => j.id + j.titulo).join() === rapidas.map((j) => j.id + j.titulo).join()) return
     rapidas = achadas
-    $('#rapida', el).hidden = !rapidas.length
-    $('#rapida', el).innerHTML = `<span>Transmitir agora</span>${rapidas.map((j, i) => `<button data-i="${i}">${svg('tela')}${esc(j.nome)}</button>`).join('')}`
+    $('#rapida', el).innerHTML = `<span class="raio-at" title="Aberto no seu PC: um clique e transmite">${svg('raio')}Atalho</span>${rapidas.map((j, i) => `<button data-i="${i}" title="Transmitir ${esc(j.nome)}" aria-label="Transmitir ${esc(j.nome)}">${marca(j.nome)}</button>`).join('')}`
+    pintarRapidas()
+  }
+  // com música tocando, o playerzinho fica no lugar do atalho
+  function pintarRapidas() {
+    $('#rapida', el).hidden = !rapidas.length || !!musica?.tocando
   }
   $('#rapida', el).onclick = (e) => {
     const b = e.target.closest('button')
