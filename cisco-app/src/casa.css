@@ -344,3 +344,15 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
   #toast:popover-open { transform: none; }
   @starting-style { #toast:popover-open { transform: translateY(-16px); } }
 }
+/* o nome na ligação nunca quebra letra por letra: corta com reticências */
+.tile { min-width: 0; }
+.tile-nome { min-width: 0; white-space: nowrap; }
+.tile-nome > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.com-tela .tile { grid-template-columns: auto minmax(0, 1fr); justify-content: start; }
+.com-tela .tile-nome { justify-self: start; padding: 4px 12px; }
+.com-tela .tile-nome::after { width: 18px; }
+@media (max-width: 760px) {
+  .com-tela .tile-nome::after, .com-musica .tile-nome::after { display: none; }
+  .com-tela .tile { gap: 8px; padding: 6px; }
+  .com-tela .tile-nome { font-size: 0.9em; padding: 4px 10px; }
+}
