@@ -231,7 +231,19 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
 .controles { background: var(--vidro); border: 1px solid var(--linha); box-shadow: var(--luz), 0 20px 50px -18px #000b; border-radius: 26px; backdrop-filter: blur(16px); }
 .controles .ctl { border-radius: 16px; }
 .controles .desligar { border-radius: 16px; box-shadow: 0 10px 24px -10px #d63c45; }
-.rapida button { border: 1px solid var(--linha); box-shadow: var(--luz); }
+.rapida { gap: 10px; padding: 8px 8px 8px 14px; border-radius: 20px; background: var(--vidro); border: 1px dashed color-mix(in srgb, var(--destaque) 45%, transparent); box-shadow: var(--luz), 0 16px 40px -20px #000b; backdrop-filter: blur(14px); }
+.rapida .rapida-tit { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 7px; margin-right: 6px; text-align: left; }
+.rapida .rapida-tit .ic { grid-row: span 2; width: 22px; height: 22px; padding: 5px; box-sizing: content-box; border-radius: 10px; color: var(--sobre-destaque); background: var(--destaque); }
+.rapida .rapida-tit b { font: 600 0.7em/1.2 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--destaque); }
+.rapida .rapida-tit small { color: var(--fraco); font-weight: 500; font-size: 0.82em; }
+.rapida button { gap: 10px; min-height: 42px; padding: 0 6px 0 12px; border-radius: 14px; background: var(--cartao), var(--painel); border: 1px solid var(--linha); box-shadow: var(--luz); }
+.rapida button .vai { margin: 0; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px 5px 8px; border-radius: 10px; font-size: 0.86em; background: color-mix(in srgb, var(--destaque) 16%, transparent); color: var(--destaque); transition: background 0.18s, color 0.18s; }
+.rapida button .vai .ic { width: 13px; height: 13px; }
+.rapida button:hover .vai { background: var(--destaque); color: var(--sobre-destaque); }
+/* na ligação o dock de amigos sai: a tela é só de vocês dois */
+@media (min-width: 761px) and (min-height: 481px) {
+  body:has(.sala) .casa #pessoas, body:has(.sala) .casa .lado > header { display: none !important; }
+}
 
 /* tocando / chamando */
 .toque .avatar .miolo { box-shadow: 0 0 0 5px var(--painel), 0 0 50px 8px color-mix(in srgb, var(--c1) 45%, transparent); }

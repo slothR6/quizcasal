@@ -350,7 +350,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
     if (fechada || achadas.map((j) => j.id + j.titulo).join() === rapidas.map((j) => j.id + j.titulo).join()) return
     rapidas = achadas
     $('#rapida', el).hidden = !rapidas.length
-    $('#rapida', el).innerHTML = `<span>Transmitir agora</span>${rapidas.map((j, i) => `<button data-i="${i}">${svg('tela')}${esc(j.nome)}</button>`).join('')}`
+    $('#rapida', el).innerHTML = `<span class="rapida-tit">${svg('raio')}<b>Atalho</b><small>aberto no seu PC, transmita com um clique</small></span>${rapidas.map((j, i) => `<button data-i="${i}" title="Transmitir ${esc(j.nome)} agora">${svg('tela')}<b>${esc(j.nome)}</b><span class="vai">${svg('play')} Transmitir</span></button>`).join('')}`
   }
   $('#rapida', el).onclick = (e) => {
     const b = e.target.closest('button')
