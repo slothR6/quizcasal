@@ -4,6 +4,7 @@ import * as nuvem from './nuvem.js'
 import { $, $$, esc, ler, gravar, svg, toast } from './util.js'
 import { FONTES, PADROES, soMeus, aplicarTema, normalizarTema, normalizarVisual, avatar, cartaoPerfil, amostraEfeito, amostraTema, placa, prepararImagem } from './visual.js'
 import { janela, confirmar } from './dialogos.js'
+import { tirarAparelhos } from './cofre.js'
 import { noApp, naWeb, abreComWindows, setAbreComWindows, versaoAtual } from './nativo.js'
 
 const opcoes = (mapa, atual) => Object.entries(mapa).map(([k, v]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${v.nome ?? v}</option>`).join('')
@@ -26,7 +27,7 @@ export function abrirAjustes(abaInicial, ctx) {
     d.classList.toggle('sujo', v)
   }
   $('#fecha', d).onclick = fechar
-  $('#sair', d).onclick = async () => (await confirmar('Sair da sua conta?', 'Você deixa de receber ligações neste aparelho até entrar de novo.', 'Sair da conta')) && ctx.sairDaConta()
+  $('#sair', d).onclick = async () => (await confirmar('Sair da sua conta?', 'Você deixa de receber ligações neste aparelho, e as conversas de até agora não abrem mais nele. A chave delas é apagada.', 'Sair da conta')) && ctx.sairDaConta()
   const abas = { perfil, tema, audio, app: aplicativo }
   const abrir = (k) => {
     aoSairDaAba()
@@ -343,7 +344,7 @@ export function abrirAjustes(abaInicial, ctx) {
       <fieldset><legend>Segurança da conta</legend>
         <form id="fs" class="linha"><label>Senha atual<input type="password" id="atual" autocomplete="current-password"></label><label>Nova senha<input type="password" id="senha" autocomplete="new-password"></label><button class="bt">Trocar senha</button></form>
         <p class="dica">Trocar a senha também tira a sua conta dos outros aparelhos.</p>
-        <button class="bt" id="outros" type="button">Sair dos outros aparelhos</button>
+        <button class="bt" id="outros" style="justify-self:start" type="button">Sair dos outros aparelhos</button>
       </fieldset>
       <p class="dica">${naWeb ? 'Cisco Voice no navegador. Ele se atualiza sozinho quando a página abre.' : `Cisco Voice ${esc(versao)}. Quando sair uma versão nova, aparece um aviso para atualizar.`}</p></div>`
     if (!naWeb) $('#recados', el).onchange = (e) => gravar('recados', e.target.checked)
@@ -373,7 +374,8 @@ export function abrirAjustes(abaInicial, ctx) {
     }))
     $('#outros', el).onclick = (e) => salvando(e.currentTarget, async () => {
       await nuvem.sairDosOutros()
-      toast('Pronto. Os outros aparelhos saem da conta em até uma hora.')
+      await tirarAparelhos()
+      toast('Pronto. Os outros aparelhos saíram da sua conta.')
     })
     $('#fs', el).onsubmit = (e) => {
       e.preventDefault()
@@ -381,6 +383,7 @@ export function abrirAjustes(abaInicial, ctx) {
       if (s.length < nuvem.SENHA_MIN) return toast(`A nova senha precisa de pelo menos ${nuvem.SENHA_MIN} caracteres.`)
       salvando($('button', e.target), async () => {
         await nuvem.trocarSenha($('#atual', el).value, s)
+        await tirarAparelhos()
         $('#senha', el).value = $('#atual', el).value = ''
         toast('Senha trocada.')
       })

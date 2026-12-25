@@ -1,10 +1,12 @@
 // A conversa com um amigo: mensagens, anexos, voz, busca e fixadas.
 // A mesma tela serve no centro do programa e ao lado da ligação.
 import * as nuvem from './nuvem.js'
+import * as cofre from './cofre.js'
 import { $, $$, esc, svg, toast } from './util.js'
 import { avatar, nomeEnfeitado, prepararImagem } from './visual.js'
 import { janela, menu, confirmar, copiar } from './dialogos.js'
 import { abrirSite } from './nativo.js'
+import { verSeguranca } from './seguranca.js'
 import { dia } from './inicio.js'
 import { criarGravador, criarVoz, relogio } from './voz.js'
 
@@ -36,6 +38,13 @@ function destacar(t, busca) {
   return `${de ? '…' : ''}${esc(t.slice(de, i))}<mark>${esc(t.slice(i, i + busca.length))}</mark>${esc(t.slice(i + busca.length, i + 110))}`
 }
 
+const lerDoServidor = async (...x) => cofre.abrirTodas(await nuvem.mensagens(...x))
+const FECHADAS = {
+  antes: 'As mensagens daqui para trás só abrem no aparelho em que chegaram.',
+  aparelho: 'Mensagem de um aparelho que ainda não foi confirmado.',
+  mexida: 'Esta mensagem chegou alterada e não foi aberta.',
+}
+
 const rascunhos = new Map() // amigo -> texto que ficou sem enviar
 
 export function abrirConversa(el, ctx) {
@@ -53,6 +62,7 @@ export function abrirConversa(el, ctx) {
   let fila = [] // anexos escolhidos, ainda não enviados: { arquivo, url }
   let gravador = null
   let painel = null // 'busca' | 'fixadas'
+  const abertos = new Map() // caminho do anexo -> endereço do arquivo já decifrado, só na memória
   let fechada = false
   let digitou = 0
   let sumir = null
@@ -65,6 +75,7 @@ export function abrirConversa(el, ctx) {
       <div class="msg-solte" hidden><b>Solte para anexar</b></div>
     </div>
     <div class="msg-escreve">
+      <div class="msg-cofre" hidden></div>
       <p class="msg-digita" aria-live="polite"></p>
       <div class="msg-sobre" hidden></div>
       <div class="msg-fila" hidden></div>
@@ -92,6 +103,7 @@ export function abrirConversa(el, ctx) {
       <span class="com-ponto">${avatar(p, { tamanho: 'p' })}<i class="ponto ${ctx.online() ? 'on' : ''}"></i></span>
       <span class="txt">${nomeEnfeitado(p)}<small>${ctx.online() ? 'Online' : 'Offline'}</small></span></button>
       ${ctx.ligar ? `<button class="bt cheio" id="ligar" aria-label="Ligar">${svg('ligar')}<span>Ligar</span></button>` : ''}
+      <button class="ctl msg-cadeado ${conferido ? 'conferido' : ''}" data-cadeado aria-label="Criptografia" title="${conferido ? 'Criptografia conferida por vocês' : 'Protegida de ponta a ponta. Clique para conferir'}">${svg(conferido ? 'escudo' : 'cadeado')}</button>
       <button class="ctl ${painel === 'busca' ? 'ligado' : ''}" data-painel="busca" aria-label="Buscar na conversa" title="Buscar na conversa">${svg('lupa')}</button>
       <button class="ctl ${painel === 'fixadas' ? 'ligado' : ''}" data-painel="fixadas" aria-label="Mensagens fixadas" title="Mensagens fixadas">${svg('fixar')}</button>
       ${ctx.fecharPapo ? `<button class="ctl" data-fechar aria-label="Fechar conversa" title="Fechar conversa">${svg('fechar')}</button>` : ''}`
@@ -106,7 +118,48 @@ export function abrirConversa(el, ctx) {
     else if ('perfil' in b.dataset) ctx.verPerfil()
     else if ('voltar' in b.dataset) ctx.voltar()
     else if ('fechar' in b.dataset) ctx.fecharPapo()
+    else if ('cadeado' in b.dataset) verSeguranca(ctx.amigo(), { eu: ctx.eu(), aoMudar: verCofre })
     else abrirPainel(painel === b.dataset.painel ? null : b.dataset.painel)
+  }
+
+  // ---------------------------------------------------------------- criptografia: o que falta para a conversa andar
+  let conferido = false
+  async function verCofre() {
+    conferido = await cofre.conferido(com)
+    if (fechada) return
+    pintarTopo()
+    const c = $('.msg-cofre', el)
+    const nome = esc(ctx.amigo().nome)
+    const novos = cofre.pendentes(com)
+    const falta = cofre.faltaAval()
+    let html = ''
+    if (falta.length) {
+      const cada = await Promise.all(falta.map(async (x) => `<p class="numero"><b>${await cofre.numeroCom(x)}</b> <small>no seu ${esc(x.nome)}</small></p>${x.falta === 'aqui' ? `<button class="bt cheio" data-igual="${x.id}">É igual</button>` : '<small>Agora confirme no outro.</small>'}`))
+      html = `<p><b>Falta confirmar este aparelho.</b> Abra o Cisco Voice no seu outro aparelho e veja se aparece o mesmo número. Confirme nos dois.</p>${cada.join('')}<button class="bt" data-sozinho>Não tenho mais o outro</button>`
+    } else if (novos.length) html = `<p><b>${nome} entrou por um aparelho novo</b> (${novos.map((x) => esc(x.nome)).join(', ')}). Se foi mesmo a pessoa, pergunte a ela por voz antes de confiar.</p><button class="bt cheio" data-confia>Confiar</button>`
+    else if (!cofre.aparelhosDe(com).length) html = `<p>${nome} precisa abrir a versão nova do Cisco Voice uma vez para vocês conversarem.</p>`
+    if (fechada) return
+    c.hidden = !html
+    if (c.feito !== html) c.innerHTML = c.feito = html
+  }
+  $('.msg-cofre', el).onclick = async (e) => {
+    const b = e.target.closest('button')
+    if (!b) return
+    b.disabled = true
+    try {
+      if ('igual' in b.dataset) await cofre.confiarEm(eu, [b.dataset.igual])
+      else if ('confia' in b.dataset) await cofre.confiarEm(com, cofre.pendentes(com).map((x) => x.id))
+      else if (await confirmar('Não tem mais o outro aparelho?', 'Ele sai da sua conta. Cada amigo vai ver um aviso e precisa confirmar que este aparelho é seu.', 'Tirar o outro')) await cofre.tirarAparelhos()
+    } catch (x) {
+      toast(x.message)
+    }
+    b.disabled = false
+    aparelhosMudaram()
+  }
+  // mensagens que não abriam podem abrir agora
+  async function aparelhosMudaram() {
+    verCofre()
+    if (msgs.some((m) => m.fechada === 'aparelho') && !haDepois) await carregar()
   }
 
   // ---------------------------------------------------------------- lista
@@ -116,14 +169,15 @@ export function abrirConversa(el, ctx) {
     if (a.onda) return '<div class="msg-voz"></div>'
     const medida = a.l && a.a ? `style="aspect-ratio:${+a.l}/${+a.a};width:min(100%, ${Math.round(Math.min(420, +a.l, (340 * a.l) / a.a))}px)"` : ''
     if (IMAGEM.test(a.tipo)) return `<button class="msg-foto" ${medida} data-foto aria-label="Abrir foto ${esc(a.nome)}"><img alt="${esc(a.nome)}"></button>`
-    if (VIDEO.test(a.tipo)) return `<video class="msg-video" ${medida} controls playsinline preload="metadata"></video>`
-    if (/^audio\//.test(a.tipo)) return `<div class="msg-arq">${svg('nota')}<span class="txt"><b>${esc(a.nome)}</b><audio controls preload="none"></audio></span></div>`
+    if (VIDEO.test(a.tipo)) return `<button class="msg-video" ${medida} data-toca aria-label="Tocar vídeo ${esc(a.nome)}">${svg('play')}<small>${tamanho(a.tam)}</small></button>`
+    if (/^audio\//.test(a.tipo)) return `<div class="msg-arq">${svg('nota')}<span class="txt"><b>${esc(a.nome)}</b><small>${tamanho(a.tam)}</small></span><button class="ctl" data-toca aria-label="Tocar ${esc(a.nome)}" title="Tocar">${svg('play')}</button></div>`
     return `<div class="msg-arq">${svg('arquivo')}<span class="txt"><b>${esc(a.nome)}</b><small>${tamanho(a.tam)}</small></span><button class="ctl" data-baixar aria-label="Baixar ${esc(a.nome)}" title="Baixar">${svg('baixar')}</button></div>`
   }
   function corpo(m, antes) {
     const d = new Date(m.criada)
+    if (m.fechada) return `<p class="msg-fechada">${svg('cadeado')}${FECHADAS[m.fechada]}</p>`
     const outroDia = !antes || new Date(antes.criada).toDateString() !== d.toDateString()
-    const cab = outroDia || antes.de !== m.de || d - new Date(antes.criada) > 6e5 || m.responde || m.n === primeiraNova
+    const cab = outroDia || antes.fechada || antes.de !== m.de || d - new Date(antes.criada) > 6e5 || m.responde || m.n === primeiraNova
     const original = m.responde && (msgs.find((x) => x.id === m.responde) ?? citadas.get(m.responde))
     return `${outroDia ? `<div class="msg-dia"><span>${maiuscula(dia(d))}</span></div>` : ''}${m.n === primeiraNova ? '<div class="msg-dia novas"><span>Novas</span></div>' : ''}
     <article class="msg ${cab ? 'cab' : ''} ${m.fixada ? 'fixa' : ''} ${m.estado ?? ''}">
@@ -141,14 +195,56 @@ export function abrirConversa(el, ctx) {
     </article>`
   }
 
-  // Liga o arquivo ao que já está na tela, sem travar o desenho da lista
-  async function preencher(no, m) {
+  // Baixa e decifra na primeira vez; depois sai da memória
+  function arquivoDe(m) {
+    if (m.local) return Promise.resolve(m.local)
+    const a = m.anexo
+    if (!abertos.has(a.caminho)) {
+      const p = nuvem.urlAnexo(a.caminho).then((url) => {
+        if (!url) throw new Error('Não consegui baixar o arquivo.')
+        return cofre.abrirArquivo(url, a)
+      }).then((b) => URL.createObjectURL(b))
+      p.catch(() => abertos.delete(a.caminho))
+      abertos.set(a.caminho, p)
+    }
+    return abertos.get(a.caminho)
+  }
+  // Fotos só baixam quando chegam perto da tela
+  const perto = new IntersectionObserver((l) => {
+    for (const { target, isIntersecting } of l) {
+      if (!isIntersecting) continue
+      perto.unobserve(target)
+      const m = daqui(target)
+      if (m?.anexo) arquivoDe(m).then((url) => (target.src = url), () => target.closest('.msg-foto')?.classList.add('quebrada'))
+    }
+  }, { root: rola, rootMargin: '600px' })
+  function preencher(no, m) {
     if (!m.anexo) return
-    const url = m.local ?? (await nuvem.urlAnexo(m.anexo.caminho).catch(() => null))
-    if (fechada || !url) return
-    if (m.anexo.onda) return criarVoz($('.msg-voz', no), url, m.anexo)
-    const alvo = $('.msg-foto img, .msg-video, audio', no)
-    if (alvo) alvo.src = url
+    if (m.anexo.onda) return criarVoz($('.msg-voz', no), () => arquivoDe(m), m.anexo)
+    const foto = $('.msg-foto img', no)
+    if (foto) perto.observe(foto)
+  }
+  async function tocar(b, m) {
+    b.disabled = true
+    b.classList.add('baixando')
+    try {
+      const url = await arquivoDe(m)
+      const video = VIDEO.test(m.anexo.tipo)
+      const x = document.createElement(video ? 'video' : 'audio')
+      Object.assign(x, { src: url, controls: true, autoplay: true, playsInline: true })
+      if (video) {
+        x.className = 'msg-video'
+        x.style.cssText = b.style.cssText
+        b.replaceWith(x)
+      } else {
+        $('.txt', b.parentElement).append(x)
+        b.remove()
+      }
+    } catch (e) {
+      toast(e.message)
+      b.disabled = false
+      b.classList.remove('baixando')
+    }
   }
 
   // Só troca o que mudou: um áudio tocando ou um vídeo no meio não recomeça quando chega mensagem
@@ -156,12 +252,14 @@ export function abrirConversa(el, ctx) {
     if (fechada) return
     const estava = noFim()
     const nos = new Map([...lista.children].map((n) => [n.dataset.id, n]))
-    const ficam = new Set(msgs.map((m) => m.id))
+    // várias seguidas que não abrem viram um aviso só
+    const vistas = msgs.filter((m, i) => !m.fechada || msgs[i - 1]?.fechada !== m.fechada)
+    const ficam = new Set(vistas.map((m) => m.id))
     // tirar antes: mudar de lugar um vídeo que está tocando faz ele parar
     nos.forEach((n, id) => ficam.has(id) || n.remove())
     let depois = lista.firstElementChild
-    msgs.forEach((m, i) => {
-      const html = corpo(m, msgs[i - 1])
+    vistas.forEach((m, i) => {
+      const html = corpo(m, vistas[i - 1])
       let no = nos.get(m.id)
       if (!no) {
         no = document.createElement('div')
@@ -175,7 +273,7 @@ export function abrirConversa(el, ctx) {
       else lista.insertBefore(no, depois)
     })
     raiz.classList.toggle('vazia', !msgs.length && !buscando)
-    if (!msgs.length && !buscando) lista.innerHTML = `<div class="msg-vazio">${avatar(ctx.amigo(), { tamanho: 'g' })}<h2>${nomeEnfeitado(ctx.amigo())}</h2><p>Aqui começa a conversa de vocês. Só vocês dois leem o que ficar aqui.</p></div>`
+    if (!msgs.length && !buscando) lista.innerHTML = `<div class="msg-vazio">${avatar(ctx.amigo(), { tamanho: 'g' })}<h2>${nomeEnfeitado(ctx.amigo())}</h2><p>Aqui começa a conversa de vocês. Tudo sai do seu aparelho criptografado: só vocês dois conseguem ler.</p></div>`
     if (estava && !haDepois) irAoFim()
     pintarFim()
   }
@@ -197,7 +295,7 @@ export function abrirConversa(el, ctx) {
   async function buscarCitadas() {
     const faltam = [...new Set(msgs.map((m) => m.responde).filter((id) => id && !citadas.has(id) && !msgs.some((m) => m.id === id)))]
     if (!faltam.length) return
-    for (const m of await nuvem.mensagens(eu, com, { ids: faltam, quantas: faltam.length }).catch(() => [])) citadas.set(m.id, m)
+    for (const m of await lerDoServidor(eu, com, { ids: faltam, quantas: faltam.length }).catch(() => [])) citadas.set(m.id, m)
     pintar()
   }
   const juntar = (novas) => {
@@ -213,12 +311,12 @@ export function abrirConversa(el, ctx) {
     const indo = msgs.filter((m) => m.estado)
     try {
       if (em) {
-        const [a, d] = await Promise.all([nuvem.mensagens(eu, com, { antes: em + 1, quantas: 25 }), nuvem.mensagens(eu, com, { depois: em, quantas: 25 })])
+        const [a, d] = await Promise.all([lerDoServidor(eu, com, { antes: em + 1, quantas: 25 }), lerDoServidor(eu, com, { depois: em, quantas: 25 })])
         msgs = [...a, ...d]
         haAntes = a.length === 25
         haDepois = d.length === 25
       } else {
-        const l = await nuvem.mensagens(eu, com)
+        const l = await lerDoServidor(eu, com)
         msgs = l
         haAntes = l.length === 40
         haDepois = false
@@ -236,10 +334,10 @@ export function abrirConversa(el, ctx) {
     buscando = true
     const comN = msgs.filter((m) => m.n)
     try {
-      const l = await nuvem.mensagens(eu, com, paraTras ? { antes: comN[0].n } : { depois: comN.at(-1).n })
+      const l = await lerDoServidor(eu, com, paraTras ? { antes: comN[0].n } : { depois: comN.at(-1).n })
       const [altura, topo] = [rola.scrollHeight, rola.scrollTop]
       juntar(l)
-      if (paraTras) haAntes = l.length === 40
+      if (paraTras) haAntes = l.length === 40 && l.some((m) => !m.fechada) // antes deste aparelho não há mais nada que abra
       else haDepois = l.length === 40
       pintar()
       if (paraTras) rola.scrollTop = topo + rola.scrollHeight - altura // continua olhando para a mesma mensagem
@@ -258,7 +356,7 @@ export function abrirConversa(el, ctx) {
 
   async function irPara(id) {
     if (!lista.querySelector(`[data-id="${CSS.escape(id)}"]`)) {
-      const [m] = await nuvem.mensagens(eu, com, { ids: [id] }).catch(() => [])
+      const [m] = await lerDoServidor(eu, com, { ids: [id] }).catch(() => [])
       if (!m) return toast('Essa mensagem foi apagada.')
       await carregar(m.n)
     }
@@ -302,7 +400,11 @@ export function abrirConversa(el, ctx) {
       campo.focus()
     },
     async baixar(m) {
-      abrirSite(await nuvem.urlBaixar(m.anexo.caminho, m.anexo.nome))
+      const a = document.createElement('a')
+      a.href = await arquivoDe(m)
+      a.download = m.anexo.nome
+      a.click()
+      toast('Arquivo salvo em Downloads.')
     },
     async apagar(m) {
       if (!(await confirmar('Apagar esta mensagem?', 'Ela some para vocês dois, e não dá para desfazer.', 'Apagar'))) return
@@ -321,7 +423,7 @@ export function abrirConversa(el, ctx) {
     pintar()
   }
   function menuDe(e, m) {
-    if (!m || m.estado) return
+    if (!m || m.estado || m.fechada) return
     menu(e, [
       ['responder', 'Responder', () => fazer('responder', m)],
       ...(m.texto ? [['copiar', 'Copiar texto', () => fazer('copiar', m)]] : []),
@@ -343,7 +445,7 @@ export function abrirConversa(el, ctx) {
   lista.addEventListener('touchstart', (e) => {
     soltarDedo()
     const m = daqui(e.target)
-    if (!m || m.estado || e.touches.length > 1 || e.target.closest('video, audio, .msg-voz')) return
+    if (!m || m.estado || m.fechada || e.touches.length > 1 || e.target.closest('video, audio, .msg-voz')) return
     const no = e.target.closest('[data-id]')
     const { clientX, clientY } = e.touches[0]
     segura = setTimeout(() => {
@@ -373,12 +475,14 @@ export function abrirConversa(el, ctx) {
     if (b.dataset.a) fazer(b.dataset.a, m)
     else if (b.dataset.ir) irPara(b.dataset.ir)
     else if ('foto' in b.dataset) verFoto(m)
+    else if ('toca' in b.dataset) tocar(b, m)
     else if ('baixar' in b.dataset) fazer('baixar', m)
     else if ('denovo' in b.dataset) mandar(m)
     else if ('desiste' in b.dataset) tirar(m.id)
   }
-  function verFoto(m) {
-    const src = $(`[data-id="${m.id}"] .msg-foto img`, lista).src
+  async function verFoto(m) {
+    const src = await arquivoDe(m).catch((e) => toast(e.message))
+    if (!src) return
     const j = janela('msg-ver', `<img src="${esc(src)}" alt="${esc(m.anexo.nome)}"><div class="botoes">${m.estado ? '' : `<button class="ctl" data-b aria-label="Baixar" title="Baixar">${svg('baixar')}</button>`}<button class="ctl" data-f aria-label="Fechar" title="Fechar">${svg('fechar')}</button></div>`)
     j.el.onclick = (e) => (e.target.closest('[data-b]') ? fazer('baixar', m) : j.fechar())
   }
@@ -447,7 +551,14 @@ export function abrirConversa(el, ctx) {
     if (editando) {
       const m = editando
       if (!texto && !m.anexo) return
-      if (texto !== m.texto) await nuvem.editarMensagem({ p_id: m.id, p_texto: texto }).catch((e) => toast(e.message))
+      if (texto !== m.texto) {
+        try {
+          const p = await cofre.lacrarMensagem({ ...m, texto }, ctx.amigo().nome)
+          await nuvem.editarMensagem({ p_id: m.id, p_cifra: p.cifra, p_chaves: p.chaves, p_aparelho: p.aparelho })
+        } catch (e) {
+          return toast(e.message)
+        }
+      }
       return soltarSobre()
     }
     if (!texto && !fila.length) return
@@ -480,10 +591,12 @@ export function abrirConversa(el, ctx) {
     try {
       if (m.arquivo) {
         const pronto = await preparar(m)
-        m.anexo = { ...m.anexo, caminho: await nuvem.enviarAnexo(eu, com, pronto, m.anexo.nome, (v) => barra() && (barra().value = v)) }
+        const { blob, k } = await cofre.lacrarArquivo(pronto)
+        m.anexo = { ...m.anexo, k, caminho: await nuvem.enviarAnexo(eu, com, blob, (v) => barra() && (barra().value = v)) }
         m.arquivo = null // já subiu: se faltar só a mensagem, não sobe de novo
       }
-      const r = await nuvem.enviarMensagem({ p_id: m.id, p_para: com, p_texto: m.texto, p_anexo: m.anexo ?? null, p_responde: m.responde })
+      const p = await cofre.lacrarMensagem(m, ctx.amigo().nome)
+      const r = await cofre.abrirMensagem(await nuvem.enviarMensagem({ p_id: m.id, p_para: com, p_cifra: p.cifra, p_chaves: p.chaves, p_aparelho: p.aparelho, p_responde: m.responde }))
       const estava = noFim()
       juntar([r])
       pintar()
@@ -601,6 +714,7 @@ export function abrirConversa(el, ctx) {
     $('header button', a).onclick = () => abrirPainel(null)
     const achados = $('.msg-achados', a)
     const mostrar = (l, busca, vazio) => {
+      l = l.filter((m) => !m.fechada)
       achados.innerHTML = l.length
         ? l.map((m) => `<button data-vai="${esc(m.id)}"><span><b>${esc(quem(m.de).nome)}</b><small>${dia(m.criada)}, ${hora(m.criada)}</small></span><p>${m.anexo ? svg(m.anexo.onda ? 'mic' : IMAGEM.test(m.anexo.tipo) ? 'camera' : 'arquivo') : ''}${destacar(m.texto || (m.anexo?.onda || (!busca && IMAGEM.test(m.anexo?.tipo)) ? doAnexo(m) : m.anexo?.nome ?? ''), busca)}</p></button>`).join('')
         : `<p class="sub">${vazio}</p>`
@@ -612,6 +726,16 @@ export function abrirConversa(el, ctx) {
     if (qual === 'fixadas') return mostrarFixadas()
     const i = $('input', a)
     let espera = null
+    let tudo = null // a conversa inteira, aberta aqui: o servidor não sabe procurar no que não lê
+    const abrirTudo = async () => {
+      const l = []
+      for (let antes; ; ) {
+        const parte = await lerDoServidor(eu, com, { antes, quantas: 500 })
+        l.unshift(...parte)
+        if (parte.length < 500 || parte.every((m) => m.fechada) || painel !== 'busca' || fechada) return l.reverse()
+        antes = parte[0].n
+      }
+    }
     i.oninput = () => {
       clearTimeout(espera)
       const t = i.value.trim()
@@ -619,17 +743,20 @@ export function abrirConversa(el, ctx) {
       if (t.length < 2) return mostrar([], '', t ? 'Escreva pelo menos duas letras.' : 'Procure por uma palavra ou pelo nome de um arquivo.')
       espera = setTimeout(async () => {
         try {
-          const l = await nuvem.buscarMensagens(com, t)
-          if (minha === vez) mostrar(l, t, 'Nada encontrado nesta conversa.')
+          tudo ??= abrirTudo()
+          const q = semAcento(t)
+          const l = (await tudo).filter((m) => !m.fechada && semAcento(m.texto + ' ' + (m.anexo && !m.anexo.onda ? m.anexo.nome : '')).includes(q))
+          if (minha === vez) mostrar(l.slice(0, 60), t, 'Nada encontrado nesta conversa.')
         } catch (e) {
+          tudo = null
           if (minha === vez) mostrar([], '', esc(e.message))
         }
-      }, 250)
+      }, 200)
     }
     i.oninput()
     i.focus()
     function mostrarFixadas() {
-      nuvem.mensagens(eu, com, { fixadas: true, quantas: 100 }).then(
+      lerDoServidor(eu, com, { fixadas: true, quantas: 100 }).then(
         (l) => painel === 'fixadas' && mostrar(l.reverse(), '', 'Nada fixado ainda. Passe o mouse numa mensagem e clique no alfinete, ou segure o dedo nela no celular.'),
         (e) => mostrar([], '', esc(e.message)),
       )
@@ -654,6 +781,7 @@ export function abrirConversa(el, ctx) {
   addEventListener('focus', aoFocar)
   document.addEventListener('visibilitychange', aoFocar)
   pintarTopo()
+  verCofre()
   buscando = true
   crescer()
   const novas = ctx.novas()
@@ -678,7 +806,8 @@ export function abrirConversa(el, ctx) {
     },
     // a pessoa está vendo as últimas mensagens agora?
     olhando: () => !fechada && !haDepois && document.hasFocus() && !document.hidden && noFim(),
-    // aviso do banco: { como: insert | update | delete, m }
+    aparelhosMudaram,
+    // aviso do banco, já aberto: { como: insert | update | delete, m }
     receber({ como, m }) {
       if (como === 'delete') tirar(m.id)
       else if (como === 'update') {
@@ -711,7 +840,7 @@ export function abrirConversa(el, ctx) {
       if (haDepois || fechada) return
       if (!u) return carregar()
       const estava = noFim()
-      juntar(await nuvem.mensagens(eu, com, { depois: u.n, quantas: 200 }).catch(() => []))
+      juntar(await lerDoServidor(eu, com, { depois: u.n, quantas: 200 }).catch(() => []))
       pintar()
       if (estava) irAoFim()
       ler()
@@ -720,6 +849,8 @@ export function abrirConversa(el, ctx) {
       fechada = true
       gravador?.cancelar()
       vigia.disconnect()
+      perto.disconnect()
+      abertos.forEach((p) => p.then(URL.revokeObjectURL, () => {}))
       removeEventListener('focus', aoFocar)
       removeEventListener('keydown', teclas)
       document.removeEventListener('visibilitychange', aoFocar)

@@ -131,14 +131,13 @@ const rpc = (funcao, erro) => async (dados) => {
 }
 const naoFoi = 'Não deu certo agora. Confira a internet e tente de novo.'
 export const conversas = rpc('cv_conversas', naoFoi)
+// p_cifra, p_chaves e p_aparelho vêm do cofre.js: daqui para a frente ninguém consegue ler
 export const enviarMensagem = rpc('cv_enviar', 'A mensagem não foi. Confira a internet.')
 export const editarMensagem = rpc('cv_editar', naoFoi)
 export const apagarMensagem = rpc('cv_apagar', naoFoi)
 export const fixarMensagem = rpc('cv_fixar', naoFoi)
 export const marcarLida = (com, ate) => sb.rpc('cv_ler', { p_com: com, p_ate: ate }).then(() => {}, () => {})
-export const buscarMensagens = (com, texto) => rpc('cv_buscar', 'A busca não funcionou agora. Tente de novo.')({ p_com: com, p_texto: texto })
-
-// Mensagens em ordem. antes/depois: a partir de um n. Sem nenhum: as últimas.
+// Mensagens em ordem, ainda cifradas. antes/depois: a partir de um n. Sem nenhum: as últimas.
 export async function mensagens(eu, com, { antes, depois, quantas = 40, ids, fixadas } = {}) {
   let q = sb.from('cv_mensagens').select('*').or(`and(de.eq.${eu},para.eq.${com}),and(de.eq.${com},para.eq.${eu})`)
   if (ids) q = q.in('id', ids)
@@ -150,12 +149,11 @@ export async function mensagens(eu, com, { antes, depois, quantas = 40, ids, fix
   return depois ? data : data.reverse()
 }
 
-export const MAX_ANEXO = 25 * 1024 * 1024
+export const MAX_ANEXO = 25 * 1024 * 1024 - 1024 // a sobra é da criptografia
 const pastaDe = (eu, com) => [eu, com].sort().join('_') + '/' + eu
-// Por XMLHttpRequest, porque o fetch não conta quanto já subiu
-export async function enviarAnexo(eu, com, blob, nome, andou) {
-  const ext = /\.([a-z0-9]{1,8})$/i.exec(nome)?.[1].toLowerCase() ?? 'bin'
-  const caminho = `${pastaDe(eu, com)}/${crypto.randomUUID()}.${ext}`
+// blob já cifrado. Por XMLHttpRequest, porque o fetch não conta quanto já subiu
+export async function enviarAnexo(eu, com, blob, andou) {
+  const caminho = `${pastaDe(eu, com)}/${crypto.randomUUID()}.bin`
   const { data } = await sb.auth.getSession()
   await new Promise((ok, ruim) => {
     const x = new XMLHttpRequest()
@@ -172,6 +170,13 @@ export async function enviarAnexo(eu, com, blob, nome, andou) {
   return caminho
 }
 export const apagarAnexo = (caminho) => sb.storage.from('cv-anexos').remove([caminho]).catch(() => {})
+// Os arquivos que mandei antes da criptografia estão abertos no servidor, e a mensagem que levava até eles já não existe
+export async function limparAnexosAbertos(eu, com) {
+  const pasta = sb.storage.from('cv-anexos')
+  const { data } = await pasta.list(pastaDe(eu, com), { limit: 1000 })
+  const abertos = (data ?? []).filter((x) => !x.name.endsWith('.bin') || x.metadata?.mimetype !== 'application/octet-stream')
+  if (abertos.length) await pasta.remove(abertos.map((x) => `${pastaDe(eu, com)}/${x.name}`))
+}
 
 // Os anexos são privados: cada um precisa de um endereço assinado, que vale um dia.
 // Guardar o endereço faz o mesmo arquivo sair do cache, sem gastar o tráfego do plano grátis.
@@ -192,12 +197,6 @@ export async function urlAnexo(caminho) {
   await pedidos.pronto
   return urls[caminho]?.[0] ?? null
 }
-// Para baixar no navegador: o endereço fica no histórico dele, então vale só um minuto
-export async function urlBaixar(caminho, nome) {
-  const { data } = await sb.storage.from('cv-anexos').createSignedUrl(caminho, 60, { download: nome })
-  return data?.signedUrl ?? falha('Não consegui baixar agora. Confira a internet.')
-}
-
 // ---------------------------------------------------------------- canais ao vivo
 // O nome do canal dos dois é igual para os dois lados
 export const par = (x, y) => [x, y].sort().join('-')

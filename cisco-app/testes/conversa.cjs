@@ -7,12 +7,14 @@ const s = Date.now().toString(36).slice(-6)
 let falhas = 0
 const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : 'FALHOU', n, extra) }
 ;(async () => {
-  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--auto-select-desktop-capture-source=Entire screen', '--no-proxy-server', '--autoplay-policy=no-user-gesture-required'] })
+  const b = await chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' }, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--auto-select-desktop-capture-source=Entire screen', '--no-proxy-server', '--autoplay-policy=no-user-gesture-required'] })
   const erros = []
+  const fios = [] // tudo o que saiu para o servidor de avisos
   const pagina = async (nome, url, opcoes) => {
     const ctx = await b.newContext({ ...opcoes, permissions: ['microphone', 'clipboard-read', 'clipboard-write'] })
     const p = await ctx.newPage()
     p.setDefaultTimeout(9000)
+    p.on('websocket', (w) => w.on('framesent', (f) => fios.push(f.payload.toString())))
     p.on('pageerror', (e) => erros.push(nome + ': ' + e.message))
     p.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED/.test(m.text()) && erros.push(nome + ' console: ' + m.text()))
   await p.goto(url)
@@ -32,6 +34,37 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   await Promise.all([criar(a, 'Theo', 'theo'), criar(c, 'Bia', 'bia')])
   await a.click('#btAdicionar'); await a.fill('.adicionar [name=quem]', 'bia' + s); await a.click('.adicionar .cheio')
   await c.click('[data-aceita]')
+
+  // o celular dele entra depois do PC: precisa ser confirmado nos dois
+  const entrar = async (p) => { await p.click('.troca button').catch(() => {}); await p.fill('[name=email]', 'theo' + s + '@teste.dev'); await p.fill('[name=senha]', 'senha-teste'); await p.click('.bt.cheio'); await p.waitForSelector('.casa') }
+  const c2 = await pagina('A2', 'http://localhost:4175/cisco/app/', devices['Pixel 7'])
+  await entrar(c2)
+  await a.waitForSelector('.seguranca .codigo')
+  await c2.tap('[data-tela=amigos]'); await c2.tap('.amigo'); await c2.waitForSelector('.msg-cofre .numero b')
+  const [n1, n2] = [await a.textContent('.seguranca .codigo'), await c2.textContent('.msg-cofre .numero b')]
+  ok('aparelho novo: o mesmo número aparece nos dois', /^(\d{5}\s){5}\d{5}$/.test(n1) && n1.replace(/\s/g, ' ') === n2, n1)
+  await foto(a, 's1-confirmar'); await foto(c2, 's2-cel-confirmar')
+  await c2.fill('.conversa textarea', 'antes da hora'); await c2.tap('[data-mandar]')
+  ok('antes de confirmar, o celular não manda nada', await ate(c2, () => document.querySelector('.msg.falhou')))
+  await a.route('**/rpc/cv_aparelho_avalizar', (r) => r.fulfill({ status: 500, body: '{}' }), { times: 1 })
+  await a.click('[data-sim]')
+  ok('se confirmar falhar, avisa e dá para tentar de novo', (await ate(a, () => document.querySelector('#toast')?.textContent.includes('tente de novo'))) && (await a.isVisible('.seguranca [data-sim]')))
+  await a.click('[data-sim]'); await c2.waitForTimeout(500)
+  ok('confirmar só de um lado não basta', await c2.isVisible('.msg-cofre [data-igual]'))
+  await c2.tap('.msg-cofre [data-igual]')
+  ok('confirmado nos dois, o aviso some', await ate(c2, () => document.querySelector('.msg-cofre').hidden))
+  await c2.tap('.msg.falhou [data-denovo]'); ok('e o celular manda', await ultima(c2, 'antes da hora'))
+  ok('o amigo confia sozinho no aparelho confirmado', await ate(c, () => document.querySelector('#toast')?.textContent.includes('antes da hora')))
+  await a.click('.amigo'); await ultima(a, 'antes da hora'); await a.hover('.msg'); await a.click('.msg [data-a=apagar]'); await a.click('[data-sim]')
+  await c2.tap('[data-voltar]')
+  await a.waitForSelector('.msg-vazio'); await a.keyboard.press('Escape'); await a.click('[data-tela=inicio]').catch(() => {})
+  // um arquivo de antes da criptografia, aberto no servidor, é apagado por quem mandou
+  const [ta, tc] = await Promise.all([a, c].map((p) => p.evaluate(() => JSON.parse(localStorage[Object.keys(localStorage).find((x) => x.endsWith('auth-token'))]))))
+  const velho = [ta.user.id, tc.user.id].sort().join('_') + '/' + tc.user.id + '/velha.png'
+  const loja = (m, corpo) => fetch('http://127.0.0.1:54321/storage/v1/object/' + (m === 'POST' ? '' : 'authenticated/') + 'cv-anexos/' + velho, { method: m, headers: { authorization: 'Bearer ' + tc.access_token, 'content-type': 'image/png' }, body: corpo })
+  const subiu = (await loja('POST', 'aberta')).ok
+  await c.reload(); await c.waitForSelector('.casa'); await c.waitForTimeout(700)
+  ok('arquivo de antes da criptografia some do servidor', subiu && !(await loja('GET')).ok)
 
   // abrir e escrever
   await a.click('.amigo')
@@ -71,13 +104,12 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   await a.waitForSelector('.msg-fila > div')
   await foto(a, 'm4-fila')
   await escrever(a, 'Olha a foto')
-  ok('foto chega reduzida e aparece', await ate(c, () => { const i = document.querySelector('.msg-foto img'); return i?.naturalWidth === 1920 && i.src.includes('/sign/') }))
+  ok('foto chega reduzida e aparece', await ate(c, () => { const i = document.querySelector('.msg-foto img'); return i?.naturalWidth === 1920 && i.src.startsWith('blob:') }))
   ok('arquivo chega com nome e tamanho', await ate(c, () => document.querySelector('.msg-arq')?.textContent.includes('Relatório final (2).pdf293 KB')))
+  if (temVideo) await c.click('button.msg-video')
   if (temVideo) ok('vídeo chega e abre', await ate(c, () => document.querySelector('.msg-video')?.videoWidth === 640))
-  const pedido = c.context().waitForEvent('request', (r) => r.url().includes('download='))
-  await c.click('[data-baixar]')
-  const cabecalho = await (await fetch((await pedido).url())).headers.get('content-disposition')
-  ok('baixar salva com o nome original', decodeURIComponent(cabecalho).includes('Relatório final (2).pdf'), cabecalho)
+  const [baixado] = await Promise.all([c.waitForEvent('download'), c.click('[data-baixar]')])
+  ok('baixar devolve o arquivo certo, com o nome original', baixado.suggestedFilename() === 'Relatório final (2).pdf' && fs.readFileSync(await baixado.path()).equals(Buffer.alloc(300000, 65)), baixado.suggestedFilename())
   await escolher(a, [{ name: 'grande.zip', mimeType: 'application/zip', buffer: Buffer.alloc(26 * 1024 * 1024) }])
   ok('arquivo grande demais explica o limite', (await ate(a, () => document.querySelector('#toast')?.textContent.includes('25 MB'))) && !(await a.isVisible('.msg-fila')))
   await foto(c, 'm5-anexos')
@@ -102,14 +134,16 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   ok('tentar de novo envia uma vez só', (await ultima(c, 'sem internet')) && (await c.$$eval('.msg-texto', (l) => l.filter((x) => x.textContent === 'sem internet').length)) === 1)
 
   // conversa comprida, busca e celular
-  const sql = `insert into cv_mensagens (id, de, para, texto) select gen_random_uuid(), case when i % 3 = 0 then x.id else y.id end, case when i % 3 = 0 then y.id else x.id end, 'Mensagem antiga ' || i || case when i = 7 then ' com a palavra Coração' else '' end from generate_series(1, 150) i, cv_perfis x, cv_perfis y where x.usuario = 'theo${s}' and y.usuario = 'bia${s}'`
-  require('child_process').execFileSync('psql', ['-q', 'postgres://postgres:postgres@127.0.0.1:54322/postgres', '-c', sql])
-  ok('150 mensagens de uma vez', await ultima(a, 'Mensagem antiga 150'))
-  const c2 = await pagina('A2', 'http://localhost:4175/cisco/app/', devices['Pixel 7'])
-  await c2.click('.troca button').catch(() => {})
-  await c2.fill('[name=email]', 'theo' + s + '@teste.dev'); await c2.fill('[name=senha]', 'senha-teste'); await c2.click('.bt.cheio'); await c2.waitForSelector('.casa')
+  const sql = (q) => require('child_process').execFileSync('psql', ['-qAt', 'postgres://postgres:postgres@127.0.0.1:54322/postgres', '-c', q], { maxBuffer: 1 << 28 }).toString().trim()
+  for (let k = 1; k <= 75; k++) {
+    const p = k % 3 ? a : c
+    if (k % 25 === 0) { await p.waitForTimeout(400); sql("update cv_mensagens set criada = criada - interval '1 minute'") } // passa por baixo da trava de 30 em 10 s
+    await escrever(p, 'Mensagem antiga ' + k + (k === 7 ? ' com a palavra Coração' : ''))
+    if (p === c || k % 3 === 2) await ultima(p, 'Mensagem antiga ' + k)
+  }
+  ok('75 mensagens seguidas', (await ultima(a, 'Mensagem antiga 75')) && (await ultima(c, 'Mensagem antiga 75')))
   await c2.tap('[data-tela=amigos]'); await c2.tap('.amigo')
-  ok('celular abre a conversa no fim', (await ultima(c2, 'Mensagem antiga 150')) && (await ate(c2, () => { const r = document.querySelector('.msg-rola'); return r.scrollHeight - r.scrollTop - r.clientHeight < 5 })))
+  ok('celular abre a conversa no fim', (await ultima(c2, 'Mensagem antiga 75')) && (await ate(c2, () => { const r = document.querySelector('.msg-rola'); return r.scrollHeight - r.scrollTop - r.clientHeight < 5 })))
   await foto(c2, 'm10-cel')
   for (let i = 0; i < 5; i++) { await c2.evaluate(() => (document.querySelector('.msg-rola').scrollTop = 0)); await c2.waitForTimeout(400) }
   ok('subir carrega as antigas até a primeira', await ate(c2, () => document.querySelector('.msg-texto').textContent.startsWith('Oi!')))
@@ -139,10 +173,50 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   await escrever(c, 'Voltei para o fim')
   ok('escrever volta para o fim', await ultima(c, 'Voltei para o fim'))
 
+  // quem tem o banco inteiro na mão não lê nada
+  const tudo = sql(`select coalesce(string_agg(m::text, ' '), '') from cv_mensagens m`) + sql(`select coalesce(string_agg(name || coalesce(metadata::text, ''), ' '), '') from storage.objects where bucket_id = 'cv-anexos' and owner_id = (select id::text from cv_perfis where usuario = 'theo${s}')`) + sql('select coalesce(string_agg(m::text, chr(32)), chr(32)) from realtime.messages m where m.topic like (select $$%$$ || id || $$%$$ from cv_perfis where usuario = $$theo' + s + '$$)')
+  ok('no banco, nos arquivos e nos avisos não há nada legível', tudo.length > 1e4 && !/Chegou|Coração|antiga|praia|Relat|gravação|application\/pdf|image\/|video\/|reunião/.test(tudo), tudo.match(/.{40}(Chegou|Coração|antiga|praia|Relat|gravação|application\/pdf|image\/|video\/|reunião).{20}/)?.[0])
+
+  // a janela do cadeado
+  await a.click('[data-cadeado]'); await c.click('[data-cadeado]')
+  const [k1, k2] = [await a.textContent('.seguranca .codigo'), await c.textContent('.seguranca .codigo')]
+  ok('código de segurança igual nos dois', k1.replace(/\D/g, '').length === 60 && k1 === k2)
+  await foto(a, 's3-codigo'); await a.click('.seguranca [data-ok]'); await c.click('.seguranca [data-f]')
+  ok('conferido vira escudo', await ate(a, () => document.querySelector('.msg-cadeado.conferido')))
+
+  // aparelho falso posto direto no banco, com assinatura e tudo: ninguém confia
+  const { webcrypto: { subtle } } = require('crypto')
+  const ec = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']); const ds = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign'])
+  const pub = async (k) => Buffer.from(await subtle.exportKey('raw', k.publicKey)).toString('base64')
+  const falso = require('crypto').randomUUID(); const dono = sql(`select id from cv_perfis where usuario = 'bia${s}'`)
+  const [ac, as] = [await pub(ec), await pub(ds)]
+  const sig = Buffer.from(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, ds.privateKey, Buffer.from(['cv1-aval', dono, falso, ac, as].join('|')))).toString('base64')
+  sql(`insert into cv_aparelhos (id, dono, acordo, assina, nome, aval) values ('${falso}', '${dono}', '${ac}', '${as}', 'PC', jsonb_build_object('por', (select id from cv_aparelhos where dono = '${dono}' limit 1), 'sig', '${sig}'))`)
+  ok('aparelho enfiado no banco vira aviso, não confiança', (await ate(a, () => document.querySelector('.msg-cofre')?.textContent.includes('aparelho novo'))) && (await ate(c, () => document.querySelector('.seguranca')?.textContent.includes('aparelho novo'))))
+  await foto(a, 's4-amigo-novo')
+  await escrever(a, 'segredo depois do falso'); await ultima(a, 'segredo depois')
+  ok('e as mensagens não vão para ele', !sql(`select chaves::text from cv_mensagens order by n desc limit 1`).includes(falso))
+  await c.click('[data-nao]')
+  ok('"não fui eu" tira o falso da conta', await ate(a, () => document.querySelector('.msg-cofre').hidden))
+  ok('o escudo continua, porque as chaves são as mesmas', !!(await a.$('.msg-cadeado.conferido')))
+  // mexer no que está guardado
+  const ids = sql(`select id from cv_mensagens where de = '${dono}' order by n desc limit 3`).split('\n')
+  sql(`update cv_mensagens x set cifra = y.cifra, chaves = y.chaves from cv_mensagens y where x.id = '${ids[0]}' and y.id = '${ids[1]}'`)
+  sql(`update cv_mensagens set cifra = overlay(cifra placing (case when substr(cifra, 30, 1) = 'A' then 'B' else 'A' end) from 30 for 1) where id = '${ids[2]}'`)
+  ok('mensagem trocada ou alterada no banco é recusada', await ate(a, () => document.querySelectorAll('.msg-fechada').length === 2 && document.querySelector('.msg-fechada').textContent.includes('alterada')))
+  await foto(a, 's5-alterada'); sql(`delete from cv_mensagens where id in ('${ids[0]}', '${ids[2]}')`)
+  // terceiro aparelho: nada de antes abre
+  const a3 = await pagina('A3', 'http://localhost:4173/', PC); await entrar(a3); await a3.click('.amigo')
+  ok('aparelho novo não abre o que veio antes dele', (await ate(a3, () => document.querySelectorAll('.msg-fechada').length === 1)) && !(await a3.$('.msg-texto')))
+  await foto(a3, 's6-antes'); await a.click('.seguranca [data-nao]')
+  ok('"não fui eu" derruba o aparelho', await ate(a3, () => document.querySelector('[name=senha]')))
+  await a3.close()
+
   // apagar
+  await escrever(c, 'Voltei para o fim'); await ultima(c, 'Voltei para o fim')
   await c.hover('.msg >> nth=-1'); await c.click('.msg >> nth=-1 >> [data-a=apagar]'); await c.click('[data-sim]')
   ok('apagar some dos dois', await ate(a, () => ![...document.querySelectorAll('.msg-texto')].some((x) => x.textContent === 'Voltei para o fim')))
-  ok('não dá para apagar a do outro', !(await a.$('.msg:has-text("Mensagem antiga 149") [data-a=apagar]')))
+  ok('não dá para apagar a do outro', !(await a.$('.msg:has-text("Mensagem antiga 72") [data-a=apagar]')))
 
   // perfil e volta
   await a.click('.msg-quem'); ok('o perfil abre pela conversa', await a.isVisible('.pagina .nos-dois')); await foto(a, 'm15-perfil')
@@ -160,7 +234,9 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   await a.click('#bPapo'); ok('e a conversa volta', (await ate(a, () => document.querySelector('#papo .msg'))) && !(await a.isVisible('#musica')))
   await a.click('#bSair')
   await a.waitForSelector('.msg-topo #ligar'); ok('desligar volta para a conversa', true)
-  ok('nenhum erro no console', !erros.length, erros.slice(0, 8).join('\n'))
+  const daCall = fios.filter((f) => f.includes('sinal') && f.includes('cifra'))
+  ok('o começo da ligação também vai lacrado', daCall.length > 3 && !fios.some((f) => /candidate:|fingerprint|a=ice|v=0/.test(f)), daCall.length)
+  ok('nenhum erro no console', !erros.filter((e) => !/status of 500/.test(e)).length, erros.slice(0, 8).join('\n'))
   await b.close()
   console.log(falhas ? falhas + ' falhas' : 'tudo certo')
   process.exit(falhas ? 1 : 0)

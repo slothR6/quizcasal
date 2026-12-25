@@ -18,6 +18,8 @@ import { abrirSala } from './sala.js'
 import { abrirAjustes } from './ajustes.js'
 import { telaInicio, vocesDois, meuTotal, dia, tempo } from './inicio.js'
 import { abrirLoja } from './loja.js'
+import * as cofre from './cofre.js'
+import { perguntarAparelhos } from './seguranca.js'
 import { abrirConversa, resumir } from './conversa.js'
 import { abrirJogos, mostrarConvite, codigoOk } from './jogos.js'
 import { bip, plim } from './toque.js'
@@ -40,6 +42,7 @@ if (noApp) {
 
 // ------------------------------------------------------------------ tela principal
 async function telaPrincipal(meuId) {
+  if (!(await cofre.abrirCofre(meuId))) return foraDaConta()
   let lista = await nuvem.pessoas(meuId)
   const temaSalvo = await nuvem.lerTema(meuId)
   if (temaSalvo) {
@@ -175,7 +178,30 @@ async function telaPrincipal(meuId) {
     if (podeLigar) $('[data-ligar]', j.el).onclick = () => (j.fechar(), ligar(id))
   }
 
+  // Tiraram este aparelho da conta, pelo outro: apaga tudo daqui
+  async function sairDaqui() {
+    ligacao.encerrar()
+    canal.sair()
+    atalhosGlobais({})
+    foraDaConta()
+  }
+  async function aparelhosMudaram() {
+    await cofre.atualizarCofre().catch(() => {})
+    if (cofre.tiraramDaConta()) return sairDaqui()
+    perguntarAparelhos(meuId, aparelhosMudaram)
+    conversa?.aparelhosMudaram()
+    lerPapos()
+  }
+  // Dá para falar com essa pessoa em segurança? Se não, explica
+  function semChave(id) {
+    if (cofre.faltaAval().length) return 'Falta confirmar este aparelho. Abra uma conversa para ver o número.'
+    if (cofre.aparelhosDe(id).length) return ''
+    return `${nomeDe(id)} precisa abrir a versão nova do Cisco Voice uma vez.`
+  }
+
   function ligar(id) {
+    const falta = semChave(id)
+    if (falta) return toast(falta, 7000)
     if (!ligado) return toast('Sem conexão com o servidor agora. Já estou tentando de novo.')
     ligacao.ligar(id)
   }
@@ -266,9 +292,14 @@ async function telaPrincipal(meuId) {
     conversa = null
   }
   async function lerPapos() {
-    papos = (await nuvem.conversas().catch(() => null)) ?? papos
+    const l = await nuvem.conversas().catch(() => null)
+    if (l) papos = Object.fromEntries(await Promise.all(Object.entries(l).map(async ([id, { m, novas }]) => [id, resumoDe(await cofre.abrirMensagem(m), novas)])))
     pintarLado()
   }
+  const resumoDe = (m, novas) => ({ n: m.n, de: m.de, texto: m.fechada ? 'Mensagem criptografada' : m.texto, tipo: m.anexo?.tipo, criada: m.criada, novas })
+  // Abrir leva um instante: em fila, para as mensagens não trocarem de ordem
+  let abrindo = Promise.resolve()
+  const chegouMensagem = (a) => (abrindo = abrindo.then(async () => mensagem(a.como === 'delete' ? a : { ...a, m: await cofre.abrirMensagem(a.m) })).catch(() => {}))
   function mensagem(aviso) {
     const { como, m } = aviso
     const com = m.de === meuId ? m.para : m.de
@@ -277,7 +308,7 @@ async function telaPrincipal(meuId) {
       const minha = m.de === meuId
       if (papos[com]?.n >= m.n) return
       const vendo = conversa?.com === com && conversa.olhando()
-      papos[com] = { n: m.n, de: m.de, texto: m.texto, tipo: m.anexo?.tipo, criada: m.criada, novas: minha ? 0 : (papos[com]?.novas ?? 0) + 1 }
+      papos[com] = resumoDe(m, minha ? 0 : (papos[com]?.novas ?? 0) + 1)
       if (conversa?.com === com) conversa.receber(aviso) // se a pessoa está olhando, já conta como lida
       if (!minha && !vendo) {
         plim()
@@ -470,7 +501,7 @@ async function telaPrincipal(meuId) {
   // ---- ligação
   const ligacao = criarLigacao({
     eu: meuId,
-    enviar: (m) => canal.enviar(m),
+    enviar: (m) => canal.enviar({ ...m, aparelho: cofre.meuAparelho() }),
     avisar: toast,
     nomeDe,
     corDe: (id) => normalizarVisual(achar(id)?.visual).cor1,
@@ -529,13 +560,13 @@ async function telaPrincipal(meuId) {
       ligado = v
       if (voltou) {
         recarregar()
-        lerPapos()
         conversa?.atualizar()
       }
       else pintarLado()
     },
     async onAmizades(m) {
-      if (m.tipo === 'msg') return mensagem(m)
+      if (m.tipo === 'msg') return chegouMensagem(m)
+      if (m.tipo === 'aparelhos') return aparelhosMudaram()
       if (m.tipo === 'lida') {
         if (papos[m.com]?.novas && papos[m.com].n <= m.ate) {
           papos[m.com].novas = 0
@@ -561,12 +592,24 @@ async function telaPrincipal(meuId) {
       if (m.tipo === 'perfil') return recarregar()
       if (m.tipo === 'jogo' || m.tipo === 'jogo-ok') return conviteDeJogo(m)
       if (m.tipo === 'digitando') return m.de !== meuId && conversa?.com === m.de && conversa.digitando()
+      if ((m.tipo === 'ligar' || m.tipo === 'aceitar') && m.de !== meuId && m.para === meuId && !cofre.confiavel(m.de, m.aparelho)) return ligacaoSemChave(m)
       ligacao.receber(m)
     },
   })
+  // A ligação só começa entre aparelhos confirmados: senão a chave da conexão não teria como ser conferida
+  let avisada = null
+  async function ligacaoSemChave(m) {
+    await cofre.atualizarCofre().catch(() => {})
+    if (cofre.confiavel(m.de, m.aparelho)) return ligacao.receber(m)
+    if (m.tipo === 'aceitar') ligacao.encerrar()
+    if (avisada === m.id) return
+    avisada = m.id
+    toast(m.aparelho ? `${nomeDe(m.de)} está em um aparelho novo. Abra a conversa para confirmar.` : `${nomeDe(m.de)} está ligando, mas precisa atualizar o Cisco Voice.`, 9000)
+  }
 
   async function recarregar() {
     lista = await nuvem.pessoas(meuId).catch(() => lista)
+    await aparelhosMudaram() // pode ter entrado ou saído um aparelho enquanto estava sem internet
     const amigos = com('amigo').map((p) => p.id)
     if (ligacao.atual && !amigos.includes(ligacao.atual.com)) ligacao.encerrar()
     canal.sincronizar(amigos)
@@ -615,11 +658,7 @@ async function telaPrincipal(meuId) {
         pintarCentro()
       },
       async sairDaConta() {
-        ligacao.encerrar()
-        canal.sair()
-        atalhosGlobais({})
-        await nuvem.sairDaConta()
-        location.reload() // começa limpo, sem nada da conta anterior na memória
+        sairDaqui() // recomeça limpo, sem nada da conta anterior na memória
       },
     })
   }
@@ -665,6 +704,14 @@ async function telaPrincipal(meuId) {
   pintarLado()
   pintarCentro()
   lerNumeros()
+  perguntarAparelhos(meuId, aparelhosMudaram)
+  for (const x of lista) if (x.id !== meuId) nuvem.limparAnexosAbertos(meuId, x.id).catch(() => {})
+}
+
+async function foraDaConta() {
+  await cofre.esquecerCofre()
+  await nuvem.sairDaConta().catch(() => {})
+  location.reload()
 }
 
 // ------------------------------------------------------------------ início

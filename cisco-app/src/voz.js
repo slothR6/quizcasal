@@ -1,5 +1,5 @@
 // Mensagem de voz: gravar e tocar.
-import { $, $$, svg } from './util.js'
+import { $, $$, svg, toast } from './util.js'
 
 export const relogio = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`
 const MAX = 300 // 5 minutos
@@ -82,7 +82,8 @@ export function criarGravador(el, { aoSair, aoEnviar }) {
 }
 
 let tocando = null // um de cada vez
-export function criarVoz(el, url, { dur, onda }) {
+// arquivo: função que devolve o endereço do áudio, baixado só quando alguém toca
+export function criarVoz(el, arquivo, { dur, onda }) {
   const total = Number(dur) || 0
   const barras = (Array.isArray(onda) ? onda : []).slice(0, BARRAS).map((h) => `<b style="--h:${Math.min(1, Math.max(0, +h / 100 || 0))}"></b>`).join('')
   el.innerHTML = `<button class="ctl ligado" aria-label="Tocar">${svg('play')}</button><span class="msg-onda" role="slider" tabindex="0" aria-label="Ponto do áudio" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="0">${barras}</span><time>${relogio(total)}</time><button class="msg-vel" aria-label="Velocidade">1x</button>`
@@ -102,7 +103,9 @@ export function criarVoz(el, url, { dur, onda }) {
       play.setAttribute('aria-label', on ? 'Pausar' : 'Tocar')
     }
   }
-  const abrir = () => {
+  const abrir = async () => {
+    if (a) return a
+    const url = await arquivo()
     if (a) return a
     a = new Audio(url)
     a.playbackRate = parseFloat(vel.textContent.replace(',', '.'))
@@ -114,15 +117,20 @@ export function criarVoz(el, url, { dur, onda }) {
     }
     return a
   }
-  play.onclick = () => {
-    abrir()
+  play.onclick = async () => {
+    try {
+      await abrir()
+    } catch (e) {
+      return toast(e.message)
+    }
     if (!a.paused) return a.pause()
     if (tocando !== a) tocando?.pause()
     tocando = a
     a.play().catch(() => {})
   }
   const ir = (t) => {
-    abrir().currentTime = Math.min(total, Math.max(0, t))
+    ponto = Math.min(total, Math.max(0, t))
+    if (a) a.currentTime = ponto
     pintar()
   }
   faixa.onclick = (e) => {

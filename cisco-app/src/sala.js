@@ -89,6 +89,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, aoDesligar, aoCair, aoSu
 
   const call = criarCall({
     canalDaCall,
+    contas: { conta: eu.id, amigo: outro.id },
     eventos: {
       status(s) {
         if (fechada) return
