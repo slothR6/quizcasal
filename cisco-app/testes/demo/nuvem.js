@@ -74,7 +74,7 @@ export const urlAnexo = async () => ''
 export const urlBaixar = async () => ''
 export const par = (x, y) => [x, y].sort().join('-')
 export function conectar(eu, { onOnline, onMsg, onLigado }) {
-  setTimeout(() => { onLigado?.(true); onOnline(new Set(vazio ? [] : ['lua', 'nina'])) }, 50)
+  setTimeout(() => { onLigado?.(true); onOnline(new Set(vazio || location.search.includes('sozinho') ? [] : ['lua', 'nina'])) }, 50)
   return {
     sincronizar() {},
     // quem é chamado na prévia atende sozinho

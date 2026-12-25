@@ -18,7 +18,7 @@ import { telaConta } from './conta.js'
 import { criarLigacao } from './ligacao.js'
 import { abrirSala } from './sala.js'
 import { abrirAjustes } from './ajustes.js'
-import { telaInicio, vocesDois, meuTotal, dia, tempo } from './inicio.js'
+import { telaInicio, telaConversas, vocesDois, meuTotal, dia, tempo } from './inicio.js'
 import { abrirLoja } from './loja.js'
 import * as cofre from './cofre.js'
 import { perguntarAparelhos } from './seguranca.js'
@@ -124,14 +124,14 @@ async function telaPrincipal(meuId) {
     $('.eu').classList.toggle('com-placa', !!minha)
     desenhar($('#minhaPlaca'), minha)
     $$('[data-tela]').forEach((b) => {
-      b.classList.toggle('aqui', (b.dataset.tela === tela || (b.dataset.tela === 'conversas' && tela === 'amigo')) && !sala)
+      b.classList.toggle('aqui', (b.dataset.tela === tela || (b.dataset.tela === 'conversas' && (tela === 'amigo' || tela === 'conversas'))) && !sala)
       b.disabled = !!sala && b.dataset.tela === 'inicio'
     })
     $('.casa').classList.toggle('lista', tela === 'amigos')
     $('[data-tela=amigos]').classList.toggle('tem', !!com('recebido').length || amigos.some(novas))
     sala?.papoNovo(novas(achar(ligacao.atual?.com) ?? {}))
     jogos?.amigos()
-    if (!sala && tela === 'inicio' && $('#centro .inicio')) pintarCentro() // o início mostra presença e mensagens novas
+    if (!sala && ((tela === 'inicio' && $('#centro .inicio')) || tela === 'conversas')) pintarCentro() // o início mostra presença e mensagens novas
   }
   $('#pessoas').onclick = (e) => {
     const b = e.target.closest('button')
@@ -234,6 +234,7 @@ async function telaPrincipal(meuId) {
       el.feito = tela
       return tela === 'loja' ? loja(el) : minigames(el)
     }
+    if (tela === 'conversas' && com('amigo').length) return pintarConversas(el)
     if ((tela === 'inicio' || tela === 'amigos') && com('amigo').length) return pintarInicio(el)
     if (!p) {
       const espera = com('recebido').length ? 'Você tem um pedido de amizade esperando na lista de amigos.' : com('enviado').length ? 'Pedido enviado. Quando a pessoa aceitar, ela aparece aqui para você ligar.' : 'Adicione alguém pelo nome de usuário, ou passe o seu para te adicionarem.'
@@ -347,6 +348,18 @@ async function telaPrincipal(meuId) {
     }
   }
 
+  function pintarConversas(el) {
+    const entrando = !el.feito
+    if (!desenhar(el, telaConversas(eu(), com('amigo'), online, papos, resumir))) return
+    if (entrando) el.firstElementChild.classList.add('sobe')
+    el.feito = 'conversas'
+    el.firstElementChild.onclick = (e) => {
+      const d = e.target.closest('button')?.dataset
+      if (d?.ver) conversar(d.ver)
+      else if (d?.ir === 'adicionar') adicionar()
+    }
+  }
+
   // Trocar o que está no centro. Na ligação o centro é dela: a loja e os jogos abrem por cima.
   function ir(para, item) {
     if (sala) {
@@ -371,11 +384,7 @@ async function telaPrincipal(meuId) {
     if (b.dataset.tela !== 'conversas') return ir(b.dataset.tela)
     // na ligação, Conversas abre o papo ao lado da call
     if (sala) return sala.abrirPapo()
-    // a última conversa, ou alguém online, ou o primeiro da lista
-    const amigos = com('amigo')
-    if (!amigos.length) return adicionar()
-    const recente = amigos.map((p) => p.id).filter((id) => papos[id]).sort((a, b) => new Date(papos[b].criada) - new Date(papos[a].criada))[0]
-    conversar(recente ?? amigos.find((p) => online.has(p.id))?.id ?? amigos[0].id)
+    ir('conversas')
   }
 
   function loja(el, item) {
