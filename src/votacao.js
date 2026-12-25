@@ -2,6 +2,7 @@
 //   1 votar:    os dois marcam ao mesmo tempo e veem o voto do outro na hora
 //   2 combinar: jogo com um voto só vira uma pergunta pra quem não votou, uma por vez
 //   3 jogar:    a lista final, e os dois tocam em Começar
+import { escolhaDeNivel } from './robo.js'
 import { vitrine } from './loja.js'
 import { JOGOS, TIPOS } from './jogos.js'
 
@@ -71,7 +72,7 @@ let vistos = null // votos do outro que já apareceram, pra animar só o que che
 // Em que passo da votação os dois estão. Fica sempre no alto, pra ninguém achar que o jogo já começou.
 const passos = (n) => `<ol class="passos" aria-label="Passo ${n} de 3">${['Votar', 'Combinar', 'Jogar'].map((t, k) => `<li class="${k + 1 === n ? 'agora' : k + 1 < n ? 'foi' : ''}">${t}</li>`).join('')}</ol>`
 
-export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos }) {
+export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos, robo }) {
   const { etapa, comuns, solo, lista, sorteio } = st.votacao
   const E = eu(), O = outro()
   const n = (j) => esc(nome(j))
@@ -93,14 +94,14 @@ export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos }) {
         aria-label="${esc(JOGOS[id].nome)}. ${esc(JOGOS[id].curta)}${del ? ` ${n(O)} votou.` : ''}">
         ${arte(id)}
         <b>${JOGOS[id].nome}</b><small>${JOGOS[id].curta}</small>
-        <span class="votos">${voto(1, id)}${voto(2, id)}</span>
+        ${robo ? '' : `<span class="votos">${voto(1, id)}${voto(2, id)}</span>`}
       </button></li>`
     }
     // quantos votos cada tipo tem, pra ninguém perder o voto do outro numa aba fechada
     const marcas = (l) => [[meus, 'meu'], [dele, 'dele']].map(([v, c]) => { const q = v.filter((t) => l.includes(t)).length; return q ? `<i class="${c}">${q}</i>` : '' }).join('')
     const doTipo = (t) => jogos.filter((id) => t === 'todos' || JOGOS[id].tipo === t)
     const abas = ['todos', ...Object.keys(TIPOS)].map((t) => `<button data-acao="filtrar" data-tipo="${t}" aria-pressed="${filtro === t}"><b>${TIPOS[t]?.nome || 'Todos'}</b><span>${marcas(doTipo(t))}</span></button>`).join('')
-    const grupos = Object.keys(TIPOS).filter((t) => filtro === 'todos' || filtro === t).map((t) => `
+    const grupos = robo ? `<ol class="galeria">${jogos.map(card).join('')}</ol>` : Object.keys(TIPOS).filter((t) => filtro === 'todos' || filtro === t).map((t) => `
       <h2 class="grupo">${TIPOS[t].nome}<small>${TIPOS[t].frase}</small></h2>
       <ol class="galeria ${fechei ? 'fechada' : ''}">${doTipo(t).map(card).join('')}</ol>`).join('')
     const situacao = fechei
@@ -109,18 +110,19 @@ export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos }) {
       : dele.length ? `${n(O)} marcou ${dele.length} ${dele.length === 1 ? 'jogo' : 'jogos'} e ainda está escolhendo.` : `${n(O)} ainda está olhando os jogos.`
     return `
     <section class="tela lobby">
-      ${passos(1)}
-      <h1>${fechei ? `Esperando ${n(O)}` : 'Marque os jogos que você quer'}</h1>
-      <p class="contexto">${fechei ? 'Assim que os dois terminarem, vocês combinam a lista.' : `Pode marcar vários. ${n(O)} está marcando ao mesmo tempo.`}</p>
+      ${robo ? '' : passos(1)}
+      <h1>${robo ? 'O que vamos jogar?' : fechei ? `Esperando ${n(O)}` : 'Marque os jogos que você quer'}</h1>
+      <p class="contexto">${robo ? 'Marque um ou vários. O robô topa tudo.' : fechei ? 'Assim que os dois terminarem, vocês combinam a lista.' : `Pode marcar vários. ${n(O)} está marcando ao mesmo tempo.`}</p>
+      ${robo ? escolhaDeNivel() : ''}
       ${placar}${vitrine}
       <div class="ancora"></div>
-      <div class="abas" role="group" aria-label="Tipo de jogo">${abas}</div>
+      ${robo ? '' : `<div class="abas" role="group" aria-label="Tipo de jogo">${abas}</div>`}
       ${grupos}
       <div class="pe">
-        <p class="situacao">${situacao}</p>
+        ${robo ? '' : `<p class="situacao">${situacao}</p>`}
         ${fechei
           ? '<button class="btn largo fantasma" data-acao="reabrir-voto">Mudar meus votos</button>'
-          : `<button class="btn largo" data-acao="fechar-voto" ${meus.length ? '' : 'disabled'}>${meus.length ? `Terminei: ${meus.length} ${meus.length === 1 ? 'jogo' : 'jogos'}` : 'Marque pelo menos um'}</button>`}
+          : `<button class="btn largo" data-acao="fechar-voto" ${meus.length ? '' : 'disabled'}>${meus.length ? `${robo ? 'Jogar' : 'Terminei'}: ${meus.length} ${meus.length === 1 ? 'jogo' : 'jogos'}` : 'Marque pelo menos um'}</button>`}
       </div>
     </section>`
   }

@@ -1,5 +1,5 @@
 import './style.css'
-import { backend, modoLocal, P_PING } from './backend.js'
+import { backend, modoLocal, ehRobo, P_PING } from './backend.js'
 import { criarChat } from './chat.js'
 import { medir, vigiarTela, celular } from './tela.js'
 import { TERMO } from './conteudo.js'
@@ -12,6 +12,7 @@ import { apurar, telaVotacao, limparVotacao, filtrar } from './votacao.js'
 import { meuVisual, chegouVisual, vestirPagina, limpo, visuais } from './visual.js'
 import { abrirLoja, pintarVitrine, lojaAberta, fecharLoja } from './loja.js'
 import { MODOS, arteModo, telaEntrada } from './entrada.js'
+import { criarRobo, JOGOS_ROBO, mudarNivel } from './robo.js'
 import { criarPresenca } from './presenca.js'
 import { som, musica, controlesDeSom, ligarControles, estadoDoSom } from './som.js'
 
@@ -56,6 +57,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const agora = () => Date.now() + offset
 const comNome = (t, j) => String(t).replaceAll('{o}', nome(j))
 const modo = () => dados?.sala?.perguntas?.modo || 'casal'
+const contraRobo = () => ehRobo(sessao?.codigo)
+const jogosDaSala = () => (contraRobo() ? JOGOS_ROBO : jogosDoModo(modo()))
 const ehTermo = (tipo) => tipo in TERMO // termômetro do ciúme ou da treta
 // o Supabase manda microssegundos; alguns navegadores (Safari antigo) não leem isso
 const lerData = (t) => Date.parse(String(t).replace(/(\.\d{3})\d+/, '$1').replace(' ', 'T'))
@@ -183,7 +186,7 @@ function estado() {
     if (r.passo === P_ESCOLHA) escolhas[r.jogador] = { jogos: (r.valor?.jogos || []).filter((t) => JOGOS[t]), fechado: !!r.valor?.fechado }
     else if (r.passo === P_TOPA) topa[r.jogador] = r.valor || {}
   }
-  const votacao = apurar(escolhas, topa, sessao.codigo, jogosDoModo(modo()))
+  const votacao = apurar(escolhas, topa, sessao.codigo, jogosDaSala())
   const lista = votacao.lista
   for (const r of rows) {
     if (r.passo >= 0) (resp[r.passo] ||= {})[r.jogador] = { ...r.valor, _em: lerData(r.criada_em) }
@@ -260,6 +263,7 @@ async function recarregar() {
   }
 }
 function ligarChat() {
+  if (contraRobo()) return
   if (dados?.sala?.jogador2) chat.ligar(dados.sala.perguntas?.chat || dados.sala.codigo, eu(), nome, modo())
 }
 
@@ -320,6 +324,8 @@ async function conectar(s) {
   novos.limpar()
   presenca.limpar()
   chegouVisual(null)
+  robo.limpar()
+  if (contraRobo()) offset = 0 // aqui o relógio é só o deste aparelho
   naoEsperar = false
   segurarAte = Date.now() + 3000
   limparVotacao()
@@ -333,9 +339,10 @@ async function conectar(s) {
     },
     aoVivo: (m) => { if (sessao?.codigo === s.codigo && m?.j === outro()) presenca.chegou(m.fora) },
     aoCorrida: (m) => { if (sessao?.codigo === s.codigo && m?.j === outro()) { presenca.chegou(); chegouCorrida(m) } },
+    aoTransmitir: robo.ouviu,
     aoTraco: (t) => { if (sessao?.codigo === s.codigo) novos.chegouTraco(t) },
   })
-  if (!modoLocal && !offset) acertarRelogio()
+  if (!modoLocal && !offset && !contraRobo()) acertarRelogio()
   await recarregar()
   if (sessao === s && dados?.sala && estado().saiu[eu()]) gravar(P_SAIU, { saiu: false })
   if (sessao === s) mandarVisual()
@@ -355,7 +362,7 @@ const corDoJogador = (j) => getComputedStyle(document.documentElement).getProper
 function sair() {
   if (dados?.sala) {
     gravar(P_SAIU, { saiu: true })
-    if (dados.sala.jogador2) localStorage.setItem('quiz-casal:ultima', JSON.stringify({ codigo: sessao.codigo, nome: nome(eu()), com: nome(outro()), modo: modo(), em: Date.now() }))
+    if (dados.sala.jogador2 && !contraRobo()) localStorage.setItem('quiz-casal:ultima', JSON.stringify({ codigo: sessao.codigo, nome: nome(eu()), com: nome(outro()), modo: modo(), em: Date.now() }))
   }
   chat.desligar()
   canal?.parar()
@@ -413,6 +420,7 @@ async function irParaNovaSala(codigoNovo) {
       const n1 = dados.sala.jogador1
       const s = await backend.criarSala(n1, {
         modo: modo(),
+        ...(contraRobo() ? { robo: true } : {}),
         chat: dados.sala.perguntas?.chat || dados.sala.codigo,
         noite: noiteCom(st),
         ...proximaSala(st),
@@ -469,11 +477,27 @@ function telaSaiu() {
     </section>`
 }
 
+// ------------------------------------------------------------ contra o robô
+const robo = criarRobo({ gravar: (passo, valor) => gravar(passo, valor, 2), entrega: (m) => chegouCorrida(m), agora: () => agora() })
+// O robô topa tudo que se combina fora do jogo: a lista, começar, pular a explicação, trocar ou repetir
+function roboCombina(st) {
+  const grava = (passo, valor) => { gravar(passo, valor, 2); return true }
+  if (!dados.mapa.has(P_VISUAL + ':2')) return grava(P_VISUAL, robo.visual())
+  if (st.votos[1] && st.votos[1] !== st.votos[2]) return grava(P_RECOMECAR, { quer: true, modo: st.votos[1] })
+  if (st.ev) { if (ehExplicacao(st.f) && st.resp[st.ev.i]?.[1]?.pular && !st.resp[st.ev.i]?.[2]) return grava(st.ev.i, { pular: true }); return false }
+  const meu = st.escolhas[1], dele = st.escolhas[2]
+  if (meu.fechado !== dele.fechado || (meu.fechado && meu.jogos.join() !== dele.jogos.join())) return grava(P_ESCOLHA, { jogos: meu.fechado ? meu.jogos : [], fechado: meu.fechado })
+  // com o robô não tem o que combinar: terminou de escolher, começa
+  if (st.lista.length && !(st.prontos[1] && st.prontos[2])) { gravar(P_PRONTO, { lista: st.lista.join() }, 1); return grava(P_PRONTO, { lista: st.lista.join() }) }
+  return false
+}
+
 // ------------------------------------------------------------ relógio do jogo
 function tique() {
   if (!sessao || !dados?.sala) return
   const st = estado()
   if (st.nova) return irParaNovaSala(st.nova)
+  if (contraRobo() && roboCombina(st)) return
   if (st.votos[1] && st.votos[1] === st.votos[2]) return irParaNovaSala(null)
   const esperando = olharPresenca(st)
   if (st.saiu[outro()]) { faltou = true; return }
@@ -485,6 +509,7 @@ function tique() {
   }
   const f = fases[st.ev.i]
   if (!f) return
+  if (contraRobo()) robo.pensa(f, st.ev, st.resp[st.ev.i] || {}, st.resp[f.ref]?.[2]?.n)
   const passou = (agora() - st.ev.desde) / 1000
   const resta = Math.max(0, f.dur - passou)
 
@@ -682,11 +707,11 @@ function cabecalho(f, st) {
   const cor = (j) => `<span class="pt ${j === eu() ? 'meu' : 'dele'}">${esc(nome(j))} <b>${fmt(pts[j])}</b></span>`
   return `
     <header class="topo">
-      ${marca ? `<p class="onde"><b>${esc(marca)}</b>${f?.n ? `<span>${f.n} de ${f.de}</span>` : ''}</p>` : dados?.sala?.jogador2 ? `<p class="onde da-sala">${arteModo(modo())}<b>Modo ${MODOS[modo()].nome.toLowerCase()}</b></p>` : '<a class="logo" href="#" data-acao="inicio">Quem conhece quem<span class="ponto">.</span></a>'}
-      ${dados?.sala?.jogador2 ? `<div class="acoes-topo"><button data-acao="conversa" class="bt-topo">Conversa<b data-novas ${n ? '' : 'hidden'}>${n}</b></button><button data-acao="menu" class="bt-topo">Menu</button></div>` : ''}
+      ${marca ? `<p class="onde"><b>${esc(marca)}</b>${f?.n ? `<span>${f.n} de ${f.de}</span>` : ''}</p>` : dados?.sala?.jogador2 ? `<p class="onde da-sala">${arteModo(contraRobo() ? 'robo' : modo())}<b>${contraRobo() ? 'Contra o robô' : `Modo ${MODOS[modo()].nome.toLowerCase()}`}</b></p>` : '<a class="logo" href="#" data-acao="inicio">Quem conhece quem<span class="ponto">.</span></a>'}
+      ${dados?.sala?.jogador2 ? `<div class="acoes-topo">${contraRobo() ? '' : `<button data-acao="conversa" class="bt-topo">Conversa<b data-novas ${n ? '' : 'hidden'}>${n}</b></button>`}<button data-acao="menu" class="bt-topo">Menu</button></div>` : ''}
     </header>
     ${comRelogio ? `<div class="relogio ${ehPergunta(f) ? 'pergunta' : ''}" style="--p:1"><i></i><b></b></div>` : ''}
-    ${pts ? `<div class="placar-mini">${cor(1)}${cor(2)}<span class="selo-modo">${MODOS[modo()].nome}</span></div>` : ''}`
+    ${pts ? `<div class="placar-mini">${cor(1)}${cor(2)}<span class="selo-modo">${contraRobo() ? 'Treino' : MODOS[modo()].nome}</span></div>` : ''}`
 }
 
 let passoInicio = new URLSearchParams(location.search).get('sala') ? 'entrar' : ''
@@ -696,7 +721,7 @@ const telaInicio = () => telaEntrada(passoInicio, { esc, ...convite(), apelido: 
 
 // cada modo tem as próprias cores, da entrada até o fim
 function vestir() {
-  const m = sessao ? modo() : MODOS[passoInicio] ? passoInicio : (passoInicio && convite().modoConvite) || 'casal'
+  const m = sessao ? modo() : passoInicio === 'robo' ? 'amigos' : MODOS[passoInicio] ? passoInicio : (passoInicio && convite().modoConvite) || 'casal'
   if (sessao && !dados?.sala) return
   if (document.documentElement.dataset.modo === m) return
   document.documentElement.dataset.modo = m
@@ -724,7 +749,7 @@ function telaSalaSumiu() {
 
 function telaPronto(st) {
   if (dados.sala.perguntas?.proximos?.length) return '<section class="tela"><p class="espera"><span class="pulso"></span> Preparando o próximo</p></section>'
-  return telaVotacao(st, { esc, nome, eu, outro, placar: linhaNoite(noite()), jogos: jogosDoModo(modo()) })
+  return telaVotacao(st, { esc, nome, eu, outro, placar: linhaNoite(noite()), jogos: jogosDaSala(), robo: contraRobo() })
 }
 
 function telaContagem() {
@@ -1210,9 +1235,9 @@ function abrirMenu() {
   const st = estado()
   const jogando = st.ev && fases[st.ev.i]?.tipo !== 'final'
   folha.innerHTML = `
-    <p class="sobretitulo">Sala ${esc(sessao.codigo)} · modo ${modo() === 'amigos' ? 'amigos' : 'casal'}</p>
+    <p class="sobretitulo">${contraRobo() ? 'Contra o robô' : `Sala ${esc(sessao.codigo)} · modo ${modo() === 'amigos' ? 'amigos' : 'casal'}`}</p>
     <button class="btn largo" data-m="voltar">${jogando ? 'Continuar jogando' : 'Voltar'}</button>
-    ${jogando ? `${st.fila.length ? `<button class="btn largo fantasma" data-m="pular">Pular pra ${esc(JOGOS[st.fila[0]].nome)}</button>` : ''}<button class="btn largo fantasma" data-m="encerrar">${st.fila.length ? 'Encerrar e votar de novo' : 'Pular este jogo'}</button><p class="contexto">${esc(nome(outro()))} precisa aceitar.${st.fila.length ? '' : ' Depois vocês votam em outro jogo.'}</p>` : ''}
+    ${jogando ? `${st.fila.length ? `<button class="btn largo fantasma" data-m="pular">Pular pra ${esc(JOGOS[st.fila[0]].nome)}</button>` : ''}<button class="btn largo fantasma" data-m="encerrar">${st.fila.length ? 'Encerrar e votar de novo' : 'Pular este jogo'}</button>${contraRobo() ? '' : `<p class="contexto">${esc(nome(outro()))} precisa aceitar.${st.fila.length ? '' : ' Depois vocês votam em outro jogo.'}</p>`}` : ''}
     <button class="btn largo fantasma" data-m="loja">Loja</button>
     ${controlesDeSom()}
     <button class="link" data-m="sair">Sair da sala</button>`
@@ -1360,7 +1385,7 @@ function votar(quer, modoPedido = 'menu') {
   gravar(P_RECOMECAR, { quer, modo: modoPedido })
   if (!quer) gravar(P_RECOMECAR, { quer: false }, outro())
 }
-const criarSala = (nomeLimpo, m) => backend.criarSala(nomeLimpo, { modo: m === 'amigos' ? 'amigos' : 'casal' })
+const criarSala = (nomeLimpo, m) => backend.criarSala(nomeLimpo, m === 'robo' ? { modo: 'amigos', robo: true } : { modo: m === 'amigos' ? 'amigos' : 'casal' })
 
 app.addEventListener('submit', async (ev) => {
   ev.preventDefault()
@@ -1429,6 +1454,7 @@ app.addEventListener('click', async (ev) => {
   if (acao === 'ir') return irNoInicio(el.dataset.ir)
   if (acao === 'som') return abrirSom()
   if (acao === 'loja') return loja()
+  if (acao === 'nivel') { mudarNivel(el.dataset.nivel); app.querySelectorAll('[data-nivel]').forEach((b) => b.setAttribute('aria-pressed', b === el)); return }
   if (acao === 'filtrar') { filtrar(el.dataset.tipo); desenhar(true); return app.querySelector('.ancora')?.scrollIntoView({ block: 'start' }) }
   if (acao === 'nao-esperar') { naoEsperar = true; return tique() }
   if (acao === 'voltar-sala') {

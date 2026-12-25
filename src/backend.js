@@ -10,6 +10,7 @@ const KEY = env.VITE_SUPABASE_ANON_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || e
 
 export const modoLocal = !URL || !KEY
 
+const ROBO = 'ROBO-' // começo do código das salas contra o robô; um código digitado nunca tem isso
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function gerarCodigo() {
   let c = ''
@@ -136,17 +137,19 @@ function backendSupabase() {
 
 // ---------------------------------------------------------------- Local
 // ?lento=800 atrasa o "banco" em 800 ms, pra ver como o jogo se comporta com internet ruim
-function backendLocal() {
+// `solo`: sala contra o robô. Fica só neste aparelho, sem banco e sem internet; o robô já entra como jogador 2.
+function backendLocal(solo = false) {
   const lento = Number(new URLSearchParams(location.search).get('lento')) || 0
   const demora = () => (lento ? new Promise((ok) => setTimeout(ok, lento)) : null)
   const k = (c) => 'quizlocal:' + c
   const ler = (c) => JSON.parse(localStorage.getItem(k(c)) || 'null')
-  const bc = 'BroadcastChannel' in window ? new BroadcastChannel('quiz-casal-local') : null
+  const bc = !solo && 'BroadcastChannel' in window ? new BroadcastChannel('quiz-casal-local') : null
   const gravar = (c, v) => { localStorage.setItem(k(c), JSON.stringify(v)); bc?.postMessage({ codigo: c }) }
 
   const comTrava = (c, f) => (navigator.locks ? navigator.locks.request(k(c), f) : f())
 
-  function escutar(codigo, aoMudar, eventos) {
+  function escutar(codigo, aoMudar, eventos, aoTransmitir) {
+    if (solo) return { desde: () => 0, parar() {}, transmitir: (evento, dados) => aoTransmitir?.(evento, dados) }
     const f = ({ data }) => { if (data?.codigo === codigo) data.evento ? eventos[data.evento]?.(data.dados) : aoMudar() }
     bc?.addEventListener('message', f)
     const timer = setInterval(aoMudar, 2500)
@@ -158,12 +161,18 @@ function backendLocal() {
     }
   }
 
+  // partidas antigas contra o robô não precisam ocupar espaço
+  function limparVelhas() {
+    for (const c of Object.keys(localStorage)) if (c.startsWith(k(ROBO)) && Date.now() - (JSON.parse(localStorage.getItem(c))?.em || 0) > 3600e3) localStorage.removeItem(c)
+  }
+
   return {
     async criarSala(nome, perguntas) {
       await demora()
       let codigo
-      do codigo = gerarCodigo(); while (ler(codigo))
-      gravar(codigo, { sala: { codigo, jogador1: nome, jogador2: null, perguntas }, respostas: [] })
+      do codigo = (solo ? ROBO : '') + gerarCodigo(); while (ler(codigo))
+      if (solo) limparVelhas()
+      gravar(codigo, { sala: { codigo, jogador1: nome, jogador2: solo ? 'Robô' : null, perguntas }, respostas: [], em: Date.now() })
       return { codigo, jogador: 1 }
     },
     async entrarSala(codigo, nome) {
@@ -199,7 +208,7 @@ function backendLocal() {
         return { ok: true, criada_em }
       })
     },
-    assinar(codigo, { aoMudar, aoLinha, aoTraco, aoVivo, aoCorrida }) { return escutar(codigo, aoMudar, { linha: aoLinha, traco: aoTraco, vivo: aoVivo, corrida: aoCorrida }) },
+    assinar(codigo, { aoMudar, aoLinha, aoTraco, aoVivo, aoCorrida, aoTransmitir }) { return escutar(codigo, aoMudar, { linha: aoLinha, traco: aoTraco, vivo: aoVivo, corrida: aoCorrida }, aoTransmitir) },
     async mensagens(codigo) {
       await demora()
       return (ler(codigo)?.respostas || []).filter((r) => r.passo <= P_CHAT)
@@ -217,4 +226,6 @@ function backendLocal() {
   }
 }
 
-export const backend = modoLocal ? backendLocal() : backendSupabase()
+const banco = modoLocal ? backendLocal() : backendSupabase(), solo = backendLocal(true)
+export const ehRobo = (codigo) => String(codigo || '').startsWith(ROBO)
+export const backend = Object.fromEntries(Object.keys(banco).map((m) => [m, (x, ...resto) => ((m === 'criarSala' ? resto[0]?.robo : ehRobo(x)) ? solo : banco)[m](x, ...resto)]))

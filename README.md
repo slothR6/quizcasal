@@ -14,6 +14,7 @@ Cores: azul é sempre você; o outro é vinho no modo casal (papel creme) e lara
 - `src/aovivo.js`: base dos jogos ao vivo (posição pela transmissão direta, chegada no banco). `src/subida.js` é a Subida e `src/corrida.js` o Kart (desenho em `src/carro.js`). Regras e mapas em `src/subida-mapa.js` e `src/kart-pista.js`.
 - `src/mira.js`: Dardos (só o arremesso) e Arco e flecha (segurar, mirar, soltar), em canvas. Guarda só onde cada tiro caiu; o voo é animado nos dois lados.
 - `src/loja.js`: a loja. `src/visual.js` tem o catálogo (`LOJA`, cada item com `preco`), as escolhas da pessoa e as do outro, que chegam pela sala no passo -7. `src/boneco.js` desenha o personagem.
+- `src/robo.js`: modo contra o robô. A sala fica só no aparelho (código `ROBO-`, `solo` em `src/backend.js`) e o robô é o jogador 2. `JOGOS_ROBO` diz em quais jogos ele entra; `src/robo-pilotos.js` dirige na Subida e no Kart com as mesmas regras da tela.
 - `src/festa.js`: comemoração do resultado final.
 - `src/entrada.js`: tela inicial e os dois modos. `src/presenca.js`: aviso de quem saiu, trocou de app ou ficou sem sinal.
 - `src/votacao.js`: votação, com os jogos separados por tipo (`TIPOS` em `src/jogos.js`). `src/chat.js`: conversa. `src/tela.js`: tamanho da tela, teclado do celular e o layout do computador (`.pc`, e `.largo` quando cabe em duas colunas).

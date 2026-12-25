@@ -75,7 +75,7 @@ function partida(f, a, joga) {
 }
 const maior = (p) => (p[1] === p[2] ? null : p[1] > p[2] ? 1 : 2)
 
-const COL = 7, LIN = 6
+export const COL = 7, LIN = 6
 function ligue(f, a) {
   const g = Array.from({ length: COL }, () => []), pecas = []
   let linha = null
@@ -97,7 +97,7 @@ function ligue(f, a) {
   return { ...t, g, pecas, linha, venceu, pontos: { 1: +(venceu === 1), 2: +(venceu === 2) } }
 }
 
-const CASAS_VELHA = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
+export const CASAS_VELHA = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
 function velha(f, a) {
   const na = { 1: [], 2: [] } // casas de cada um, da mais antiga pra mais nova
   let linha = null
@@ -113,8 +113,8 @@ function velha(f, a) {
 }
 
 // pontinhos: LADO x LADO quadrados. Traços "h" (deitados) vêm primeiro, depois os "v" (em pé).
-const LADO = 4, DEITADOS = LADO * (LADO + 1)
-const tracosDoQuadrado = (q) => { const x = q % LADO, y = Math.floor(q / LADO); return [y * LADO + x, (y + 1) * LADO + x, DEITADOS + y * (LADO + 1) + x, DEITADOS + y * (LADO + 1) + x + 1] }
+export const LADO = 4, DEITADOS = LADO * (LADO + 1)
+export const tracosDoQuadrado = (q) => { const x = q % LADO, y = Math.floor(q / LADO); return [y * LADO + x, (y + 1) * LADO + x, DEITADOS + y * (LADO + 1) + x, DEITADOS + y * (LADO + 1) + x + 1] }
 function pontinhos(f, a) {
   const tracos = {}, donos = {}, pontos = { 1: 0, 2: 0 }
   const t = partida(f, a, (j, k) => {
@@ -144,12 +144,12 @@ function pares(f, a) {
 }
 
 // batalha: cada navio é [x, y, deitado, tamanho]
-const MAR = 7, FROTA = [4, 3, 3, 2]
-const casasDoNavio = ([x, y, d, n]) => Array.from({ length: n }, (_, k) => (y + (d ? 0 : k)) * MAR + x + (d ? k : 0))
-const noMar = (x, y) => x >= 0 && x < MAR && y >= 0 && y < MAR
+export const MAR = 7, FROTA = [4, 3, 3, 2]
+export const casasDoNavio = ([x, y, d, n]) => Array.from({ length: n }, (_, k) => (y + (d ? 0 : k)) * MAR + x + (d ? k : 0))
+export const noMar = (x, y) => x >= 0 && x < MAR && y >= 0 && y < MAR
 // a bomba pega a casa e as quatro vizinhas. O lance dela é guardado como BOMBA + casa.
-const BOMBA = 100
-const cruz = (k) => [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => [(k % MAR) + dx, Math.floor(k / MAR) + dy]).filter(([x, y]) => noMar(x, y)).map(([x, y]) => y * MAR + x)
+export const BOMBA = 100
+export const cruz = (k) => [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => [(k % MAR) + dx, Math.floor(k / MAR) + dy]).filter(([x, y]) => noMar(x, y)).map(([x, y]) => y * MAR + x)
 // cabe se está dentro do mar e não encosta em nenhum outro
 function cabe(frota, n, s) {
   const [x, y, d, t] = s
@@ -204,7 +204,7 @@ function batalha(f, a) {
   })
   return { ...t, frota, tiros, afundados, bombas, pontos, venceu: maior(pontos) }
 }
-const ESTADO = { ligue, velha, pontinhos, pares, batalha, dardos, arco }
+export const ESTADO = { ligue, velha, pontinhos, pares, batalha, dardos, arco }
 
 const saldo = (r) => Math.max(0, (r?.c || 0) - (r?.e || 0))
 const FORCA = 24 // toques de vantagem pra puxar a corda toda

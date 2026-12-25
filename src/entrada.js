@@ -1,5 +1,6 @@
 // Tela inicial: uma decisão por vez. Primeiro com quem se joga (ou se já tem código), depois o apelido.
 import { jogosDoModo } from './jogos.js'
+import { JOGOS_ROBO, escolhaDeNivel } from './robo.js'
 import { vitrine } from './loja.js'
 
 export const MODOS = {
@@ -10,6 +11,7 @@ const ARTE = {
   casal: '<circle cx="24" cy="32" r="17"/><circle cx="40" cy="32" r="17"/><path class="cheio" d="M32 17a17 17 0 0 1 0 30 17 17 0 0 1 0-30z"/>',
   amigos: '<path d="M8 12h30v22H22l-8 8v-8H8z"/><path class="cheio" d="M44 24h12v22h-5v8l-8-8H28v-6h16z"/>',
 }
+ARTE.robo = '<path d="M32 16V8M12 18h40v32H12zM6 28v12M58 28v12"/><circle class="cheio" cx="32" cy="7" r="3"/><circle class="cheio" cx="24" cy="31" r="4"/><circle class="cheio" cx="40" cy="31" r="4"/><path d="M23 42h18"/>'
 export const arteModo = (m) => `<svg class="arte" viewBox="0 0 64 64" aria-hidden="true">${ARTE[m]}</svg>`
 
 // passo: '' | 'casal' | 'amigos' | 'entrar'
@@ -27,6 +29,19 @@ export function telaEntrada(passo, { esc, cod, modoConvite, apelido, ultima, mod
         <button class="btn largo">Criar sala</button>
       </form>
       <p class="contexto depois">Você recebe um código de 4 letras pra mandar pra outra pessoa.</p>
+    </section>`
+
+  if (passo === 'robo') return `
+    <section class="tela inicio">
+      <div class="cartao-modo m-robo">${arteModo('robo')}<div><b>Contra o robô</b><small>${JOGOS_ROBO.length} jogos de disputa pra jogar sem esperar ninguém</small></div></div>
+      <h1>Quão difícil?</h1>
+      ${escolhaDeNivel()}
+      <form data-form="criar">
+        <input type="hidden" name="modo" value="robo">
+        ${campoNome}${erro}
+        <button class="btn largo">Escolher os jogos</button>
+      </form>
+      <p class="contexto depois">Funciona até sem internet depois que a página abriu. Dá pra mudar a dificuldade entre um jogo e outro.</p>
     </section>`
 
   if (passo === 'entrar') return `
@@ -54,6 +69,7 @@ export function telaEntrada(passo, { esc, cod, modoConvite, apelido, ultima, mod
       <h2>Com quem você vai jogar?</h2>
       <div class="cartoes">
         ${Object.keys(MODOS).map((m) => `<button class="cartao-modo m-${m}" data-acao="ir" data-ir="${m}">${arteModo(m)}<div><b>${MODOS[m].nome}</b><small>${MODOS[m].frase}</small></div></button>`).join('')}
+        <button class="cartao-modo m-robo" data-acao="ir" data-ir="robo">${arteModo('robo')}<div><b>Contra o robô</b><small>Treine sem esperar ninguém.</small></div></button>
       </div>
       <button class="btn largo fantasma" data-acao="ir" data-ir="entrar">Já tenho um código</button>
       ${vitrine}

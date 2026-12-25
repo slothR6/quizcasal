@@ -921,3 +921,11 @@ h1 em.meu { color: var(--azul); } h1 em.dele { color: var(--vinho); }
   .loja header, .loja nav { grid-column: 1 / -1; } .palco { margin: 0 0 0 16px; } .leva { grid-row: 4; grid-column: 1; border: 0; } .itens { grid-column: 2; grid-row: 3 / 5; padding-top: 0; }
 }
 @media (min-width: 760px) and (min-height: 521px) { .loja nav { flex-wrap: wrap; } }
+
+/* ---------- contra o robô */
+.m-robo { --fundo: #2d2b3d; }
+.cartoes .m-robo { min-height: 84px; padding-block: 14px; } .cartoes .m-robo b { font-size: 26px; } .deitado .cartoes .m-robo { grid-column: 1 / -1; min-height: 64px; }
+.niveis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 18px; }
+.niveis button { appearance: none; cursor: pointer; min-height: 46px; border: 1px solid var(--linha); background: var(--claro); color: var(--tinta); font: 600 15px/1 var(--sans); }
+.niveis button[aria-pressed=true] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+@media (max-height: 760px) { .largo .cartoes .cartao-modo { min-height: 78px; padding-block: 11px; } .largo .cartoes .cartao-modo b { font-size: 26px; } }
