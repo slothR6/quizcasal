@@ -617,7 +617,7 @@ class Kart extends AoVivo {
     const g = this.g, { W, H, e, p } = this, r = this.relogio, frente = e.d >= this.rival.d, baixo = H < 330
     // posição e volta
     g.textBaseline = 'middle'; g.textAlign = 'left'; pilula(g, 10, 24, 74, baixo ? 34 : 44, 12, frente ? '#f4c542' : 'rgb(20 18 40 / 0.62)'); g.fillStyle = frente ? '#231f20' : '#fff'; g.font = `italic 600 ${baixo ? 24 : 32}px Fraunces, Georgia, serif`; g.fillText(frente ? '1º' : '2º', 26, 24 + (baixo ? 18 : 23))
-    g.textAlign = 'right'; pilula(g, W - 96, 24, 86, 28, 14, 'rgb(20 18 40 / 0.62)'); g.fillStyle = '#fff'; g.font = '600 14px "Instrument Sans", sans-serif'; g.fillText(`Volta ${limita(Math.floor(e.d / p.volta) + 1, 1, VOLTAS)} de ${VOLTAS}`, W - 21, 39)
+    g.textAlign = 'right'; pilula(g, W - 112, 24, 102, 28, 14, 'rgb(20 18 40 / 0.62)'); g.fillStyle = '#fff'; g.font = '600 14px "Instrument Sans", sans-serif'; g.fillText(`Volta ${limita(Math.floor(e.d / p.volta) + 1, 1, VOLTAS)} de ${VOLTAS}`, W - 23, 39)
     // caminho até a chegada, com os dois
     const x0 = 18, w = W - 36, em = (d) => x0 + w * limita(d / p.total, 0, 1); pilula(g, x0, 9, w, 5, 2.5, 'rgb(20 18 40 / 0.45)'); g.fillStyle = 'rgb(255 255 255 / 0.8)'; g.fillRect(x0 + w / 2 - 1, 6, 2, 11)
     disco(g, em(this.rival.d), 11.5, 6, corDele()); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); disco(g, em(e.d), 11.5, 7, AZUL); g.lineWidth = 2; g.stroke()
