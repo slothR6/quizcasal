@@ -2,6 +2,7 @@
 //   1 votar:    os dois marcam ao mesmo tempo e veem o voto do outro na hora
 //   2 combinar: jogo com um voto só vira uma pergunta pra quem não votou, uma por vez
 //   3 jogar:    a lista final, e os dois tocam em Começar
+import { vitrine } from './loja.js'
 import { JOGOS, TIPOS } from './jogos.js'
 
 const DESENHOS = {
@@ -111,7 +112,7 @@ export function telaVotacao(st, { esc, nome, eu, outro, placar, jogos }) {
       ${passos(1)}
       <h1>${fechei ? `Esperando ${n(O)}` : 'Marque os jogos que você quer'}</h1>
       <p class="contexto">${fechei ? 'Assim que os dois terminarem, vocês combinam a lista.' : `Pode marcar vários. ${n(O)} está marcando ao mesmo tempo.`}</p>
-      ${placar}
+      ${placar}${vitrine}
       <div class="ancora"></div>
       <div class="abas" role="group" aria-label="Tipo de jogo">${abas}</div>
       ${grupos}

@@ -11,9 +11,10 @@ Cores: azul é sempre você; o outro é vinho no modo casal (papel creme) e lara
 - `src/jogos.js`: lista de jogos e sorteio. Cada celular lembra o que já saiu e só repete quando acabar o que é novo.
 - `src/main.js`: sala, sincronia, relógio e os jogos mais antigos. `src/novos.js` e `src/mais.js`: os outros jogos.
 - `src/disputa.js`: jogos de disputa. Nas mesas (Quatro em linha, Batalha naval, Pontinhos, Velha, Memória) cada jogador guarda só os próprios lances e a partida é refeita a partir deles; Cor enganosa, Sequência e Cabo de guerra são ao mesmo tempo, com placar ao vivo.
-- `src/corrida.js`: Subida e Kart, ao vivo (posição pela transmissão direta, chegada no banco). Regras e mapas em `src/subida-mapa.js` e `src/kart-pista.js`.
-- `src/mira.js`: Dardos e Arco e flecha, em canvas. Guarda só onde cada tiro caiu; o voo é animado nos dois lados.
-- `src/festa.js`: papel picado do resultado final.
+- `src/aovivo.js`: base dos jogos ao vivo (posição pela transmissão direta, chegada no banco). `src/subida.js` é a Subida e `src/corrida.js` o Kart (desenho em `src/carro.js`). Regras e mapas em `src/subida-mapa.js` e `src/kart-pista.js`.
+- `src/mira.js`: Dardos (só o arremesso) e Arco e flecha (segurar, mirar, soltar), em canvas. Guarda só onde cada tiro caiu; o voo é animado nos dois lados.
+- `src/loja.js`: a loja. `src/visual.js` tem o catálogo (`LOJA`, cada item com `preco`), as escolhas da pessoa e as do outro, que chegam pela sala no passo -7. `src/boneco.js` desenha o personagem.
+- `src/festa.js`: comemoração do resultado final.
 - `src/entrada.js`: tela inicial e os dois modos. `src/presenca.js`: aviso de quem saiu, trocou de app ou ficou sem sinal.
 - `src/votacao.js`: votação, com os jogos separados por tipo (`TIPOS` em `src/jogos.js`). `src/chat.js`: conversa. `src/tela.js`: tamanho da tela, teclado do celular e o layout do computador (`.pc`, e `.largo` quando cabe em duas colunas).
 - `src/som.js`: música, efeitos e os controles de volume. As músicas são próprias, feitas em `ferramentas/compor.js`.

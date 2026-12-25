@@ -9,6 +9,8 @@ import { PAUSA_NO_FIM } from './disputa.js'
 import { chegouCorrida } from './corrida.js'
 import { festejar } from './festa.js'
 import { apurar, telaVotacao, limparVotacao, filtrar } from './votacao.js'
+import { meuVisual, chegouVisual, vestirPagina, limpo, visuais } from './visual.js'
+import { abrirLoja, pintarVitrine, lojaAberta, fecharLoja } from './loja.js'
 import { MODOS, arteModo, telaEntrada } from './entrada.js'
 import { criarPresenca } from './presenca.js'
 import { som, musica, controlesDeSom, ligarControles, estadoDoSom } from './som.js'
@@ -24,6 +26,7 @@ const P_NOVA_SALA = -3 // código da sala nova da revanche
 const P_EVENTO = (k) => -(10 + k) // avanço k do jogo; só um dos dois consegue gravar cada um
 const P_SAIU = -4 // { saiu: true } quando a pessoa sai da sala pelo menu, false quando volta
 const P_ESCOLHA = -5 // voto de cada um: { jogos, fechado }
+const P_VISUAL = -7 // o que cada um escolheu na loja
 const P_TOPA = -6 // desempate: { jogo: true | false } de quem não tinha votado
 
 const app = document.getElementById('app')
@@ -186,6 +189,7 @@ function estado() {
     if (r.passo >= 0) (resp[r.passo] ||= {})[r.jogador] = { ...r.valor, _em: lerData(r.criada_em) }
     else if (r.passo === P_PRONTO) prontos[r.jogador] = lista.length > 0 && r.valor?.lista === lista.join()
     else if (r.passo === P_RECOMECAR) votos[r.jogador] = r.valor?.quer ? r.valor.modo || 'menu' : false
+    else if (r.passo === P_VISUAL) { if (r.jogador === outro()) chegouVisual(r.valor) }
     else if (r.passo === P_SAIU) saiu[r.jogador] = !!r.valor?.saiu
     else if (r.passo === P_NOVA_SALA) nova = r.valor?.codigo
     else if (r.passo <= -10 && r.passo > P_PING) {
@@ -315,6 +319,7 @@ async function conectar(s) {
   anotadas = new Set()
   novos.limpar()
   presenca.limpar()
+  chegouVisual(null)
   naoEsperar = false
   segurarAte = Date.now() + 3000
   limparVotacao()
@@ -333,8 +338,19 @@ async function conectar(s) {
   if (!modoLocal && !offset) acertarRelogio()
   await recarregar()
   if (sessao === s && dados?.sala && estado().saiu[eu()]) gravar(P_SAIU, { saiu: false })
+  if (sessao === s) mandarVisual()
   presenca.avisar()
 }
+
+// o outro aparelho precisa saber o que eu escolhi na loja
+function mandarVisual() {
+  if (!dados?.sala) return
+  const meu = meuVisual(), la = dados.mapa.get(P_VISUAL + ':' + eu())?.valor
+  if (JSON.stringify(limpo(la)) !== JSON.stringify(meu)) gravar(P_VISUAL, meu)
+}
+const loja = () => abrirLoja(() => { mandarVisual(); vitrines() })
+const vitrines = () => pintarVitrine(app, sessao && dados?.sala?.jogador2 ? [1, 2].map((j) => [visuais(eu())[j], corDoJogador(j)]) : [[meuVisual(), corDoJogador()]])
+const corDoJogador = (j) => getComputedStyle(document.documentElement).getPropertyValue(j && j !== eu() ? '--vinho' : '--azul').trim()
 
 function sair() {
   if (dados?.sala) {
@@ -1185,6 +1201,7 @@ semRede.hidden = true
 semRede.textContent = 'Internet instável. Tentando de novo...'
 document.body.append(semRede)
 ligarControles(folha)
+vestirPagina()
 function abrirSom() {
   folha.innerHTML = `<p class="sobretitulo">Som</p>${controlesDeSom()}<button class="btn largo" data-m="voltar">Pronto</button>`
   folha.showModal()
@@ -1196,6 +1213,7 @@ function abrirMenu() {
     <p class="sobretitulo">Sala ${esc(sessao.codigo)} · modo ${modo() === 'amigos' ? 'amigos' : 'casal'}</p>
     <button class="btn largo" data-m="voltar">${jogando ? 'Continuar jogando' : 'Voltar'}</button>
     ${jogando ? `${st.fila.length ? `<button class="btn largo fantasma" data-m="pular">Pular pra ${esc(JOGOS[st.fila[0]].nome)}</button>` : ''}<button class="btn largo fantasma" data-m="encerrar">${st.fila.length ? 'Encerrar e votar de novo' : 'Pular este jogo'}</button><p class="contexto">${esc(nome(outro()))} precisa aceitar.${st.fila.length ? '' : ' Depois vocês votam em outro jogo.'}</p>` : ''}
+    <button class="btn largo fantasma" data-m="loja">Loja</button>
     ${controlesDeSom()}
     <button class="link" data-m="sair">Sair da sala</button>`
   folha.showModal()
@@ -1203,6 +1221,7 @@ function abrirMenu() {
 folha.addEventListener('click', (ev) => {
   const m = ev.target.dataset.m
   if (ev.target === folha || m === 'voltar') return folha.close()
+  if (m === 'loja') { folha.close(); loja() }
   if (m === 'encerrar') { folha.close(); votar(true) }
   if (m === 'pular') { folha.close(); votar(true, 'pular') }
   if (m === 'sair') {
@@ -1222,7 +1241,8 @@ function segurarVolta() { if (sessao && !history.state?.jogo) history.pushState(
 addEventListener('popstate', () => {
   if (!sessao) { passoInicio = history.state?.ir || ''; return desenhar(true) }
   history.pushState({ jogo: 1 }, '', location.href)
-  if (folha.open) folha.close()
+  if (lojaAberta()) fecharLoja()
+  else if (folha.open) folha.close()
   else if (chat.aberto()) chat.abrir(false)
   else abrirMenu()
 })
@@ -1320,6 +1340,7 @@ function desenhar(forcar = false) {
     if (el) el.innerHTML = htmlBarra
   }
   if (f?.tipo === 'termo' && !anotadas.has(st.ev.i)) { anotadas.add(st.ev.i); anotarUsados({ usados: { [fases.jogo.tipo]: [f.s] } }) }
+  vitrines()
   musica(dados?.sala ? modo() : null)
   tique()
 }
@@ -1407,6 +1428,7 @@ app.addEventListener('click', async (ev) => {
   if (acao === 'pronto') return gravar(P_PRONTO, { lista: estado().lista.join() })
   if (acao === 'ir') return irNoInicio(el.dataset.ir)
   if (acao === 'som') return abrirSom()
+  if (acao === 'loja') return loja()
   if (acao === 'filtrar') { filtrar(el.dataset.tipo); desenhar(true); return app.querySelector('.ancora')?.scrollIntoView({ block: 'start' }) }
   if (acao === 'nao-esperar') { naoEsperar = true; return tique() }
   if (acao === 'voltar-sala') {

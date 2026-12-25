@@ -8,7 +8,7 @@ export const JOGOS = {
   kart: { tipo: 'disputa', nome: 'Kart', curta: 'Corrida ao vivo com curva fechada, sorteio e armadilha.' },
   subida: { tipo: 'disputa', nome: 'Subida', curta: 'Pule pelos obstáculos e chegue primeiro no topo.' },
   dardos: { tipo: 'disputa', nome: 'Dardos', curta: 'Arremesse e some mais pontos. A mosca vale 50.' },
-  arco: { tipo: 'disputa', nome: 'Arco e flecha', curta: 'Puxe a corda, acerte a força e solte antes de tremer.' },
+  arco: { tipo: 'disputa', nome: 'Arco e flecha', curta: 'Segure a mira firme, conte com o vento e solte.' },
   linha: { tipo: 'disputa', nome: 'Quatro em linha', curta: 'Junte quatro peças antes do outro.' },
   batalha: { tipo: 'disputa', nome: 'Batalha naval', curta: 'Esconda seus navios e afunde os do outro.' },
   pontinhos: { tipo: 'disputa', nome: 'Pontinhos', curta: 'Ligue os pontos e feche mais quadrados.' },

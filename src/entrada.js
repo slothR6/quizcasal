@@ -1,5 +1,6 @@
 // Tela inicial: uma decisão por vez. Primeiro com quem se joga (ou se já tem código), depois o apelido.
 import { jogosDoModo } from './jogos.js'
+import { vitrine } from './loja.js'
 
 export const MODOS = {
   casal: { nome: 'Casal', com: 'em casal', frase: 'Memórias, manias e um pouco de ciúme.' },
@@ -55,6 +56,7 @@ export function telaEntrada(passo, { esc, cod, modoConvite, apelido, ultima, mod
         ${Object.keys(MODOS).map((m) => `<button class="cartao-modo m-${m}" data-acao="ir" data-ir="${m}">${arteModo(m)}<div><b>${MODOS[m].nome}</b><small>${MODOS[m].frase}</small></div></button>`).join('')}
       </div>
       <button class="btn largo fantasma" data-acao="ir" data-ir="entrar">Já tenho um código</button>
+      ${vitrine}
       ${erro}
       </div>
     </section>`

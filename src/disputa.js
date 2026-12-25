@@ -5,9 +5,10 @@
 // A tela é montada uma vez e depois só atualizada (`pintar`), pra queda, virada e explosão animarem de verdade.
 import { som, nota } from './som.js'
 import { corrida, placarCorrida } from './corrida.js'
+import { visuais, item, marcaSvg } from './visual.js'
 import { dardos, arco, cena, POR_VEZ, VISITAS, FLECHAS } from './mira.js'
 
-export const TEMPO_DISPUTA = { ligue: 240, arma: 60, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13, dardos: 330, arco: 330, subida: 154, kart: 144 }
+export const TEMPO_DISPUTA = { ligue: 240, arma: 60, batalha: 420, pontinhos: 360, velha: 100, pares: 300, cores: 30, genius: 75, puxa: 13, dardos: 330, arco: 330, subida: 215, kart: 144 }
 export const REGRAS_DISPUTA = {
   linha: ['Na sua vez, toque numa coluna pra soltar uma peça.', 'Ganha quem juntar quatro seguidas: deitadas, em pé ou na diagonal.', 'São três partidas.'],
   batalha: ['Esconda os seus quatro navios.', 'Na sua vez, atire no mar do outro. Acertou, atira de novo.', 'Cada um tem uma bomba, que pega cinco casas de uma vez.', 'Ganha quem afundar mais navios.'],
@@ -16,9 +17,9 @@ export const REGRAS_DISPUTA = {
   pares: ['Na sua vez, vire duas cartas.', 'Se forem iguais, o par é seu e você joga de novo.', 'Ganha quem achar mais pares.'],
   cores: ['Aparece o nome de uma cor pintado com outra tinta.', 'Primeira rodada: toque na cor da tinta. Segunda: toque na cor que está escrita.', 'Acerto vale 1, erro tira 1. São 30 segundos.'],
   genius: ['As cores piscam numa ordem. Repita igual.', 'A cada acerto entra mais uma. Errou, acabou pra você.', 'Vale 1 ponto por ordem completa.'],
-  dardos: ['Segure e arraste pra levar a mira até onde quiser. A mão balança, então espere a hora certa.', 'Sem soltar, jogue com um movimento rápido e reto pra cima. O dardo vai pra onde a mira estava.', 'Fraco demais cai antes, forte demais sobe e torto abre pro lado.', 'O anel de fora vale o dobro, o do meio vale o triplo e a mosca vale 50. São três vezes de três dardos.'],
-  arco: ['Segure na tela e arraste pra baixo pra puxar a corda. Quanto mais puxar, mais força.', 'Levar o dedo pra um lado manda a flecha pro outro, como num estilingue.', 'Não demore: o braço cansa e tudo começa a tremer. E o vento empurra a flecha.', 'São cinco flechas, de 10 até 32 metros. Quanto mais longe, mais força precisa.'],
-  subida: ['Cada toque é um pulo. Vá subindo e passe por cada obstáculo na hora certa.', 'Bateu, volta pro último checkpoint. A bandeira verde mostra qual é.', 'A gota joga tinta na tela do outro. O escudo aguenta uma batida.', 'São três torres, cada uma mais difícil. Quem chegar primeiro no topo ganha.'],
+  dardos: ['Segure o dardo e jogue com um movimento rápido pra cima, como se fosse de verdade.', 'A força decide a altura e a direção decide o lado. A régua mostra a força dos seus últimos dardos.', 'O anel de fora vale o dobro, o do meio vale o triplo, e a mosca vale 50.', 'São três vezes de três dardos. Ganha quem somar mais.'],
+  arco: ['Segure pra abrir a mira e arraste até o alvo. Solte pra atirar.', 'A mão firma no começo e cansa depois. Quando o anel enche, a flecha sai sozinha.', 'O vento empurra a flecha: mire um pouco pro lado contrário.', 'São cinco flechas, e o alvo fica cada vez mais longe.'],
+  subida: ['Cada toque é um pulo. Seu personagem sobe dentro de uma bolha colorida.', 'A bolha atravessa tudo que for da cor dela e estoura no resto. A estrela troca a cor.', 'Cuidado com as armadilhas de cara brava: nessas, só passando na hora certa.', 'Estourou, volta pra última bandeira. São três torres, e ganha quem chegar primeiro no topo.'],
   kart: ['O kart acelera sozinho. Segure o lado esquerdo ou direito pra virar; os dois juntos freiam.', 'Curva com placa vermelha é fechada: freie ou entre por dentro, senão você vai parar no muro.', 'Segure a curva até sair faísca e solte: a derrapagem vira turbo.', 'A caixa amarela é sorteio, e pode dar azar. A vermelha é sempre armadilha.'],
   puxa: ['Espere o "Já!" e toque no botão o mais rápido que puder.', 'A corda anda pro lado de quem toca mais.', 'São três puxadas.'],
 }
@@ -245,7 +246,7 @@ const CONVES = {
   2: `${ponte(44, 48)}${torre(118)}`,
 }
 const casco = (n) => { const L = n * 100; return `M10 36Q12 20 32 20H${L - 84}Q${L - 30} 22 ${L - 6} 50Q${L - 30} 78 ${L - 84} 80H32Q12 80 10 64Z` }
-const desenhoNavio = (n, d) => { const L = n * 100; return `<svg viewBox="0 0 ${d ? L : 100} ${d ? 100 : L}"><g${d ? '' : ' transform="translate(100 0) rotate(90)"'}><path class="casco" d="${casco(n)}"/><path class="conves" d="M22 40Q24 30 38 30H${L - 86}Q${L - 48} 33 ${L - 28} 50Q${L - 48} 67 ${L - 86} 70H38Q24 70 22 60Z"/>${CONVES[n]}</g></svg>` }
+export const desenhoNavio = (n, d) => { const L = n * 100; return `<svg viewBox="0 0 ${d ? L : 100} ${d ? 100 : L}"><g${d ? '' : ' transform="translate(100 0) rotate(90)"'}><path class="casco" d="${casco(n)}"/><path class="conves" d="M22 40Q24 30 38 30H${L - 86}Q${L - 48} 33 ${L - 28} 50Q${L - 48} 67 ${L - 86} 70H38Q24 70 22 60Z"/>${CONVES[n]}</g></svg>` }
 const TINTAS = [['vermelho', '#c0392b'], ['azul', '#2f6fb0'], ['verde', '#2f8f5b'], ['amarelo', '#d99a1c']]
 const calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -285,6 +286,8 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
       t.pecas.slice(caixa.children.length).forEach((p) => {
         const i = document.createElement('i')
         i.className = classe(p.j)
+        const marca = item('marca', visuais(eu())[p.j]).id
+        if (marca !== 'auto') i.innerHTML = `<svg viewBox="0 0 100 100">${marcaSvg(marca)}</svg>`
         i.style.cssText = `left:${(p.c / COL) * 100}%;bottom:${(p.y / LIN) * 100}%`
         caixa.append(i)
         if (!viu || calmo()) return
@@ -313,7 +316,8 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
         const j = t.na[1].includes(k) ? 1 : t.na[2].includes(k) ? 2 : 0
         if (b.dataset.j !== String(j)) {
           b.dataset.j = j
-          b.innerHTML = !j ? '' : `<svg viewBox="0 0 100 100" class="${classe(j)} ${viu ? 'nova' : ''}">${j === 1 ? '<path d="M24 24L76 76"/><path d="M76 24L24 76"/>' : '<circle cx="50" cy="50" r="28"/>'}</svg>`
+          const q = j && item('marca', visuais(eu())[j]).id
+          b.innerHTML = !j ? '' : `<svg viewBox="0 0 100 100" class="${classe(j)} ${viu ? 'nova' : ''}">${q && q !== 'auto' ? marcaSvg(q) : j === 1 ? '<path d="M24 24L76 76"/><path d="M76 24L24 76"/>' : '<circle cx="50" cy="50" r="28"/>'}</svg>`
           if (j && viu) som('peca')
         }
         // a próxima a sumir de quem está com três na mesa
@@ -358,7 +362,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
     },
   }
   let lancar = () => false // o arremesso da vez; atualizarMesa deixa pronto
-  for (const tipo of PONTARIA) pintar[tipo] = (el, t, viu, agora, f) => cena(el, tipo).recebe(f, t, viu, { eu: eu(), jogar: (p) => lancar(p) })
+  for (const tipo of PONTARIA) pintar[tipo] = (el, t, viu, agora, f) => cena(el, tipo).recebe(f, t, viu, { eu: eu(), visuais: visuais(eu()), jogar: (p) => lancar(p) })
   // placar com cada arremesso: dardos somados por vez, flechas uma a uma
   function placarPontaria(f, t) {
     const casas = f.tipo === 'dardos' ? VISITAS : FLECHAS, junta = f.tipo === 'dardos' ? POR_VEZ : 1
@@ -430,7 +434,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
   const instrucao = {
     ligue: () => 'Toque numa coluna', velha: (t) => (t.na[eu()].length === 3 ? 'Ponha uma, a clarinha sai' : 'Escolha uma casa'), pontinhos: () => 'Ligue dois pontos',
     pares: (t) => (t.primeira === null ? 'Vire uma carta' : 'Agora ache o par'), batalha: () => 'Escolha onde atirar',
-    dardos: () => 'Mire e jogue pra cima', arco: () => 'Puxe pra baixo e solte',
+    dardos: () => 'Jogue o dardo pra cima', arco: () => 'Segure, mire e solte',
   }
   const COM_PLACAR = { pontinhos: 'quadrados', pares: 'pares', batalha: 'navios' }
   const placarMesa = (f, t) => (COM_PLACAR[f.tipo] ? `<p class="placar-mesa"><span class="meu">Você <b>${t.pontos[eu()]}</b></span><small>${COM_PLACAR[f.tipo]}</small><span class="dele"><b>${t.pontos[outro()]}</b> ${O()}</span></p>` : `<p class="legenda"><span><i class="meu"></i>Você</span><span><i class="dele"></i>${O()}</span></p>`)
@@ -664,7 +668,7 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, fa
       if (ESTADO[f.tipo]) return atualizarMesa(f, i, st)
       if (CORRIDAS.includes(f.tipo)) {
         const el = app.querySelector('[data-corrida]')
-        if (el) corrida(el, f.tipo).recebe(f, i, a, { eu: eu(), outro: outro(), nomes: [nome(eu()), nome(outro())], passou: f.dur - resta, parado: !!document.querySelector('#presenca .link'), enviar: (m) => transmitir('corrida', m), gravar: (v) => gravar(i, v) })
+        if (el) corrida(el, f.tipo).recebe(f, i, a, { eu: eu(), outro: outro(), nomes: [nome(eu()), nome(outro())], visuais: visuais(eu()), passou: f.dur - resta, parado: !!document.querySelector('#presenca .link'), enviar: (m) => transmitir('corrida', m), gravar: (v) => gravar(i, v) })
         return
       }
       if (!e) return

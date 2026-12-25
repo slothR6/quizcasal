@@ -1,10 +1,13 @@
-// Papel picado no fim da partida, nas cores de quem ganhou.
+// Comemoração no fim da partida, nas cores de quem ganhou e com o que a pessoa escolheu na loja.
+import { item, visuais, forma, FORMA_DA_FESTA } from './visual.js'
+
 export function festejar(venceu, eu) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
   document.querySelector('.festa')?.remove()
   const cv = document.createElement('canvas'), css = getComputedStyle(document.documentElement)
   const cor = (v) => css.getPropertyValue(v).trim()
   const cores = venceu === eu ? [cor('--azul'), '#7fa6c9', '#d99a1c'] : venceu ? [cor('--vinho'), '#d99a1c', cor('--linha')] : [cor('--azul'), cor('--vinho'), '#d99a1c']
+  const q = FORMA_DA_FESTA[item('festa', visuais(eu)[venceu || eu]).id]
   cv.className = 'festa'
   const W = (cv.width = innerWidth), H = (cv.height = innerHeight), g = cv.getContext('2d')
   document.body.append(cv)
@@ -23,6 +26,7 @@ export function festejar(venceu, eu) {
     for (const p of ps) {
       p.vy += 0.0011 * d; p.vx *= 0.995; p.vy = Math.min(p.vy, 0.32)
       p.x += p.vx * d; p.y += p.vy * d; p.a += p.va * d
+      if (q) { forma(g, q, p.x, p.y, p.l * 2.6, p.c, p.a); continue }
       g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(1, Math.cos(idade * 0.008 + p.f)); g.fillStyle = p.c; g.fillRect(-p.l / 2, -p.l / 3, p.l, p.l / 1.5); g.restore()
     }
     idade < 3200 && cv.isConnected ? requestAnimationFrame(quadro) : cv.remove()
