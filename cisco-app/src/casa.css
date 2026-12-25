@@ -263,13 +263,20 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
 .sala:not(.com-tela):has(.rapida:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto; }
 .sala:not(.com-tela):has(.mini-musica:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto auto; }
 /* a caixinha da lupa: busca, resultados e fila, em cima do player */
-.musica.tocando.flutua { position: absolute; grid-area: auto !important; z-index: 4; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) !important; max-height: min(420px, 55vh); border: 1px solid var(--linha); box-shadow: var(--luz), 0 24px 60px -20px #000d; animation: subir 0.3s var(--suave); }
+.musica.tocando.flutua { position: absolute; grid-area: auto !important; z-index: 4; grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr) !important; max-height: min(420px, 55vh); border: 1px solid var(--linha); box-shadow: var(--luz), 0 24px 60px -20px #000d; animation: subir 0.3s var(--suave); }
 .musica.tocando.flutua > * { grid-column: 1 !important; }
 .musica.tocando.flutua header { grid-row: 1 !important; padding: 6px 6px 2px 14px; }
 .musica.tocando.flutua header h2 { font-size: 0.95em; }
-.musica.tocando.flutua #mForm { grid-row: 2 !important; padding: 4px 10px 6px; }
-.musica.tocando.flutua .m-rola { grid-row: 3 !important; min-height: 0; }
-.musica.tocando.flutua :is(.m-vazio, .m-agora) { display: none !important; }
+.musica.tocando.flutua #mForm { grid-row: 3 !important; padding: 4px 10px 6px; }
+.musica.tocando.flutua .m-rola { grid-row: 4 !important; min-height: 0; }
+.musica.tocando.flutua .m-vazio { display: none !important; }
+/* na caixinha, só a barra de tempo e o volume da música (o resto já está no player) */
+.musica.tocando.flutua .m-agora:not([hidden]) { display: grid !important; grid-row: 2 !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 2px 14px 4px; }
+.musica.tocando.flutua .m-agora > :is(.m-capa, b, span) { display: none; }
+.musica.tocando.flutua .m-agora > .m-linha { grid-column: 1; }
+.musica.tocando.flutua .m-agora > .m-botoes { grid-column: 2; display: contents; }
+.musica.tocando.flutua .m-botoes > .ctl { display: none; }
+.musica.tocando.flutua .m-botoes .vol input { width: 80px !important; }
 /* a busca e a fila abrem pela lupa; o que está tocando fica só no playerzinho */
 .musica .m-agora { display: none !important; }
 .musica.tocando #mForm { padding-top: 4px; }
