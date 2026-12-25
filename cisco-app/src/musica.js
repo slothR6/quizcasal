@@ -37,6 +37,12 @@ const tempo = (s) => {
   const h = Math.floor(s / 3600)
   return `${h ? h + ':' : ''}${String(Math.floor(s / 60) % 60).padStart(h ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}`
 }
+// As últimas músicas que tocaram aqui, para pôr de novo sem procurar
+const RECENTES = 12
+const lembrar = (x) => gravar('musicasRecentes', [{ id: x.id, titulo: x.titulo, canal: x.canal, dur: x.dur }, ...recentes().filter((r) => r.id !== x.id)].slice(0, RECENTES))
+const recentes = () => itens(ler('musicasRecentes', [])).map(({ id, titulo, canal, dur }) => ({ id, titulo, canal, dur }))
+// Link de música do Spotify: a música é procurada pelo nome no YouTube
+export const linkSpotify = (t) => t.match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|album|playlist|artist|episode)\/([A-Za-z0-9]{22})/)
 const capa = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`
 // O que chega do outro PC passa por aqui antes de ir para a tela
 const item = (x) =>
@@ -66,9 +72,9 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
   el.innerHTML = `
     <header><h2>${svg('nota')}Música</h2><span class="de-quem" id="mQuem"></span><button class="ctl" id="mFim"></button></header>
     <div class="m-tocador" id="mTocador"></div>
-    <div class="m-vazio" id="mVazio">${logo}<b>Escolham a primeira música</b><p>Ela toca para você e ${esc(nomeOutro)}, no mesmo ponto.</p></div>
+    <div class="m-vazio" id="mVazio">${logo}<b>Escolham a primeira música</b><p>Procure pelo nome. Também dá para colar link do YouTube ou do Spotify. Ela toca para você e ${esc(nomeOutro)}, no mesmo ponto.</p></div>
     <div class="m-agora" id="mAgora">
-      <b id="mTitulo"></b><span id="mCanal"></span>
+      <img class="m-capa" id="mCapa" alt=""><b id="mTitulo"></b><span id="mCanal"></span>
       <div class="m-linha"><time id="mPos"></time><input type="range" id="mBarra" min="0" max="1" step="1" value="0" aria-label="Ponto da música"><time id="mDur"></time></div>
       <div class="m-botoes">
         <button class="ctl" id="mVoltar" title="Voltar" aria-label="Voltar">${svg('voltar')}</button>
@@ -77,7 +83,7 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
         <label class="vol" title="Volume da música só para você">${svg('som')}<input type="range" id="mVol" min="0" max="1" step="0.01" value="${volume}" aria-label="Volume da música só para você"></label>
       </div>
     </div>
-    <form id="mForm"><input id="mBusca" autocomplete="off" placeholder="Buscar ou colar link do YouTube" aria-label="Buscar ou colar link do YouTube" maxlength="300"><button class="ctl" aria-label="Procurar" title="Procurar">${svg('lupa')}</button></form>
+    <form id="mForm"><input id="mBusca" autocomplete="off" placeholder="Nome da música ou artista, ou um link" aria-label="Procurar música pelo nome, ou colar link do YouTube ou do Spotify" maxlength="300"><button class="ctl" aria-label="Procurar" title="Procurar">${svg('lupa')}</button></form>
     <div class="m-rola"><div id="mLista"></div>
     <label class="chave m-livre" id="mLivre"><input type="checkbox"><span>Deixar ${esc(nomeOutro)} pausar e trocar a música</span></label></div>`
 
@@ -135,7 +141,7 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
       quadro = document.createElement('iframe')
       quadro.allow = 'autoplay; encrypted-media'
       quadro.referrerPolicy = 'strict-origin-when-cross-origin'
-      quadro.title = 'Vídeo da música'
+      quadro.title = 'Tocador da música'
       quadro.src = SITE + '/cisco/tocador.html'
       $('#mTocador', el).append(quadro)
       ouvirTocador.oi = setInterval(() => mandar({ cmd: 'oi' }), 400)
@@ -145,6 +151,7 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     if (carregado !== m.atual.n) {
       carregado = m.atual.n
       tocadas++
+      lembrar(m.atual)
       ajustado = Date.now()
       local = { s: -1, pos: 0, dur: 0 }
       mandar({ cmd: 'carregar', id: m.atual.id, pos: dono() ? m.pos : alvo(), tocar: m.tocando })
@@ -330,7 +337,9 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
       return
     }
     const f = m?.fila ?? []
-    if (!m) return void (caixa.innerHTML = '')
+    const rec = recentes().filter((x) => x.id !== m?.atual?.id).slice(0, 8)
+    const deNovo = rec.length && !f.length ? `<div class="m-cab"><b>Tocaram por aqui</b></div>${rec.map((x) => `<button class="m-item" data-rec="${esc(x.id)}"><img src="${capa(x.id)}" alt="" loading="lazy"><span><b>${esc(x.titulo)}</b><small>${esc(x.canal)}</small></span>${svg('mais2')}</button>`).join('')}` : ''
+    if (!m) return void (caixa.innerHTML = deNovo)
     caixa.innerHTML = `<div class="m-cab"><b>Na fila</b><span>${f.length || ''}</span></div>${
       f
         .map((x) => {
@@ -339,15 +348,15 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
             posso() || meu ? `<button class="ctl m-tira" title="Tirar da fila" aria-label="Tirar da fila">${svg('fechar')}</button>` : ''
           }</div>`
         })
-        .join('') || '<p class="m-aviso">Vazia. Os dois podem colocar músicas aqui.</p>'
-    }`
+        .join('') || '<p class="m-aviso">Vazia. Procure pelo nome ou cole um link do YouTube ou do Spotify.</p>'
+    }${deNovo}`
   }
   function pintar() {
     if (fechada) return
     const toca = !!m?.atual
     el.hidden = !aberta
     el.classList.toggle('tocando', toca && !saiu)
-    $('#mVazio', el).hidden = toca || !!resultados || procurando || !!m?.fila.length
+    $('#mVazio', el).hidden = toca || !!resultados || procurando || !!m?.fila.length || !!recentes().length
     $('#mTocador', el).hidden = !toca || saiu
     $('#mAgora', el).hidden = !toca
     $('#mQuem', el).textContent = papel === 'dono' ? 'Você controla' : papel === 'ouvinte' ? (m.livre ? 'Os dois controlam' : `${nomeOutro} controla`) : ''
@@ -360,6 +369,7 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
       $('#mTitulo', el).textContent = m.atual.titulo
       $('#mTitulo', el).title = m.atual.titulo
       $('#mCanal', el).textContent = m.atual.canal
+      if (!$('#mCapa', el).src.includes(m.atual.id)) $('#mCapa', el).src = capa(m.atual.id)
       const b = $('#mTocar', el)
       b.innerHTML = svg(m.tocando ? 'pausa' : 'play')
       b.title = m.tocando ? 'Pausar para os dois' : 'Tocar para os dois'
@@ -374,11 +384,13 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
 
   async function procurar(texto) {
     const link = lerLink(texto)
-    if (!link && /^(https?:\/\/|www\.)/i.test(texto)) return toast('Por enquanto só links do YouTube. Se a música for do Spotify, procure pelo nome dela.', 7000)
+    const sp = !link && linkSpotify(texto)
+    if (sp && sp[1] !== 'track') return toast('Do Spotify, cole o link de uma música (Compartilhar, Copiar link da música). Álbum e playlist ainda não.', 8000)
+    if (!link && !sp && /^(https?:\/\/|www\.)/i.test(texto)) return toast('Cole um link do YouTube ou de uma música do Spotify, ou procure pelo nome.', 7000)
     if (!outroTem()) return toast(`${nomeOutro} precisa atualizar o Cisco Voice para ouvir junto.`, 7000)
     procurando = true
     pintar()
-    const r = await fetch(SITE + '/api/musica?' + new URLSearchParams(link ? (link.lista ? { lista: link.lista } : { v: link.video }) : { q: texto }))
+    const r = await fetch(SITE + '/api/musica?' + new URLSearchParams(sp ? { spotify: sp[2] } : link ? (link.lista ? { lista: link.lista } : { v: link.video }) : { q: texto }))
       .then((x) => x.json())
       .catch(() => ({ erro: 'fora' }))
     if (fechada) return
@@ -388,6 +400,14 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
       return toast(ERROS[r.erro] ?? ERROS.fora, 8000)
     }
     $('#mBusca', el).value = ''
+    if (sp) {
+      // a primeira é a mais parecida; as outras ficam à mão se não for essa
+      const achadas = itens(r.itens)
+      if (!achadas.length) return pintar(), toast('Não achei essa música do Spotify no YouTube. Tente pelo nome.', 7000)
+      resultados = achadas.slice(1)
+      pintar()
+      return adicionar([achadas[0]])
+    }
     if (!link) {
       resultados = itens(r.itens)
       return pintar()
@@ -423,6 +443,15 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
       novo.classList.add('foi')
       const x = resultados[novo.dataset.novo]
       if (!papel) resultados = null
+      return adicionar([x])
+    }
+    const rec = e.target.closest('[data-rec]')
+    if (rec) {
+      if (rec.classList.contains('foi')) return
+      if (!outroTem()) return toast(`${nomeOutro} precisa atualizar o Cisco Voice para ouvir junto.`, 7000)
+      const x = recentes().find((r) => r.id === rec.dataset.rec)
+      if (!x) return
+      rec.classList.add('foi')
       return adicionar([x])
     }
     const n = e.target.closest('[data-n]')?.dataset.n

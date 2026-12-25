@@ -2,6 +2,7 @@
 //   ?q=texto    busca (precisa de YOUTUBE_KEY nas variáveis da Vercel; 100 buscas novas por dia na cota grátis)
 //   ?v=ID       dados de um vídeo      (sem chave)
 //   ?lista=ID   itens de uma playlist  (até 50 com a chave, os 15 primeiros sem ela)
+//   ?spotify=ID uma música do Spotify: lê nome e artista na página pública dela e procura no YouTube (gasta uma busca)
 // A Vercel guarda as respostas, então repetir uma busca não gasta cota.
 const API = 'https://www.googleapis.com/youtube/v3/'
 const ORIGENS = /^(https?:\/\/tauri\.localhost|http:\/\/localhost(:\d+)?)$/
@@ -56,6 +57,21 @@ async function lista(id) {
   })
 }
 
+// "Nome - song and lyrics by Artista | Spotify" ou, se a página mudar, o título do oEmbed
+async function spotify(id) {
+  const url = 'https://open.spotify.com/track/' + id
+  let nome = ''
+  try {
+    const html = await (await pegar(url)).text()
+    const t = entidades(html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '')
+    const m = t.match(/^(.*?) - (?:song(?: and lyrics)?|música(?: e letra)?) (?:by|de) (.*?) \| Spotify/i)
+    nome = m ? `${m[1]} ${m[2]}` : ''
+  } catch {}
+  if (!nome) nome = (await (await pegar('https://open.spotify.com/oembed?url=' + encodeURIComponent(url))).json()).title ?? ''
+  if (!nome) throw Object.assign(new Error('spotify'), { status: 404 })
+  return buscar(nome.slice(0, 100))
+}
+
 export async function GET(pedido) {
   const p = new URL(pedido.url, 'http://x').searchParams
   const origem = pedido.headers.get('origin') ?? ''
@@ -66,6 +82,7 @@ export async function GET(pedido) {
     const q = p.get('q')?.trim().toLowerCase().slice(0, 100)
     if (q) return process.env.YOUTUBE_KEY ? responder({ itens: await buscar(q) }, 200, 604800) : responder({ erro: 'sem-chave' })
     if (/^[\w-]{11}$/.test(p.get('v') ?? '')) return responder({ itens: await video(p.get('v')) }, 200, 604800)
+    if (/^[A-Za-z0-9]{22}$/.test(p.get('spotify') ?? '')) return process.env.YOUTUBE_KEY ? responder({ itens: await spotify(p.get('spotify')) }, 200, 604800) : responder({ erro: 'sem-chave' })
     if (/^[\w-]{10,60}$/.test(p.get('lista') ?? '')) return responder({ itens: await lista(p.get('lista')) }, 200, 3600)
     return responder({ erro: 'pedido' }, 400)
   } catch (e) {
