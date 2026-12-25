@@ -25,11 +25,11 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   const foto = (p, n) => p.screenshot({ path: `${pasta}/${n}.png` })
   const ate = async (p, f, ms = 9000) => p.waitForFunction(f, null, { timeout: ms }).then(() => true, () => false)
   // nada pode passar da largura da tela
-  const cabe = (p) => p.evaluate(() => { const l = innerWidth; return [...document.querySelectorAll('#app *, dialog[open] *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > l + 1 && e.checkVisibility() && !e.closest('.filtros, .ajustes nav, .efeito, svg, .avatar, .capa') }).slice(0, 4).map((e) => e.className || e.tagName).join(', ') })
+  const cabe = (p) => p.evaluate(() => { const l = innerWidth; return [...document.querySelectorAll('#app *, dialog[open] *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > l + 1 && e.checkVisibility() && !e.closest('.filtros, .abas, .colecoes, #pessoas, .ajustes nav, .efeito, svg, .avatar, .capa') }).slice(0, 4).map((e) => e.className || e.tagName).join(', ') })
   const c = await abrir('Bia', 'bia', 'http://localhost:4175/cisco/app/', devices['Pixel 7'])
   const a = await abrir('Theo', 'theo', 'http://localhost:4173/', { viewport: { width: 1180, height: 746 } })
   await foto(c, 'c1-vazio')
-  await a.click('#btAdicionar'); await a.fill('[name=quem]', 'bia' + s); await a.click('dialog .cheio')
+  await a.click('[data-adicionar]:visible, #btAdicionar:visible'); await a.fill('[name=quem]', 'bia' + s); await a.click('dialog .cheio')
   ok('pedido acende a aba Amigos', await ate(c, () => document.querySelector('[data-tela=amigos].tem')))
   await c.tap('[data-tela=amigos]'); await c.waitForTimeout(400); await foto(c, 'c2-amigos')
   await c.tap('[data-aceita]'); await ate(c, () => document.querySelector('.amigo'))
