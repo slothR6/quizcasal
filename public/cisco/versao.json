@@ -1,10 +1,10 @@
 {
-  "version": "1.8.0",
-  "notes": "Visual novo: barra no topo, amigos num dock embaixo, início com o lobby de quem está online, conversa em balões, ligação e loja refeitas.",
-  "pub_date": "2026-12-25T03:47:30.222Z",
+  "version": "1.8.1",
+  "notes": "Início mais limpo, com quem está online para chamar; a aba Conversas agora abre a lista de conversas.",
+  "pub_date": "2026-12-25T05:41:12.865Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN2c4T3BxK3BEQmxZSUtIUDRBMHFYdVI1L2F1N3BDcDJkZHdldFR4MWNGdzRVRnFpR1pqR0EzclpIY2M4MUs5bUo2Qkd6Z0tEaUZFNzF0aHFjMHJhNHdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTcwNDUwCWZpbGU6Q2lzY28gVm9pY2VfMS44LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuOC4wCnBERWhxZytwMS94VVNyRmQxTEcxVSszYnh3Nk5Qei9HODVFUlJQRDhhNU5tT1c1MjlRR0JMaGNOWk1pL0tJWmJiRW8vWUpNZkFZM05WWVlmWVZKckNBPT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN21jWU15TkJ6djZpSlRwZ0RVQkhnbTZSZXd6VFpQN3JGLzhNSTlTMTZWcU1uQ1VMdXFrWmtqRWt1eWsxR3pkRHcxMDhHeFhHK2dPYXNwTTAzOGkybGdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTc3MjcyCWZpbGU6Q2lzY28gVm9pY2VfMS44LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuOC4xCkdVTng1TXREZkJ6Zks1MDR0TWFpV1VTRlRma3FTZXJqdHZWWlBlSWllM2gwQmNCOUZMYTAwMXRtU2FVWllSQlpFTUNLR0NCb01HT21EWE9TSTVSV0NnPT0K",
       "url": "https://quizcasal.vercel.app/cisco/CiscoVoice-Instalador.exe"
     }
   }
