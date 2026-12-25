@@ -648,7 +648,7 @@ function faixa(quem, fazer, rotulo) {
 function cabecalho(f, st) {
   const marca = f?.rodada ? `Rodada ${f.rodada}` : f?.titulo || (fases.jogo && st?.ev ? JOGOS[fases.jogo.tipo].nome : '')
   const pts = st?.ev && f?.tipo !== 'final' ? placar(st.resp, st.ev.i).pts : null
-  if (!sessao) return passoInicio ? '<header class="topo"><a class="logo" href="#" data-acao="ir" data-ir="">Quem conhece quem<span class="ponto">.</span></a><button data-acao="ir" data-ir="" class="bt-topo">Voltar</button></header>' : ''
+  if (!sessao) return passoInicio ? '<header class="topo"><a class="logo" href="#" data-acao="ir" data-ir="">Valendo<span class="ponto">.</span></a><button data-acao="ir" data-ir="" class="bt-topo">Voltar</button></header>' : ''
   const comRelogio = f && f.dur && !['contagem', 'reflexo', 'parou'].includes(f.tipo)
   const n = chat.novas()
   const cor = (j) => `<span class="pt ${j === eu() ? 'meu' : 'dele'}">${esc(nome(j))} <b>${fmt(pts[j])}</b></span>`

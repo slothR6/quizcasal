@@ -183,6 +183,12 @@ input::placeholder, textarea::placeholder { color: #8d8173; font-style: italic; 
 
 /* ---------- entrada */
 .inicio h1 { margin-top: 6px; }
+/* o V da marca: um traço de cada jogador */
+.inicio h1.valendo { display: flex; align-items: baseline; font-style: italic; font-size: clamp(60px, 18vw, 84px); line-height: 1; margin-bottom: 14px; }
+.valendo svg { height: 0.76em; width: 0.76em; margin-right: -0.07em; overflow: visible; }
+.valendo path { animation: marca-e 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; } .valendo path + path { --de: 14px; } .valendo path:last-child { animation: marca-some 0.2s 0.5s both; }
+@keyframes marca-e { from { opacity: 0; transform: translate(var(--de, -14px), -10px); } }
+@keyframes marca-some { from { opacity: 0; } }
 .inicio .lead { margin-bottom: 20px; }
 .abre, .escolhe { display: contents; } .abre > :is(.como, .link, .aviso) { order: 1; }
 .inicio h2 { margin-bottom: 12px; }
@@ -663,7 +669,7 @@ h1 em.meu { color: var(--azul); } h1 em.dele { color: var(--vinho); }
 
 /* entrada */
 .pc .inicio { max-width: 560px; }
-.pc .inicio h1 { font-size: clamp(38px, 3.6vw, 56px); }
+.pc .inicio h1 { font-size: clamp(38px, 3.6vw, 56px); } .pc .inicio h1.valendo { font-size: clamp(84px, 8vw, 124px); }
 .pc div.cartao-modo { padding: 18px 20px; }
 .largo .inicio:has(.abre) { max-width: 1180px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 clamp(40px, 6vw, 100px); align-content: center; align-items: center; }
 .largo .abre, .largo .escolhe { display: flex; flex-direction: column; }

@@ -1,4 +1,4 @@
-# Quem conhece quem?
+# Valendo
 
 Jogos ao vivo pra duas pessoas, cada uma no seu celular ou computador. Quem cria a sala escolhe o modo **casal** ou **amigos**; cada modo tem 24 jogos e o próprio conteúdo.
 

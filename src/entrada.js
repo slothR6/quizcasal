@@ -42,7 +42,7 @@ export function telaEntrada(passo, { esc, cod, modoConvite, apelido, ultima, mod
   return `
     <section class="tela inicio">
       <div class="abre">
-      <h1>Quem conhece <em>quem</em>?</h1>
+      <h1 class="valendo" aria-label="Valendo"><svg viewBox="13 13 38 38" aria-hidden="true"><path d="M13 13h11l12 38H26z" fill="var(--azul)"/><path d="M51 13H40L28 51h10z" fill="var(--vinho)"/><path d="M32 38.3L36 51h-8z" fill="var(--tinta)"/></svg><span aria-hidden="true">alendo</span></h1>
       <p class="lead">Jogos ao vivo pra duas pessoas, cada uma no seu celular ou computador.</p>
       <ol class="como"><li>Crie a sala</li><li>Mande o código</li><li>Votem nos jogos</li></ol>
       <button class="link" data-acao="som">Música e sons</button>
