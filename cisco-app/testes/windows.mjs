@@ -19,7 +19,7 @@ mkdirSync('capturas', { recursive: true })
 
 const pasta = process.argv[2]
 const arquivo = (fim) => join(pasta, readdirSync(pasta).find((f) => f.endsWith(fim)))
-execFileSync(arquivo('1.7.0_x64-setup.exe'), ['/S'])
+execFileSync(arquivo('1.8.0_x64-setup.exe'), ['/S'])
 const destino = join(process.env.LOCALAPPDATA, 'Cisco Voice')
 const exe = join(destino, 'cisco-voice.exe')
 ok('instalou sem pedir administrador', existsSync(exe), readdirSync(destino).join(', '))
@@ -286,7 +286,7 @@ site.close()
 
 // Atualização de verdade: acha a versão nova, baixa, confere a assinatura, instala e abre de novo
 const versao = () => ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`)
-let assinatura = readFileSync(arquivo('1.7.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
+let assinatura = readFileSync(arquivo('1.8.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
 const servidor = createServer((q, r) => {
   if (q.url === '/versao.json') return r.end(JSON.stringify({ version: '9.9.9', platforms: { 'windows-x86_64': { url: 'http://127.0.0.1:8787/novo.exe', signature: assinatura } } }))
   r.end(readFileSync(arquivo('9.9.9_x64-setup.exe')))
@@ -298,7 +298,7 @@ const atualizar = () => p.evaluate(async () => {
   return I.invoke('plugin:updater|download_and_install', { rid: nova.rid, onEvent: '__CHANNEL__:' + I.transformCallback(() => {}) }).then(() => 'instalou', (e) => 'erro: ' + e)
 }).catch((e) => 'fechou: ' + e.message.split('\n')[0])
 const recusa = await atualizar()
-ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.7.0'), recusa)
+ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.8.0'), recusa)
 assinatura = readFileSync(arquivo('9.9.9_x64-setup.exe.sig'), 'utf8')
 console.log('      atualizar:', await atualizar())
 const processos = () => ps("(Get-Process cisco-voice -ErrorAction SilentlyContinue | ForEach-Object Id) -join ','")
