@@ -352,7 +352,6 @@ async function telaPrincipal(meuId) {
     const entrando = !el.feito
     if (!desenhar(el, telaConversas(eu(), com('amigo'), online, papos, resumir))) return
     if (entrando) el.firstElementChild.classList.add('sobe')
-    el.feito = 'conversas'
     el.firstElementChild.onclick = (e) => {
       const d = e.target.closest('button')?.dataset
       if (d?.ver) conversar(d.ver)
