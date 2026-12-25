@@ -49,7 +49,7 @@ const item = (x) =>
   /^[\w-]{11}$/.test(x?.id) ? { id: x.id, titulo: String(x.titulo || 'Sem título').slice(0, 200), canal: String(x.canal || '').slice(0, 100), dur: Number(x.dur) || 0, de: x.de === 'dono' ? 'dono' : 'outro', n: String(x.n ?? '').slice(0, 40) } : null
 const itens = (l) => (Array.isArray(l) ? l.slice(0, MAX_FILA).map(item).filter(Boolean) : [])
 
-export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMudar }) {
+export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMudar, mini }) {
   // nada tocando: papel null. dono: manda. ouvinte: segue.
   let papel = null
   let m = null // { atual, fila, tocando, livre, pos, andando, em }
@@ -267,6 +267,8 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     antes = []
     m = { atual: null, fila: [], tocando: false, livre: ler('musicaLivre', false), pos: 0, andando: false, em: Date.now() }
     pedir('adicionar', { lista })
+    aberta = false // a música vai para o playerzinho; a lupa abre a busca de novo
+    pintar()
     aoMudar()
   }
   function parar(avisar = true) {
@@ -305,7 +307,6 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     const tinha = m?.atual?.n
     m = { atual: item(r.atual), fila: itens(r.fila), tocando: !!r.tocando, livre: !!r.livre, andando: !!r.andando, pos: Number(r.pos) || 0, em: Date.now() }
     if (nova) {
-      aberta = true
       toast(`${nomeOutro} colocou música para vocês dois.`)
     }
     if (tinha !== m.atual?.n) ajustado = 0
@@ -320,6 +321,7 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     if (!m?.atual) return
     const dur = local.dur || m.atual.dur
     const p = Math.min(alvo(), dur || Infinity)
+    if (mini) mini.style.setProperty('--feito', dur ? (p / dur) * 100 + '%' : '0%')
     $('#mPos', el).textContent = tempo(p)
     $('#mDur', el).textContent = dur ? tempo(dur) : ''
     const b = $('#mBarra', el)
@@ -340,7 +342,7 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     const rec = recentes().filter((x) => x.id !== m?.atual?.id).slice(0, 8)
     const deNovo = rec.length && !f.length ? `<div class="m-cab"><b>Tocaram por aqui</b></div>${rec.map((x) => `<button class="m-item" data-rec="${esc(x.id)}"><img src="${capa(x.id)}" alt="" loading="lazy"><span><b>${esc(x.titulo)}</b><small>${esc(x.canal)}</small></span>${svg('mais2')}</button>`).join('')}` : ''
     if (!m) return void (caixa.innerHTML = deNovo)
-    caixa.innerHTML = `<div class="m-cab"><b>Na fila</b><span>${f.length || ''}</span></div>${
+    caixa.innerHTML = `${f.length || !deNovo ? `<div class="m-cab"><b>Na fila</b><span>${f.length || ''}</span></div>` : ''}${
       f
         .map((x) => {
           const meu = dono() ? x.de === 'dono' : x.de === 'outro'
@@ -348,7 +350,7 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
             posso() || meu ? `<button class="ctl m-tira" title="Tirar da fila" aria-label="Tirar da fila">${svg('fechar')}</button>` : ''
           }</div>`
         })
-        .join('') || '<p class="m-aviso">Vazia. Procure pelo nome ou cole um link do YouTube ou do Spotify.</p>'
+        .join('') || (deNovo ? '' : '<p class="m-aviso">Vazia. Procure pelo nome ou cole um link do YouTube ou do Spotify.</p>')
     }${deNovo}`
   }
   function pintar() {
@@ -377,9 +379,42 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
       $$('#mTocar, #mPular, #mVoltar, #mBarra', el).forEach((x) => (x.disabled = !posso()))
       pintarTempo()
     }
+    pintarMini()
     $('#mLivre', el).hidden = !dono()
     $('#mLivre input', el).checked = !!m?.livre
     pintarLista()
+  }
+
+  // O playerzinho da faixa de baixo: capa, nome, tocar/pular e a lupa que abre a busca e a fila
+  function pintarMini() {
+    if (!mini) return
+    const toca = !!m?.atual && !saiu
+    mini.hidden = !toca
+    if (!toca) return
+    if (!mini.firstChild) {
+      mini.innerHTML = `<img class="mm-capa" alt=""><span class="mm-txt"><b></b><small></small></span>
+        <button class="ctl" data-mm="voltar" title="Voltar" aria-label="Voltar">${svg('voltar')}</button>
+        <button class="ctl mm-tocar" data-mm="tocar"></button>
+        <button class="ctl" data-mm="pular" title="Pular" aria-label="Pular">${svg('pular')}</button>
+        <button class="ctl mm-lupa" data-mm="lupa" title="Procurar música e ver a fila" aria-label="Procurar música e ver a fila">${svg('lupa')}</button><i class="mm-barra"></i>`
+      mini.onclick = (e) => {
+        const a = e.target.closest('[data-mm]')?.dataset.mm
+        if (a === 'lupa') return alternar()
+        if (!a || !posso()) return
+        if (a === 'tocar') pedir('tocar', { sim: !m.tocando })
+        else pedir(a)
+      }
+    }
+    if (!$('.mm-capa', mini).src.includes(m.atual.id)) $('.mm-capa', mini).src = capa(m.atual.id)
+    $('.mm-txt b', mini).textContent = m.atual.titulo
+    $('.mm-txt b', mini).title = m.atual.titulo
+    $('.mm-txt small', mini).textContent = m.atual.canal
+    const b = $('.mm-tocar', mini)
+    b.innerHTML = svg(m.tocando ? 'pausa' : 'play')
+    b.title = m.tocando ? 'Pausar para os dois' : 'Tocar para os dois'
+    b.setAttribute('aria-label', b.title)
+    $$('[data-mm=voltar], [data-mm=tocar], [data-mm=pular]', mini).forEach((x) => (x.disabled = !posso()))
+    $('.mm-lupa', mini).classList.toggle('ligado', aberta)
   }
 
   async function procurar(texto) {
@@ -484,7 +519,6 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     alternar()
   }
   function alternar() {
-    if (papel) return $('#mBusca', el).focus()
     aberta = !aberta
     resultados = null
     pintar()

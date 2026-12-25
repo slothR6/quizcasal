@@ -231,15 +231,36 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
 .controles { background: var(--vidro); border: 1px solid var(--linha); box-shadow: var(--luz), 0 20px 50px -18px #000b; border-radius: 26px; backdrop-filter: blur(16px); }
 .controles .ctl { border-radius: 16px; }
 .controles .desligar { border-radius: 16px; box-shadow: 0 10px 24px -10px #d63c45; }
-.rapida { gap: 10px; padding: 8px 8px 8px 14px; border-radius: 20px; background: var(--vidro); border: 1px dashed color-mix(in srgb, var(--destaque) 45%, transparent); box-shadow: var(--luz), 0 16px 40px -20px #000b; backdrop-filter: blur(14px); }
-.rapida .rapida-tit { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 7px; margin-right: 6px; text-align: left; }
-.rapida .rapida-tit .ic { grid-row: span 2; width: 22px; height: 22px; padding: 5px; box-sizing: content-box; border-radius: 10px; color: var(--sobre-destaque); background: var(--destaque); }
-.rapida .rapida-tit b { font: 600 0.7em/1.2 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--destaque); }
-.rapida .rapida-tit small { color: var(--fraco); font-weight: 500; font-size: 0.82em; }
-.rapida button { gap: 10px; min-height: 42px; padding: 0 6px 0 12px; border-radius: 14px; background: var(--cartao), var(--painel); border: 1px solid var(--linha); box-shadow: var(--luz); }
-.rapida button .vai { margin: 0; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px 5px 8px; border-radius: 10px; font-size: 0.86em; background: var(--destaque); color: var(--sobre-destaque); box-shadow: 0 6px 16px -8px var(--brilho); transition: filter 0.18s; }
-.rapida button .vai .ic { width: 13px; height: 13px; }
-.rapida button:hover .vai { filter: brightness(1.08); }
+.rapida { gap: 6px; padding: 6px; border-radius: 18px; background: var(--vidro); border: 1px solid var(--linha); box-shadow: var(--luz), 0 16px 40px -20px #000b; backdrop-filter: blur(14px); }
+.rapida .raio-at { display: grid; place-items: center; width: 40px; height: 40px; margin: 0; border-radius: 12px; color: var(--sobre-destaque); background: var(--destaque); box-shadow: 0 6px 18px -8px var(--brilho); }
+.rapida .raio-at .ic { width: 20px; height: 20px; }
+.rapida button { min-height: 0; padding: 0; border-radius: 12px; background: none; border: 0; box-shadow: none; transition: transform 0.2s var(--mola); }
+.rapida button:hover { background: none; transform: translateY(-2px) scale(1.06); }
+.marca { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--m); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 6px 14px -8px #000; font: 800 15px/1 var(--fonte); letter-spacing: -0.03em; overflow: hidden; }
+.marca b { font-weight: 900; }
+.marca svg { width: 26px; height: 26px; }
+
+/* o playerzinho de música, no lugar do atalho */
+.mini-musica { position: relative; justify-self: center; display: flex; align-items: center; gap: 4px; width: min(460px, 100%); padding: 6px 8px 6px 6px; border-radius: 18px; overflow: hidden; background: var(--vidro); border: 1px solid var(--linha); box-shadow: var(--luz), 0 16px 40px -20px #000b; backdrop-filter: blur(14px); animation: subir 0.4s var(--suave); }
+.mini-musica[hidden] { display: none; }
+.mm-capa { width: 42px; height: 42px; flex: none; object-fit: cover; border-radius: 11px; background: var(--campo); }
+.mm-txt { flex: 1; min-width: 0; display: grid; margin: 0 6px 0 6px; line-height: 1.25; }
+.mm-txt b, .mm-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-txt b { font-size: 0.93em; }
+.mm-txt small { color: var(--fraco); font-size: 0.8em; }
+.mini-musica .ctl { width: 36px; height: 36px; flex: none; background: none; border-radius: 50%; }
+.mini-musica .ctl:hover:enabled { background: var(--toque); }
+.mini-musica .mm-tocar { background: var(--destaque); color: var(--sobre-destaque); }
+.mini-musica .mm-tocar:hover:enabled { background: var(--destaque); filter: brightness(1.08); }
+.mini-musica .mm-lupa { margin-left: 4px; background: color-mix(in srgb, var(--texto) 9%, transparent); }
+.mini-musica .mm-lupa.ligado { background: var(--destaque); color: var(--sobre-destaque); }
+.mini-musica .ic { width: 18px; height: 18px; }
+.mm-barra { position: absolute; left: 0; bottom: 0; height: 2px; width: var(--feito, 0%); background: var(--destaque); transition: width 1s linear; }
+.sala:not(.com-tela):has(.mini-musica:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+/* a busca e a fila abrem pela lupa; o que está tocando fica só no playerzinho */
+.musica .m-agora { display: none !important; }
+.musica.tocando #mForm { padding-top: 4px; }
+
 /* na ligação o dock de amigos sai: a tela é só de vocês dois */
 @media (min-width: 761px) and (min-height: 481px) {
   body:has(.sala) .casa #pessoas, body:has(.sala) .casa .lado > header { display: none !important; }
