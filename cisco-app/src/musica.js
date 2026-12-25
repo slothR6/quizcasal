@@ -390,6 +390,15 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     if (!mini) return
     const toca = !!m?.atual && !saiu
     mini.hidden = !toca
+    // a busca e a fila abrem numa caixinha logo acima do player, do mesmo tamanho dele
+    const flutua = toca && aberta
+    el.classList.toggle('flutua', flutua)
+    if (flutua) requestAnimationFrame(() => {
+      const pai = el.offsetParent
+      if (!pai || mini.hidden) return
+      el.style.cssText = `left:${mini.offsetLeft}px;width:${mini.offsetWidth}px;bottom:${pai.clientHeight - mini.offsetTop + 8}px`
+    })
+    else el.style.cssText = ''
     if (!toca) return
     if (!mini.firstChild) {
       mini.innerHTML = `<img class="mm-capa" alt=""><span class="mm-txt"><b></b><small></small></span>

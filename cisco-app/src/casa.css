@@ -231,14 +231,18 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
 .controles { background: var(--vidro); border: 1px solid var(--linha); box-shadow: var(--luz), 0 20px 50px -18px #000b; border-radius: 26px; backdrop-filter: blur(16px); }
 .controles .ctl { border-radius: 16px; }
 .controles .desligar { border-radius: 16px; box-shadow: 0 10px 24px -10px #d63c45; }
-.rapida { gap: 6px; padding: 6px; border-radius: 18px; background: var(--vidro); border: 1px solid var(--linha); box-shadow: var(--luz), 0 16px 40px -20px #000b; backdrop-filter: blur(14px); }
-.rapida .raio-at { display: grid; place-items: center; width: 40px; height: 40px; margin: 0; border-radius: 12px; color: var(--sobre-destaque); background: var(--destaque); box-shadow: 0 6px 18px -8px var(--brilho); }
-.rapida .raio-at .ic { width: 20px; height: 20px; }
-.rapida button { min-height: 0; padding: 0; border-radius: 12px; background: none; border: 0; box-shadow: none; transition: transform 0.2s var(--mola); }
+/* o atalho sai de cima do botão Transmitir tela, como um balão */
+.junto { position: relative; }
+.rapida { position: absolute; left: 0; bottom: calc(100% + 18px); z-index: 3; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 16px; white-space: nowrap; background: var(--vidro); border: 1px solid var(--linha); box-shadow: var(--luz), 0 16px 40px -20px #000b; backdrop-filter: blur(14px); }
+.rapida[hidden] { display: none; }
+.rapida::after { content: ''; position: absolute; left: 76px; top: 100%; width: 12px; height: 12px; translate: -50% -6px; rotate: 45deg; background: inherit; border: inherit; border-width: 0 1px 1px 0; backdrop-filter: none; }
+.rapida .raio-at { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 0 0; font: 600 0.66em/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--destaque); }
+.rapida .raio-at .ic { width: 13px; height: 13px; }
+.rapida button { min-height: 0; padding: 0; border-radius: 10px; background: none; border: 0; box-shadow: none; transition: transform 0.2s var(--mola); }
 .rapida button:hover { background: none; transform: translateY(-2px) scale(1.06); }
-.marca { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--m); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 6px 14px -8px #000; font: 800 15px/1 var(--fonte); letter-spacing: -0.03em; overflow: hidden; }
+.marca { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--m); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 6px 14px -8px #000; font: 800 15px/1 var(--fonte); letter-spacing: -0.03em; overflow: hidden; }
 .marca b { font-weight: 900; }
-.marca svg { width: 26px; height: 26px; }
+.marca svg { width: 24px; height: 24px; }
 
 /* o playerzinho de música, no lugar do atalho */
 .mini-musica { position: relative; justify-self: center; display: flex; align-items: center; gap: 4px; width: min(460px, 100%); padding: 6px 8px 6px 6px; border-radius: 18px; overflow: hidden; background: var(--vidro); border: 1px solid var(--linha); box-shadow: var(--luz), 0 16px 40px -20px #000b; backdrop-filter: blur(14px); animation: subir 0.4s var(--suave); }
@@ -256,7 +260,16 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
 .mini-musica .mm-lupa.ligado { background: var(--destaque); color: var(--sobre-destaque); }
 .mini-musica .ic { width: 18px; height: 18px; }
 .mm-barra { position: absolute; left: 0; bottom: 0; height: 2px; width: var(--feito, 0%); background: var(--destaque); transition: width 1s linear; }
+.sala:not(.com-tela):has(.rapida:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto; }
 .sala:not(.com-tela):has(.mini-musica:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+/* a caixinha da lupa: busca, resultados e fila, em cima do player */
+.musica.tocando.flutua { position: absolute; grid-area: auto !important; z-index: 4; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) !important; max-height: min(420px, 55vh); border: 1px solid var(--linha); box-shadow: var(--luz), 0 24px 60px -20px #000d; animation: subir 0.3s var(--suave); }
+.musica.tocando.flutua > * { grid-column: 1 !important; }
+.musica.tocando.flutua header { grid-row: 1 !important; padding: 6px 6px 2px 14px; }
+.musica.tocando.flutua header h2 { font-size: 0.95em; }
+.musica.tocando.flutua #mForm { grid-row: 2 !important; padding: 4px 10px 6px; }
+.musica.tocando.flutua .m-rola { grid-row: 3 !important; min-height: 0; }
+.musica.tocando.flutua :is(.m-vazio, .m-agora) { display: none !important; }
 /* a busca e a fila abrem pela lupa; o que está tocando fica só no playerzinho */
 .musica .m-agora { display: none !important; }
 .musica.tocando #mForm { padding-top: 4px; }
