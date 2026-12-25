@@ -13,5 +13,9 @@ export default defineConfig({
     resolveId(fonte, quem) {
       if (trocar[fonte] && quem && !quem.includes('/testes/demo/')) return resolve(aqui, trocar[fonte])
     },
+    // na prévia o outro lado "tem" a música, para dar para ver o playerzinho
+    transform(codigo, id) {
+      if (id.endsWith('/src/sala.js')) return codigo.replace('outroTem: () => remoto.v >= 2', 'outroTem: () => true')
+    },
   }],
 })

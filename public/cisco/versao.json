@@ -1,10 +1,10 @@
 {
-  "version": "1.8.1",
-  "notes": "Início mais limpo, com quem está online para chamar; a aba Conversas agora abre a lista de conversas.",
-  "pub_date": "2026-12-25T05:41:12.865Z",
+  "version": "1.8.2",
+  "notes": "Ligação mais limpa, atalho de transmissão em balão, música sem vídeo num playerzinho com busca e volume, nomes inteiros no celular",
+  "pub_date": "2026-12-25T06:28:17.687Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN21jWU15TkJ6djZpSlRwZ0RVQkhnbTZSZXd6VFpQN3JGLzhNSTlTMTZWcU1uQ1VMdXFrWmtqRWt1eWsxR3pkRHcxMDhHeFhHK2dPYXNwTTAzOGkybGdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTc3MjcyCWZpbGU6Q2lzY28gVm9pY2VfMS44LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuOC4xCkdVTng1TXREZkJ6Zks1MDR0TWFpV1VTRlRma3FTZXJqdHZWWlBlSWllM2gwQmNCOUZMYTAwMXRtU2FVWllSQlpFTUNLR0NCb01HT21EWE9TSTVSV0NnPT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN3QvdzlENnI2VmFDOUpIamowN0l1VlJLWitVZUYxZ3ZKL1dhNnMyUTVla09jRkZjYXI5ZTUzU3pJWmI3K2IrTmlBNXFxRkZkVFF5S2hUL1crbmcrb1FJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTgwMDk3CWZpbGU6Q2lzY28gVm9pY2VfMS44LjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuOC4yClpidWw2RmQxUnZaNklYaXltekVESjNIT1M3VVJ0anU3VGhUdUVoUHVxanVncThmeGZ6Q3F2N2JPUFBQY05MNnFvbUVIcG9sbG9Dd2NxbnFhUFdWcEFnPT0K",
       "url": "https://quizcasal.vercel.app/cisco/CiscoVoice-Instalador.exe"
     }
   }
