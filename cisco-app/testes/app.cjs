@@ -152,8 +152,9 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   ok('a primeira continua', (await conectado(a)) && (await conectado(c)))
   ok('uma dupla não vê a outra', (await a.$$('#pessoas [data-id]')).length === 1 && (await d.$$('#pessoas [data-id]')).length === 1)
   // quem está em call recebe outro pedido e outra ligação sem cair
-  await pedir(d, 'pedro' + s); await a.click('[data-aceita]')
-  await d.click('#bSair'); await abrirAmigo(d, 'Pedro')
+  await d.click('#bSair'); await d.waitForSelector('#ligar')
+  await pedir(d, 'pedro' + s); await a.waitForSelector('[data-aceita]', { state: 'attached' }); await a.$eval('[data-aceita]', (x) => x.click()) // o dock fica escondido na ligação
+  await abrirAmigo(d, 'Pedro')
   await tem(d, '.presenca.on'); await d.click('#ligar')
   ok('amigo ocupado avisa quem ligou', await texto(d, '#toast', 'outra ligação'), await d.textContent('#toast'))
   ok('e a call dele não cai', await conectado(a))
