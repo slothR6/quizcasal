@@ -26,3 +26,5 @@ Testes: `testes/banco.mjs`, `testes/app.cjs`, `testes/musica.cjs` e `testes/atua
 ## Versão web (celular)
 
 `npm run web` gera `public/cisco/app/`, que vai ao ar em https://ciscovoice.vercel.app/cisco/app/ quando chega na main. É o mesmo programa, com `src/web.css` para telas pequenas. Usa `.env.web.local` (mesmos nomes do `.env.example`), e **só a chave publicável** do Supabase pode ir ali, porque o resultado é público. Rode de novo a cada versão, para o celular não ficar para trás. Teste: `testes/celular.cjs`.
+
+**Limite da Vercel:** o plano grátis aceita 100 publicações por dia, e cada push em qualquer branch gasta uma. Junte as mudanças em poucos pushes. Se a versão nova depender de uma migração, confira antes se a Vercel está publicando: o status do último commit não pode dizer `rate limited`.
