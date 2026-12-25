@@ -369,6 +369,8 @@ async function telaPrincipal(meuId) {
     const b = e.target.closest('[data-tela]')
     if (!b) return
     if (b.dataset.tela !== 'conversas') return ir(b.dataset.tela)
+    // na ligação, Conversas abre o papo ao lado da call
+    if (sala) return sala.abrirPapo()
     // a última conversa, ou alguém online, ou o primeiro da lista
     const amigos = com('amigo')
     if (!amigos.length) return adicionar()
