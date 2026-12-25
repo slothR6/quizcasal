@@ -180,7 +180,7 @@ export function abrirConversa(el, ctx) {
     const cab = outroDia || antes.fechada || antes.de !== m.de || d - new Date(antes.criada) > 6e5 || m.responde || m.n === primeiraNova
     const original = m.responde && (msgs.find((x) => x.id === m.responde) ?? citadas.get(m.responde))
     return `${outroDia ? `<div class="msg-dia"><span>${maiuscula(dia(d))}</span></div>` : ''}${m.n === primeiraNova ? '<div class="msg-dia novas"><span>Novas</span></div>' : ''}
-    <article class="msg ${cab ? 'cab' : ''} ${m.fixada ? 'fixa' : ''} ${m.estado ?? ''}">
+    <article class="msg ${m.de === eu ? 'minha' : 'do-outro'} ${cab ? 'cab' : ''} ${m.fixada ? 'fixa' : ''} ${m.estado ?? ''}">
       ${cab ? `<span class="msg-av">${avatar(quem(m.de), { tamanho: 'p' })}</span>` : `<time class="msg-av">${hora(d)}</time>`}
       <div class="msg-corpo">
         ${m.responde ? `<button class="msg-cita" data-ir="${esc(m.responde)}">${svg('responder')}${original ? `<b>${esc(quem(original.de).nome)}</b><span>${esc(doAnexo(original).slice(0, 120))}</span>` : '<span>Mensagem mais antiga</span>'}</button>` : ''}

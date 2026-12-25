@@ -31,7 +31,7 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   const foto = (p, n) => pasta && p.screenshot({ path: `${pasta}/${n}.png` })
   const ate = (p, f, a) => p.waitForFunction(f, a, { timeout: 9000 }).then(() => true, () => false)
   const [a, c] = [await abrir('Theo', 'theo'), await abrir('Lua', 'lua')]
-  await a.click('#btAdicionar'); await a.fill('.adicionar [name=quem]', 'lua' + s); await a.click('.adicionar .cheio'); await c.click('[data-aceita]')
+  await a.click('[data-adicionar]:visible, #btAdicionar:visible'); await a.fill('.adicionar [name=quem]', 'lua' + s); await a.click('.adicionar .cheio'); await c.click('[data-aceita]')
   await a.click('[data-liga]'); await c.click('#sim'); await a.waitForSelector('.status[data-s=conectado]')
 
   ok('reconhece o que está aberto, na ordem certa', await ate(a, () => [...document.querySelectorAll('#rapida button')].map((x) => x.textContent).join() === 'Netflix,Valorant,YouTube'), await a.textContent('#rapida'))

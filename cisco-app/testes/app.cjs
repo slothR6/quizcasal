@@ -38,7 +38,7 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   ok('conta nova não aparece sozinha para ninguém', !(await a.$('#pessoas [data-id]')) && !(await c.$('#pessoas [data-id]')))
 
   // amizade
-  const pedir = async (p, quem) => { await p.click('#btAdicionar'); await p.fill('.adicionar [name=quem]', quem); await p.click('.adicionar .cheio') }
+  const pedir = async (p, quem) => { await p.click('[data-adicionar]:visible, #btAdicionar:visible'); await p.fill('.adicionar [name=quem]', quem); await p.click('.adicionar .cheio') }
   const texto = (p, sel, t, ms = 9000) => p.waitForFunction(([sel, t]) => document.querySelector(sel)?.textContent.includes(t), [sel, t], { timeout: ms }).then(() => true, () => false)
   await pedir(a, 'ninguem')
   ok('usuário que não existe explica', await texto(a, '.adicionar .erro', 'Não achei @ninguem'))
@@ -53,7 +53,7 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   ok('recusar some dos dois lados', await a.waitForFunction(() => !document.querySelector('.pedido')).then(() => true, () => false))
   const abrirAmigo = (p, nome) => p.click(`#pessoas [data-id]:has-text("${nome}")`).then(() => p.click('.msg-quem'))
   await pedir(a, 'bia' + s); await c.click('[data-aceita]')
-  ok('abre no início, sem perfil de ninguém', (await tem(a, '.inicio .presentes [data-liga]')) && !(await a.$('.pagina')))
+  ok('abre no início, sem perfil de ninguém', (await tem(a, '.inicio .vaga [data-liga]')) && !(await a.$('.pagina')))
   await foto(a, '04b-inicio')
   await abrirAmigo(a, 'Bia'); await abrirAmigo(c, 'Pedro')
   ok('aceitou: vira amigo nos dois', (await tem(a, '#ligar')) && (await tem(c, '#ligar')))
@@ -83,13 +83,13 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
 
   // loja: resgatar, usar, e o outro vê
   await c.click('#fecha'); await c.click('[data-tela=loja]')
-  await c.click('[data-tipo=moldura][data-k=fogo]'); await c.click('[data-resgatar]'); await c.click('[data-usar]')
+  await c.click('[data-col="6"]'); await c.click('[data-tipo=moldura][data-k=fogo]'); await c.click('[data-resgatar]'); await c.click('[data-usar]')
   ok('resgatou e está usando', (await tem(c, '[data-tirar]')) && (await tem(c, '.item[data-k=fogo][data-tipo=moldura] .usando')))
-  await c.click('[data-levar="2"]'); await texto(c, '#toast', 'resgatado')
+  await c.click('[data-col="2"]'); await c.click('[data-levar="2"]'); await texto(c, '#toast', 'resgatado')
   await c.click('[data-tipo=placa][data-k=varal]'); await c.click('[data-usar]')
   ok('moldura e placa chegam no outro', (await tem(a, '.pagina .mold-fogo')) && (await tem(a, '#pessoas .amigo .placa')))
   await foto(c, '06b-loja')
-  await c.reload(); await c.waitForSelector('.casa'); await c.click('[data-tela=loja]'); await c.click('[data-filtro=meus]')
+  await c.reload(); await c.waitForSelector('.casa'); await c.click('[data-tela=loja]'); await c.click('[data-prat=meus]')
   ok('o que resgatou volta da conta', (await tem(c, '.item[data-k=natal]')) && !(await c.$('.item[data-k=aura]')))
   await c.click('#btAjustes')
   ok('o resgatado aparece no editor de perfil', (await tem(c, 'label:has([name=moldura][value=gorro])')) && !(await c.$('[name=moldura][value=aura]')))

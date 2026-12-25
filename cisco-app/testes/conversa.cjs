@@ -32,7 +32,7 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   const PC = { viewport: { width: 1180, height: 746 } }
   const [a, c] = await Promise.all([pagina('A', 'http://localhost:4173/', PC), pagina('C', 'http://localhost:4173/', PC)])
   await Promise.all([criar(a, 'Theo', 'theo'), criar(c, 'Bia', 'bia')])
-  await a.click('#btAdicionar'); await a.fill('.adicionar [name=quem]', 'bia' + s); await a.click('.adicionar .cheio')
+  await a.click('[data-adicionar]:visible, #btAdicionar:visible'); await a.fill('.adicionar [name=quem]', 'bia' + s); await a.click('.adicionar .cheio')
   await c.click('[data-aceita]')
 
   // o celular dele entra depois do PC: precisa ser confirmado nos dois
