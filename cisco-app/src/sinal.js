@@ -1,8 +1,9 @@
 // Sinalização de uma call: só serve para os dois aplicativos se acharem.
-// Depois que conecta, voz e tela vão direto de um PC para o outro (P2P), já cifradas pelo WebRTC.
+// Depois que conecta, voz e tela não passam mais por aqui: vão de um PC para o outro, já cifradas pelo WebRTC.
 // Os recados vão lacrados (cofre.js): neles está a impressão digital da conexão, e sem isso o servidor poderia ficar no meio.
 import { sb } from './nuvem.js'
 import { lacrar, abrir } from './cofre.js'
+import { prepararRotas } from './rota.js'
 
 // eu: { id sorteado para esta call, desde }. conta e amigo: as contas dos dois
 export function conectarSinal(canalDaCall, eu, { conta, amigo }, { onPresenca, onMsg, onStatus }) {
@@ -15,7 +16,9 @@ export function conectarSinal(canalDaCall, eu, { conta, amigo }, { onPresenca, o
     const { o } = await abrir({ id: p.id, de: amigo, para: conta, cifra: p.cifra, chaves: p.chaves, aparelho: p.aparelho })
     if (!morto && o?.canal === canalDaCall && o.para === eu.id) onMsg(o)
   }
-  sb.realtime.setAuth().then(() => {
+  // O caminho de apoio quase sempre já chegou. Se demorar, começa sem ele
+  const comRotas = Promise.race([prepararRotas(), new Promise((r) => setTimeout(r, 2500))])
+  Promise.all([sb.realtime.setAuth(), comRotas]).then(() => {
     if (morto) return
     canal = sb.channel(canalDaCall, { config: { private: true, broadcast: { self: false }, presence: { key: eu.id } } })
     canal

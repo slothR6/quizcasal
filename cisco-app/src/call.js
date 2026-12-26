@@ -1,14 +1,10 @@
-// A call em si: uma RTCPeerConnection direta entre os dois PCs.
+// A call em si: uma RTCPeerConnection entre os dois PCs, direta sempre que as redes deixam (rota.js).
 // Três "trilhos" fixos criados logo no começo, para nunca precisar renegociar:
 //   0 = microfone, 1 = vídeo da tela, 2 = som da tela
 // Ligar/desligar mic ou tela é só trocar a faixa (replaceTrack): instantâneo e sem travadinha.
 // Um canal de dados P2P leva o estado (mudo, transmitindo) e o aviso de desligar.
 import { conectarSinal } from './sinal.js'
-
-const env = import.meta.env
-const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }]
-// TURN é opcional (só se um dia a conexão direta não fechar por causa da rede de algum dos dois)
-if (env.VITE_TURN_URL) ICE.push({ urls: env.VITE_TURN_URL.split(','), username: env.VITE_TURN_USER, credential: env.VITE_TURN_PASS })
+import { rotas, temApoio, prepararRotas } from './rota.js'
 
 export const MIC = 0
 export const TELA = 1
@@ -58,23 +54,35 @@ export function criarCall({ canalDaCall, contas, eventos }) {
   let conexao = null // id desta tentativa de conexão
   let pendentes = []
   let vigia = null
+  let abriu = false // esta tentativa chegou a conectar
+  let motivo = null // por que a tentativa anterior não deu certo: fica na tela no lugar de "Conectando"
   let estadoLocal = { mudo: false, tela: false, v: 3 } // v: 2 = sabe tocar música junto, 3 = sabe desenhar na tela
 
   const souQuemLiga = () => outro && eu.id < outro.id
 
   const sinal = conectarSinal(canalDaCall, eu, contas, {
     onStatus(s) {
-      if (s === 'SUBSCRIBED' && !outro) eventos.status?.('esperando')
+      if (s === 'SUBSCRIBED' && !outro) {
+        eventos.status?.('conectando')
+        clearTimeout(sumiu)
+        sumiu = setTimeout(() => {
+          eventos.status?.('esperando')
+          sumiu = setTimeout(() => eventos.caiu?.(), 45000)
+        }, 8000)
+      }
       if ((s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') && pc?.connectionState !== 'connected') eventos.status?.('erro-sinal')
     },
     onPresenca(lista) {
+      if (!lista.some((p) => p.id === eu.id)) return // a minha entrada ainda está chegando
       const dois = [...lista].sort((a, b) => a.desde - b.desde || (a.id < b.id ? -1 : 1)).slice(0, 2)
       if (!dois.some((p) => p.id === eu.id)) return eventos.status?.('ocupada')
       const o = dois.find((p) => p.id !== eu.id) || null
       if (!o) {
         // O servidor de sinal pode oscilar com a call direta funcionando: só desiste se a call também caiu
-        clearTimeout(sumiu)
-        if (outro) sumiu = setTimeout(() => pc?.connectionState !== 'connected' && eventos.caiu?.(), 20000)
+        if (outro) {
+          clearTimeout(sumiu)
+          sumiu = setTimeout(() => pc?.connectionState !== 'connected' && eventos.caiu?.(), 20000)
+        }
         return
       }
       clearTimeout(sumiu)
@@ -128,9 +136,14 @@ export function criarCall({ canalDaCall, contas, eventos }) {
   }
 
   function novaConexao(id) {
+    if (pc?.localDescription) {
+      motivo = abriu ? 'falhou' : !pc.remoteDescription ? 'sem-resposta' : temApoio() ? 'sem-caminho' : 'sem-apoio'
+      prepararRotas(true) // o acesso pode ter vencido, ou não ter chegado: vale para a próxima tentativa
+    }
     fechar()
+    abriu = false
     conexao = id || crypto.randomUUID()
-    pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' })
+    pc = new RTCPeerConnection({ iceServers: rotas(), bundlePolicy: 'max-bundle' })
     dc = pc.createDataChannel('estado', { negotiated: true, id: 0 })
     dc.onopen = () => (enviarEstado(), eventos.abriu?.())
     dc.onmessage = ({ data }) => {
@@ -157,8 +170,10 @@ export function criarCall({ canalDaCall, contas, eventos }) {
     pc.onconnectionstatechange = () => {
       if (meu !== pc) return
       const s = pc.connectionState
-      eventos.status?.(s === 'connected' ? 'conectado' : s === 'failed' ? 'falhou' : s === 'disconnected' ? 'instavel' : 'conectando')
+      eventos.status?.(s === 'connected' ? 'conectado' : s === 'failed' ? 'falhou' : s === 'disconnected' ? 'instavel' : (motivo ?? 'conectando'))
       if (s === 'connected') {
+        abriu = true
+        motivo = null
         clearTimeout(vigia)
         configurarEnvio()
       }
@@ -173,7 +188,7 @@ export function criarCall({ canalDaCall, contas, eventos }) {
         }, 3000)
       }
     }
-    eventos.status?.('conectando')
+    eventos.status?.(motivo ?? 'conectando')
   }
 
   async function ligar() {

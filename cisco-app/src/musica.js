@@ -1,9 +1,8 @@
 // Música juntos: cada PC toca a mesma música do YouTube, no mesmo ponto. Pela ligação só passam a fila e os comandos.
 // Quem põe a primeira música é o dono: a fila de verdade mora no PC dele, e o outro manda pedidos.
 // O tocador é uma página na web (public/cisco/tocador.html); o programa fala com ele por postMessage.
-import { $, $$, esc, ler, gravar, svg, toast, logo } from './util.js'
+import { $, $$, esc, ler, gravar, svg, toast, logo, SITE } from './util.js'
 
-const SITE = import.meta.env.VITE_CISCO_SITE || 'https://quizcasal.vercel.app'
 const MAX_FILA = 100
 const DESVIO = 1.2 // segundos de diferença que valem um pulo
 
