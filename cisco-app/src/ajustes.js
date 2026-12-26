@@ -6,8 +6,12 @@ import { FONTES, PADROES, soMeus, aplicarTema, normalizarTema, normalizarVisual,
 import { janela, confirmar } from './dialogos.js'
 import { tirarAparelhos } from './cofre.js'
 import { noApp, naWeb, abreComWindows, setAbreComWindows, versaoAtual } from './nativo.js'
+import { lerAtalhos, nomeDoAtalho, escutarAtalho } from './teclas.js'
+import { MODOS, CANTOS, modoSobre, cantoSobre } from './sobreposicao.js'
+import { limparMic } from './som.js'
 
 const opcoes = (mapa, atual) => Object.entries(mapa).map(([k, v]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${v.nome ?? v}</option>`).join('')
+const RUIDO = { nao: 'Desligado', normal: 'Normal', forte: 'Forte' }
 const campoCor = (nome, rotulo, valor) => `<label class="cor"><input type="color" name="${nome}" value="${valor}">${rotulo}</label>`
 // Quadradinhos com amostra, no lugar de uma lista de nomes
 const escolhas = (nome, mapa, atual, amostra) => `<div class="escolhas">${Object.entries(mapa).map(([k, v]) => `<label><input type="radio" name="${nome}" value="${k}" ${k === atual ? 'checked' : ''}><span class="amostra">${amostra(k)}</span>${v.nome ?? v}</label>`).join('')}</div>`
@@ -264,12 +268,19 @@ export function abrirAjustes(abaInicial, ctx) {
       <label>Aparelho<select id="mic"></select></label>
       <div class="medidor" aria-hidden="true"><i id="nivel"></i></div>
       <p class="dica">Fale alguma coisa: a barra tem que se mexer.</p>
+      <label>Filtro de ruído<select id="ruido">${opcoes(RUIDO, ler('ruido', 'normal'))}</select></label>
+      <p class="dica">O forte tira ventilador, teclado e chiado, e deixa a voz mais nivelada. Bom para microfone simples. Usa um pouquinho mais do processador.</p>
+      <button type="button" class="bt" id="ouvir" style="justify-self:start" aria-pressed="false">${svg('fone')}<span>Me ouvir</span></button>
       </fieldset><fieldset><legend>Som</legend><label>Onde você escuta<select id="saida"></select></label></fieldset></div>`
     let fluxo = null
     let ctxAudio = null
     let timer = null
     let vivo = true
+    let limpo = null
+    let retorno = null // "me ouvir": a própria voz, com o filtro, do jeito que o outro escuta
     const parar = () => {
+      limpo?.fechar()
+      limpo = null
       clearInterval(timer)
       fluxo?.getTracks().forEach((t) => t.stop())
       ctxAudio?.close()
@@ -277,14 +288,21 @@ export function abrirAjustes(abaInicial, ctx) {
     }
     aoSairDaAba = () => {
       vivo = false
+      retorno?.pause()
       parar()
     }
+    let vez = 0
     async function medir(id) {
       parar()
+      const minha = ++vez
       try {
-        const f = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: id ? { exact: id } : undefined } })
-        if (!vivo) return f.getTracks().forEach((t) => t.stop())
+        const f = await navigator.mediaDevices.getUserMedia({
+          audio: { deviceId: id ? { exact: id } : undefined, echoCancellation: !retorno, noiseSuppression: ler('ruido', 'normal') === 'normal', autoGainControl: true, channelCount: 1 },
+        })
+        const l = ler('ruido', 'normal') === 'forte' ? await limparMic(f.getAudioTracks()[0]) : null
+        if (!vivo || minha !== vez) return f.getTracks().forEach((t) => t.stop()), l?.fechar() // saiu da aba ou trocou de novo
         fluxo = f
+        limpo = l
       } catch {
         if (id) return medir()
         return toast(naWeb ? 'Não consegui usar o microfone. Libere o microfone para este site nas permissões do navegador.' : 'Não consegui usar o microfone. Confira em Configurações do Windows > Privacidade > Microfone.', 9000)
@@ -292,13 +310,42 @@ export function abrirAjustes(abaInicial, ctx) {
       ctxAudio = new AudioContext()
       const an = ctxAudio.createAnalyser()
       an.fftSize = 512
-      ctxAudio.createMediaStreamSource(fluxo).connect(an)
+      const ouvido = limpo ? new MediaStream([limpo.faixa]) : fluxo
+      ctxAudio.createMediaStreamSource(ouvido).connect(an)
+      if (retorno) {
+        retorno.srcObject = ouvido
+        retorno.setSinkId?.(ler('saida', '')).catch(() => {})
+        retorno.play().catch(() => {})
+      }
       const buf = new Float32Array(an.fftSize)
       timer = setInterval(() => {
         an.getFloatTimeDomainData(buf)
         const rms = Math.sqrt(buf.reduce((s, x) => s + x * x, 0) / buf.length)
         $('#nivel', el).style.width = Math.min(100, rms * 400) + '%'
       }, 80)
+    }
+    $('#mic', el).onchange = (e) => {
+      gravar('mic', e.target.value)
+      medir(e.target.value)
+      ctx.sala()?.trocarMic(e.target.value)
+    }
+    $('#ruido', el).onchange = (e) => {
+      gravar('ruido', e.target.value)
+      medir(ler('mic', ''))
+      ctx.sala()?.trocarMic(ler('mic', ''))
+    }
+    $('#ouvir', el).onclick = (e) => {
+      const b = e.currentTarget
+      if (retorno) retorno.pause()
+      retorno = retorno ? null : new Audio()
+      b.setAttribute('aria-pressed', !!retorno)
+      $('span', b).textContent = retorno ? 'Parar de me ouvir' : 'Me ouvir'
+      if (retorno) toast('Use fone, senão o som volta para o microfone e apita.')
+      medir(ler('mic', ''))
+    }
+    $('#saida', el).onchange = (e) => {
+      gravar('saida', e.target.value)
+      ctx.sala()?.usarSaida(e.target.value)
     }
     await medir(ler('mic', ''))
     if (!vivo) return
@@ -312,20 +359,11 @@ export function abrirAjustes(abaInicial, ctx) {
     }
     encher($('#mic', el), 'audioinput', ler('mic', ''))
     encher($('#saida', el), 'audiooutput', ler('saida', ''))
-    $('#mic', el).onchange = (e) => {
-      gravar('mic', e.target.value)
-      medir(e.target.value)
-      ctx.sala()?.trocarMic(e.target.value)
-    }
-    $('#saida', el).onchange = (e) => {
-      gravar('saida', e.target.value)
-      ctx.sala()?.usarSaida(e.target.value)
-    }
   }
 
   // ------------------------------------------------------------------ aplicativo
   async function aplicativo(el) {
-    const a = { mic: 'Ctrl+Shift+M', som: 'Ctrl+Shift+D', atender: 'Ctrl+Shift+L', ...ler('atalhos', {}) }
+    const a = lerAtalhos()
     const linhas = { mic: 'Desligar ou ligar o microfone', som: 'Parar ou voltar a ouvir', atender: 'Atender ou desligar a ligação' }
     const auto = await abreComWindows()
     const versao = await versaoAtual()
@@ -338,8 +376,14 @@ export function abrirAjustes(abaInicial, ctx) {
         <label class="chave"><input type="checkbox" id="recados" ${ler('recados', true) ? 'checked' : ''}><span>Mostrar no canto da tela a mensagem que chega quando estou em outro programa</span></label>
       </fieldset>
       <fieldset><legend>Atalhos que funcionam dentro do jogo</legend>
-        ${Object.entries(linhas).map(([k, n]) => `<label class="atalho">${n}<input readonly data-atalho="${k}" value="${esc(a[k])}"></label>`).join('')}
-        <p class="dica">Clique no campo e aperte a combinação. Backspace deixa sem atalho.</p>
+        ${Object.entries(linhas).map(([k, n]) => `<label class="atalho">${n}<input readonly data-atalho="${k}" value="${esc(nomeDoAtalho(a[k]))}" placeholder="Nenhum"></label>`).join('')}
+        <p class="dica">Clique no campo e aperte o que quiser: uma tecla só, uma combinação ou um botão do mouse. Backspace deixa sem atalho. Uma tecla só continua funcionando no jogo e nos outros programas, então escolha uma que você não use para digitar.</p>
+      </fieldset>
+      <fieldset><legend>Por cima do jogo</legend>
+        <label>Quem está falando e se o microfone está desligado<select id="sobre">${opcoes(MODOS, modoSobre())}</select></label>
+        <label>Lugar na tela<select id="sobreCanto">${opcoes(CANTOS, cantoSobre())}</select></label>
+        <label class="chave"><input type="checkbox" id="avisoMudo" ${ler('avisoMudo', true) ? 'checked' : ''}><span>Avisar quando eu falar com o microfone desligado</span></label>
+        <p class="dica">Aparece durante a ligação, quando outro programa está na frente. Não atrapalha o clique e não sai na transmissão. No jogo, use o modo janela sem bordas: em tela cheia exclusiva o Windows não deixa nada aparecer por cima.</p>
       </fieldset>`}
       <fieldset><legend>Segurança da conta</legend>
         <form id="fs" class="linha"><label>Senha atual<input type="password" id="atual" autocomplete="current-password"></label><label>Nova senha<input type="password" id="senha" autocomplete="new-password"></label><button class="bt">Trocar senha</button></form>
@@ -347,7 +391,17 @@ export function abrirAjustes(abaInicial, ctx) {
         <button class="bt" id="outros" style="justify-self:start" type="button">Sair dos outros aparelhos</button>
       </fieldset>
       <p class="dica">${naWeb ? 'Cisco Voice no navegador. Ele se atualiza sozinho quando a página abre.' : `Cisco Voice ${esc(versao)}. Quando sair uma versão nova, aparece um aviso para atualizar.`}</p></div>`
-    if (!naWeb) $('#recados', el).onchange = (e) => gravar('recados', e.target.checked)
+    if (!naWeb) {
+      $('#recados', el).onchange = (e) => gravar('recados', e.target.checked)
+      for (const k of ['sobre', 'sobreCanto']) $('#' + k, el).onchange = (e) => {
+        gravar(k, e.target.value)
+        ctx.sala()?.verSobre()
+      }
+      $('#avisoMudo', el).onchange = (e) => {
+        gravar('avisoMudo', e.target.checked)
+        ctx.sala()?.pintarMic()
+      }
+    }
     if (!naWeb) $('#auto', el).onchange = async (e) => {
       try {
         await setAbreComWindows(e.target.checked)
@@ -356,19 +410,10 @@ export function abrirAjustes(abaInicial, ctx) {
         toast('O Windows não deixou mudar essa opção.')
       }
     }
-    $$('[data-atalho]', el).forEach((i) => (i.onkeydown = (e) => {
-      if (e.key === 'Tab' || e.key === 'Escape') return
-      e.preventDefault()
-      let combo = ''
-      if (e.key !== 'Backspace') {
-        if (!/^(Key[A-Z]|Digit\d|F\d+|Numpad\d)$/.test(e.code)) return
-        const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean)
-        const solta = /^F\d+$/.test(e.code)
-        if (!mods.length && !solta) return toast('Use junto com Ctrl, Alt ou Shift, para não atrapalhar o jogo.')
-        combo = [...mods, e.code.replace(/^(Key|Digit)/, '')].join('+')
-        if (Object.entries(a).some(([k, v]) => v === combo && k !== i.dataset.atalho)) return toast('Essa combinação já está em outro atalho.')
-      }
-      i.value = a[i.dataset.atalho] = combo
+    $$('[data-atalho]', el).forEach((i) => escutarAtalho(i, (novo) => {
+      if (novo && Object.entries(a).some(([k, v]) => nomeDoAtalho(v) === nomeDoAtalho(novo) && k !== i.dataset.atalho)) return toast('Essa tecla já está em outro atalho.')
+      a[i.dataset.atalho] = novo
+      i.value = nomeDoAtalho(novo)
       gravar('atalhos', a)
       ctx.ligarAtalhos()
     }))

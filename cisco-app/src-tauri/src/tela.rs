@@ -276,9 +276,9 @@ pub fn fechar_risco(app: AppHandle) {
     }
 }
 
-/// Só no teste automático: a camada fica fora de qualquer captura, e o teste precisa vê-la.
+/// Só no teste automático: as camadas ficam fora de qualquer captura, e o teste precisa vê-las.
 #[cfg(feature = "teste")]
 #[tauri::command]
 pub fn deixar_fotografar(app: AppHandle) -> tauri::Result<()> {
-    app.get_webview_window("risco").map_or(Ok(()), |j| j.set_content_protected(false))
+    ["risco", "sobre"].iter().filter_map(|r| app.get_webview_window(r)).try_for_each(|j| j.set_content_protected(false))
 }

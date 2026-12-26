@@ -332,7 +332,6 @@ dd { font-weight: 600; }
 @keyframes tilintar { 0%, 50%, 100% { transform: none; } 10%, 30% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
 
 /* ---------------------------------------------------------------- sala */
-.sala { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
 .sala-topo { display: flex; align-items: center; gap: 10px; background: var(--painel); border-radius: var(--raio); padding: 10px 20px 10px 14px; animation: subir 0.4s var(--suave); }
 .com-quem { display: flex; align-items: center; gap: 13px; margin-right: auto; min-width: 0; }
 time { color: var(--fraco); font-variant-numeric: tabular-nums; }
@@ -361,23 +360,11 @@ time { color: var(--fraco); font-variant-numeric: tabular-nums; }
 .mut { display: none; color: color-mix(in srgb, var(--ruim) 70%, var(--texto)); }
 .mudo .mut { display: grid; }
 .mut .ic { width: 17px; height: 17px; }
-.com-tela { grid-template-rows: auto minmax(0, 1fr) auto auto; }
-.com-tela .palco { display: block; }
-.com-tela .tiles { grid-template-columns: 200px 200px; justify-content: center; }
-.com-tela .tile { padding: 8px 12px; grid-auto-flow: column; align-items: center; gap: 12px; }
-.com-tela .tile .avatar { --t: 38px; }
-.controles { justify-self: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; background: var(--painel); border-radius: calc(var(--raio) * 1.2); padding: 10px 12px; animation: subir 0.5s var(--suave) 0.18s backwards; }
 .junto { display: flex; gap: 4px; }
 .junto select { width: 178px; }
-.vol { display: flex; align-items: center; gap: 8px; padding: 0 6px; }
-.vol span { display: none; }
-.vol input { width: 88px !important; }
 /* música juntos: uma coluna ao lado dos quadros */
-.com-musica { grid-template-columns: minmax(0, 1fr) 360px; }
-.com-musica :is(.sala-topo, .controles) { grid-column: 1 / -1; }
-.musica { grid-column: 2; min-height: 0; display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr); background: var(--painel); border-radius: var(--raio); overflow: hidden; animation: chegar 0.42s var(--suave); }
+.musica { min-height: 0; display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr); background: var(--painel); border-radius: var(--raio); overflow: hidden; animation: chegar 0.42s var(--suave); }
 .musica [hidden], .musica[hidden] { display: none; }
-.com-tela .musica { grid-row: 2 / 4; }
 @keyframes chegar { from { opacity: 0; transform: translateX(26px); } }
 .musica > * { grid-column: 1; min-width: 0; }
 .musica header { grid-row: 1; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 18px; }
@@ -423,21 +410,6 @@ button.m-item, .m-toca { padding: 6px 10px; }
 .m-tira { background: none; width: 36px; height: 36px; margin-right: 4px; opacity: 0; }
 .m-item:hover .m-tira, .m-tira:focus-visible { opacity: 1; }
 .m-livre { padding: 12px 10px 6px; font-size: 0.93em; }
-/* janela estreita: os quadros encolhem e a música ocupa o meio */
-@media (max-width: 1080px) {
-  .com-musica { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
-  .com-musica .musica { grid-column: 1; grid-row: 3; }
-  .musica.tocando { grid-template: auto 202px auto minmax(0, 1fr) / 300px minmax(0, 1fr); overflow: auto; }
-  .musica.tocando :is(header, #mForm, .m-rola) { grid-column: 1 / -1; }
-  .musica.tocando .m-agora { grid-area: 2 / 2; align-content: center; }
-  .musica.tocando #mForm { grid-row: 3; padding-top: 10px; }
-  .musica.tocando .m-rola { grid-row: 4; min-height: 130px; }
-  .com-musica .tiles { grid-template-columns: 200px 200px; justify-content: center; }
-  .com-musica .tile { padding: 8px 12px; grid-auto-flow: column; align-items: center; gap: 12px; }
-  .com-musica .tile .avatar { --t: 38px; }
-  .com-musica.com-tela { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr) auto; }
-  .com-musica.com-tela .tiles { display: none; }
-}
 ::view-transition-group(*) { animation-duration: 0.38s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
 .casa > .fantasma { position: absolute; inset: 10px 10px 10px 306px; height: auto; z-index: 2; pointer-events: none; animation: sumir 0.36s ease-in forwards; }
 .com-barra .casa > .fantasma { top: 0; }
@@ -717,10 +689,8 @@ legend { font-weight: 700; font-size: 1.08em; padding: 0; margin-bottom: 12px; }
 .rapida button { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 0 16px 0 12px; border-radius: 99px; background: var(--painel); color: var(--texto); font-weight: 600; transition: background 0.18s; }
 .rapida button:hover { background: var(--toque); }
 .rapida .ic { width: 18px; height: 18px; }
-.sala:not(.com-tela):has(.rapida:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto auto; }
 .com-tela .rapida { display: none; }
 body:has(.rapida:not([hidden])) #toast { bottom: 156px; }
-.com-musica .rapida { grid-column: 1 / -1; }
 .o-que { width: 330px; }
 .o-que h3 { padding: 6px 12px; font-size: 1em; }
 .o-que .abertas { max-height: min(340px, 50vh); overflow: auto; }

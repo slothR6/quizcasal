@@ -9,6 +9,7 @@ import './style.css'
 import './ferramentas.css'
 import './conversa.css'
 import './casa.css'
+import './ligacao.css'
 import deitado from './gato/deitado.svg?raw'
 import * as nuvem from './nuvem.js'
 import { $, $$, esc, ler, gravar, svg, toast, logo } from './util.js'
@@ -25,6 +26,7 @@ import * as cofre from './cofre.js'
 import { perguntarAparelhos } from './seguranca.js'
 import { abrirConversa, resumir } from './conversa.js'
 import { abrirJogos, mostrarConvite, codigoOk } from './jogos.js'
+import { lerAtalhos, nomeDoAtalho } from './teclas.js'
 import { bip, plim } from './toque.js'
 import { noApp, minimizar, maximizar, fecharJanela, aoResponderAviso, atalhosGlobais, mostrarJanela, procurarAtualizacao, mostrarRecado, fecharRecado } from './nativo.js'
 
@@ -523,11 +525,25 @@ async function telaPrincipal(meuId) {
   }
 
   // ---- ligação
+  let retomar = null // o programa fechou no meio da ligação para se atualizar: volta para ela como estava
+  // Alguém continua na ligação de onde eu saí (ou caí)
+  function pintarVolta(l) {
+    $('#volta')?.remove()
+    if (!l || !achar(l.com)) return
+    const p = achar(l.com)
+    $('.casa').insertAdjacentHTML('beforeend', `<div id="volta" role="status">${avatar(p, { tamanho: 'p' })}<span><b>${esc(p.nome)}</b> continua na ligação</span><button class="bt cheio">Voltar</button></div>`)
+    $('#volta .bt').onclick = () => {
+      const falta = semChave(l.com)
+      falta ? toast(falta, 7000) : ligacao.voltar()
+    }
+  }
   const ligacao = criarLigacao({
     eu: meuId,
     enviar: (m) => canal.enviar({ ...m, aparelho: cofre.meuAparelho() }),
     avisar: toast,
     nomeDe,
+    aoOutroSair: () => sala?.outroSaiu(),
+    aoPoderVoltar: pintarVolta,
     corDe: (id) => normalizarVisual(achar(id)?.visual).cor1,
     mudou(l) {
       if (l) prepararRotas()
@@ -553,8 +569,11 @@ async function telaPrincipal(meuId) {
           eu: eu(),
           outro: achar(l.com),
           aoSumir: ligacao.encerrar,
-          aoDesligar: () => ligacao.caiu('desligou'),
-          aoCair: () => ligacao.caiu(),
+          mudoDeInicio: retomar?.mudo,
+          surdoDeInicio: retomar?.surdo,
+          aoOutroSair: () => ligacao.esperar(true),
+          aoOutroVoltar: () => (ligacao.esperar(false), bip(true)),
+          aoNaoVir: () => ligacao.caiu(),
           abrirPapo: (el, fecharPapo) => (conversa = abrirConversa(el, contexto(quem, { naCall: true, fecharPapo }))),
           fecharPapo: fecharConversa,
         })
@@ -571,6 +590,7 @@ async function telaPrincipal(meuId) {
         setTimeout(() => fantasma.remove(), 380)
       }
       pintarLado()
+      pintarAtualizar()
     },
   })
 
@@ -617,6 +637,7 @@ async function telaPrincipal(meuId) {
       if (m.tipo === 'perfil') return recarregar()
       if (m.tipo === 'jogo' || m.tipo === 'jogo-ok') return conviteDeJogo(m)
       if (m.tipo === 'digitando') return m.de !== meuId && conversa?.com === m.de && conversa.digitando()
+      if (m.tipo === 'esperando' && (m.para !== meuId || !cofre.confiavel(m.de, m.aparelho))) return
       if ((m.tipo === 'ligar' || m.tipo === 'aceitar') && m.de !== meuId && m.para === meuId && !cofre.confiavel(m.de, m.aparelho)) return ligacaoSemChave(m)
       ligacao.receber(m)
     },
@@ -644,10 +665,9 @@ async function telaPrincipal(meuId) {
   }
 
   // ---- atalhos do Windows e resposta da janelinha
-  const acoes = { mic: () => sala?.alternarMic(), som: () => sala?.alternarSom(), atender: () => (ligacao.atual?.fase === 'call' ? ligacao.encerrar() : ligacao.atender()) }
+  const acoes = { mic: () => sala?.alternarMic(nomeDoAtalho(lerAtalhos().mic)), som: () => sala?.alternarSom(nomeDoAtalho(lerAtalhos().som)), atender: () => (ligacao.atual?.fase === 'call' ? ligacao.encerrar() : ligacao.atender()) }
   async function ligarAtalhos() {
-    const a = { mic: 'Ctrl+Shift+M', som: 'Ctrl+Shift+D', atender: 'Ctrl+Shift+L', ...ler('atalhos', {}) }
-    const recusados = await atalhosGlobais(Object.fromEntries(Object.entries(a).map(([k, t]) => [t, acoes[k]])))
+    const recusados = await atalhosGlobais(Object.entries(lerAtalhos()).map(([id, atalho]) => ({ id, atalho, acao: acoes[id] })))
     if (recusados.length) toast(`Outro programa já usa ${recusados.join(' e ')}. Troque o atalho nos ajustes.`, 8000)
   }
   ligarAtalhos()
@@ -687,39 +707,60 @@ async function telaPrincipal(meuId) {
       },
     })
   }
-  // ---- versão nova: oferece, sem interromper ligação
+  // ---- versão nova: baixa em silêncio e oferece. Um clique troca de versão e volta para a ligação
   let atualizacao = null
+  let baixada = null
   async function verAtualizacao() {
     atualizacao ??= await procurarAtualizacao().catch(() => null)
     if (!atualizacao || $('#btAtualizar')) return
-    $('#atualiza').innerHTML = `<button id="btAtualizar">${svg('baixar')}<span><b>Versão ${esc(atualizacao.version)} disponível</b><small>Clique para atualizar</small></span></button>`
-    $('#btAtualizar').onclick = async () => {
-      if (ligacao.atual) return toast('Termine a ligação antes de atualizar.')
-      const bt = $('#btAtualizar')
-      const texto = $('small', bt)
-      bt.disabled = true
-      texto.textContent = 'Baixando'
-      let total = 0
-      let veio = 0
-      try {
-        await atualizacao.downloadAndInstall(({ event, data }) => {
-          if (event === 'Started') total = data.contentLength ?? 0
-          if (event === 'Progress' && total) {
-            veio += data.chunkLength
-            const p = Math.min(100, Math.round((veio / total) * 100))
-            texto.textContent = p < 100 ? `Baixando, ${p}%` : 'Instalando. Já abre de novo.'
-            bt.style.setProperty('--p', p + '%')
-          }
-        })
-      } catch {
-        bt.disabled = false
-        texto.textContent = 'Tentar de novo'
-        toast('Não consegui baixar a atualização. Confira a internet.')
+    baixada ??= atualizacao.download().then(() => true, () => (baixada = null))
+    await baixada
+    if ($('#btAtualizar')) return
+    $('#atualiza').innerHTML = `<button id="btAtualizar">${svg('baixar')}<span><b>Versão ${esc(atualizacao.version)} pronta</b><small></small></span></button>`
+    $('#btAtualizar').onclick = atualizar
+    pintarAtualizar()
+  }
+  function pintarAtualizar() {
+    const texto = $('#btAtualizar small')
+    if (texto && !$('#btAtualizar').disabled) texto.textContent = sala ? 'Um clique: fecha, atualiza e volta para a ligação' : 'Um clique e já abre atualizado'
+  }
+  async function atualizar() {
+    const bt = $('#btAtualizar')
+    const texto = $('small', bt)
+    const l = ligacao.atual
+    bt.disabled = true
+    try {
+      if (!(await baixada)) {
+        texto.textContent = 'Baixando'
+        await atualizacao.download()
+        baixada = Promise.resolve(true)
+      }
+      texto.textContent = 'Trocando de versão'
+      if (l?.fase === 'call') {
+        gravar('retomar', { id: l.id, com: l.com, ate: Date.now() + 180000, ...sala.estado() })
+        await sala.despedir()
+      }
+      await atualizacao.install() // no Windows o programa fecha aqui, e abre de novo na versão nova
+    } catch {
+      bt.disabled = false
+      toast('Não consegui atualizar agora. Confira a internet e tente de novo.')
+      pintarAtualizar()
+      if (l?.fase === 'call' && ligacao.atual?.id === l.id) {
+        ligacao.encerrar()
+        voltarDaAtualizacao()
       }
     }
   }
+  function voltarDaAtualizacao() {
+    const r = ler('retomar', null)
+    localStorage.removeItem('cv-retomar')
+    if (!(r?.ate > Date.now()) || !achar(r.com) || semChave(r.com)) return
+    retomar = r
+    ligacao.voltar({ id: r.id, com: r.com })
+    retomar = null
+  }
   verAtualizacao()
-  setInterval(verAtualizacao, 4 * 60 * 60 * 1000)
+  setInterval(verAtualizacao, 30 * 60 * 1000)
 
   $('#btEu').onclick = () => verPerfil(meuId)
   $('.eu').oncontextmenu = (e) => menu(e, [['pessoa', 'Ver meu perfil', () => verPerfil(meuId)], ['lapis', 'Editar perfil', () => ajustes('perfil')], ['copiar', 'Copiar meu usuário', () => copiar('@' + eu().usuario, 'Usuário copiado.')]])
@@ -728,6 +769,7 @@ async function telaPrincipal(meuId) {
   canal.sincronizar(com('amigo').map((p) => p.id))
   pintarLado()
   pintarCentro()
+  voltarDaAtualizacao()
   lerNumeros()
   perguntarAparelhos(meuId, aparelhosMudaram)
   for (const x of lista) if (x.id !== meuId) nuvem.limparAnexosAbertos(meuId, x.id).catch(() => {})

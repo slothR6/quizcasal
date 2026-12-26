@@ -1,15 +1,19 @@
 // Quem liga para quem: chamar, tocar, atender, recusar. Depois de atender, entra a call (sala.js).
 // O "ligar" é repetido a cada 3 s com o mesmo id, então toca mesmo se o app do outro acabou de abrir.
+// Se um sai, o outro continua na ligação por um tempo e repete "esperando": quem saiu ganha o botão de voltar.
 import { tocar, parar, bip } from './toque.js'
 import { mostrarAviso, fecharAviso, fecharRecado } from './nativo.js'
 
 const TEMPO_MAX = 45000
+export const ESPERA = 5 * 60000
 
-export function criarLigacao({ eu, enviar, mudou, avisar, corDe, nomeDe }) {
+export function criarLigacao({ eu, enviar, mudou, avisar, corDe, nomeDe, aoOutroSair, aoPoderVoltar }) {
   let atual = null // { id, com, fase: 'chamando' | 'tocando' | 'call' }
   let repete = null
   let limite = null
   let ultimoToque = 0
+  let volta = null // { id, com } da ligação em que o outro ficou esperando
+  let some = null
   const encerradas = new Set() // ids que já acabaram: ignora repetição atrasada
 
   function trocar(nova) {
@@ -19,12 +23,43 @@ export function criarLigacao({ eu, enviar, mudou, avisar, corDe, nomeDe }) {
     fecharAviso()
     if (atual && atual.id !== nova?.id) encerradas.add(atual.id)
     atual = nova
+    if (atual) podeVoltar(null)
     mudou(atual)
   }
   const manda = (tipo, l = atual) => enviar({ tipo, id: l.id, para: l.com })
 
+  function podeVoltar(l) {
+    clearTimeout(some)
+    if (l) some = setTimeout(() => podeVoltar(null), 10000) // o outro parou de esperar
+    if (l?.id === volta?.id) return
+    volta = l
+    aoPoderVoltar(volta)
+  }
+  // Entra de novo na ligação em que o outro ficou. Também é assim que o programa volta sozinho depois de atualizar
+  function voltar(l = volta) {
+    if (!l || atual) return
+    encerradas.delete(l.id)
+    trocar({ id: l.id, com: l.com, fase: 'call' })
+  }
+  // A sala avisa: o outro saiu (true) ou chegou (false)
+  function esperar(sim) {
+    if (atual?.fase !== 'call' || !!atual.sozinho === sim) return
+    clearInterval(repete)
+    clearTimeout(limite)
+    atual.sozinho = sim
+    if (!sim) return
+    manda('esperando')
+    repete = setInterval(() => manda('esperando'), 3000)
+    limite = setTimeout(() => {
+      const nome = nomeDe(atual.com)
+      encerrar()
+      avisar(`${nome} não voltou. A ligação foi encerrada.`, 15000)
+    }, ESPERA)
+  }
+
   function ligar(com) {
     if (atual) return
+    if (volta?.com === com) return voltar()
     trocar({ id: crypto.randomUUID(), com, fase: 'chamando' })
     manda('ligar')
     repete = setInterval(() => manda('ligar'), 3000)
@@ -66,6 +101,8 @@ export function criarLigacao({ eu, enviar, mudou, avisar, corDe, nomeDe }) {
         if (atual.fase === 'call') manda('aceitar')
         return
       }
+      // Eu esperava essa pessoa e ela ligou de novo: vale a ligação nova
+      if (atual?.sozinho && atual.com === m.de) trocar(null)
       // Os dois ligaram ao mesmo tempo: vale a chamada de quem tem o id menor, sem tocar para ninguém
       if (atual?.fase === 'chamando' && atual.com === m.de) {
         if (m.de < eu) {
@@ -85,6 +122,11 @@ export function criarLigacao({ eu, enviar, mudou, avisar, corDe, nomeDe }) {
       if (!document.hasFocus()) mostrarAviso(nomeDe(m.de), corDe(m.de))
       return
     }
+    if (m.tipo === 'esperando') {
+      if (!atual) podeVoltar({ id: m.id, com: m.de })
+      return
+    }
+    if (m.tipo === 'desligar' && volta?.id === m.id) return podeVoltar(null)
     if (atual?.id !== m.id) return
     if (m.tipo === 'aceitar' && atual.fase === 'chamando') {
       trocar({ ...atual, fase: 'call' })
@@ -99,17 +141,16 @@ export function criarLigacao({ eu, enviar, mudou, avisar, corDe, nomeDe }) {
       trocar(null)
       avisar(`Ligação perdida de ${nomeDe(m.de)}.`, 15000)
     } else if (m.tipo === 'desligar' && atual.fase === 'call') {
-      caiu('desligou')
+      aoOutroSair()
     }
   }
 
-  function caiu(motivo) {
+  function caiu() {
     if (atual?.fase !== 'call') return
-    const nome = nomeDe(atual.com)
     bip(false)
     trocar(null)
-    avisar(motivo === 'desligou' ? `${nome} desligou.` : 'A ligação caiu.')
+    avisar('A ligação caiu.')
   }
 
-  return { ligar, atender, encerrar, receber, caiu, get atual() { return atual } }
+  return { ligar, atender, encerrar, receber, caiu, voltar, esperar, get atual() { return atual }, get volta() { return volta } }
 }

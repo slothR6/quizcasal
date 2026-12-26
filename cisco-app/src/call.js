@@ -12,9 +12,9 @@ export const SOM_TELA = 2
 
 // Qualidade da transmissão de tela
 export const PRESETS = {
-  filme: { nome: 'Filme 1080p 60', w: 1920, h: 1080, fps: 60, kbps: 8000, hint: 'motion', degr: 'maintain-framerate' },
-  leve: { nome: 'Leve 720p 60', w: 1280, h: 720, fps: 60, kbps: 4000, hint: 'motion', degr: 'maintain-framerate' },
-  nitido: { nome: 'Texto nítido 1080p 30', w: 1920, h: 1080, fps: 30, kbps: 5000, hint: 'detail', degr: 'maintain-resolution' },
+  filme: { nome: 'Filme 1080p 60', w: 1920, h: 1080, fps: 60, kbps: 12000, hint: 'motion' },
+  leve: { nome: 'Leve 720p 60', w: 1280, h: 720, fps: 60, kbps: 6000, hint: 'motion' },
+  nitido: { nome: 'Texto nítido 1080p 30', w: 1920, h: 1080, fps: 30, kbps: 6000, hint: 'detail' },
 }
 
 // Som estéreo e com mais qualidade (vale para o som da tela; o mic continua leve)
@@ -26,6 +26,18 @@ function ajustarOpus(sdp) {
     return extra ? `a=fmtp:${pt} ${params};${extra}` : linha
   })
 }
+
+// A conexão nasce estimando 0,3 Mbps e leva muitos segundos para descobrir que há mais: a tela começaria borrada.
+// Vale no que chega do outro lado, então funciona também com quem ainda não atualizou.
+const comArranque = (sdp) => sdp.replace(/a=fmtp:\d+ (?=.*(?:profile-level-id|profile-id|level-idx)=).*/g, (l) => l + ';x-google-start-bitrate=5000')
+
+// Quanto encolher a imagem para a banda que existe (kbps). O navegador faria isso sozinho, mas ele derruba para 180 linhas
+// e não volta, mesmo com internet sobrando. O segundo número é para voltar a crescer: a folga evita ficar trocando.
+const DEGRAUS = [
+  [3000, 3800, 1],
+  [1500, 2000, 1.5],
+  [0, 0, 2],
+]
 
 // H.264 primeiro: quase toda placa de vídeo codifica em hardware, sobra CPU para o jogo
 function preferirH264(transceiver) {
@@ -55,6 +67,8 @@ export function criarCall({ canalDaCall, contas, eventos }) {
   let pendentes = []
   let vigia = null
   let abriu = false // esta tentativa chegou a conectar
+  let encolhe = 1 // quanto a imagem da tela está reduzida agora
+  const foram = new Set() // conexões do outro que já se despediram
   let motivo = null // por que a tentativa anterior não deu certo: fica na tela no lugar de "Conectando"
   let estadoLocal = { mudo: false, tela: false, v: 3 } // v: 2 = sabe tocar música junto, 3 = sabe desenhar na tela
 
@@ -67,21 +81,21 @@ export function criarCall({ canalDaCall, contas, eventos }) {
         clearTimeout(sumiu)
         sumiu = setTimeout(() => {
           eventos.status?.('esperando')
-          sumiu = setTimeout(() => eventos.caiu?.(), 45000)
+          sumiu = setTimeout(() => eventos.ninguem?.(), 45000)
         }, 8000)
       }
       if ((s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') && pc?.connectionState !== 'connected') eventos.status?.('erro-sinal')
     },
     onPresenca(lista) {
       if (!lista.some((p) => p.id === eu.id)) return // a minha entrada ainda está chegando
-      const dois = [...lista].sort((a, b) => a.desde - b.desde || (a.id < b.id ? -1 : 1)).slice(0, 2)
-      if (!dois.some((p) => p.id === eu.id)) return eventos.status?.('ocupada')
-      const o = dois.find((p) => p.id !== eu.id) || null
+      // Quem caiu e voltou aparece duas vezes por um tempo: vale a entrada mais nova
+      const o = lista.filter((p) => p.id !== eu.id && p.conta !== contas.conta && !foram.has(p.id)).sort((a, b) => b.desde - a.desde)[0]
       if (!o) {
-        // O servidor de sinal pode oscilar com a call direta funcionando: só desiste se a call também caiu
+        // O servidor de sinal pode oscilar com a call direta funcionando: só vale se a call também caiu
         if (outro) {
           clearTimeout(sumiu)
-          sumiu = setTimeout(() => pc?.connectionState !== 'connected' && eventos.caiu?.(), 20000)
+          const conferir = () => (pc?.connectionState === 'connected' ? (sumiu = setTimeout(conferir, 1500)) : perdeu())
+          sumiu = setTimeout(conferir, 5000)
         }
         return
       }
@@ -92,12 +106,13 @@ export function criarCall({ canalDaCall, contas, eventos }) {
       if (souQuemLiga()) ligar()
     },
     async onMsg(m) {
+      if (foram.has(m.de)) return
       if (m.tipo === 'oferta') {
         if (outro?.id !== m.de) {
           outro = { id: m.de }
         }
         if (!pc || conexao !== m.conexao) novaConexao(m.conexao)
-        await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp })
+        await pc.setRemoteDescription({ type: 'offer', sdp: comArranque(m.sdp) })
         const ts = pc.getTransceivers()
         ts.forEach((t, i) => {
           t.direction = 'sendrecv'
@@ -110,7 +125,7 @@ export function criarCall({ canalDaCall, contas, eventos }) {
         await pc.setLocalDescription(resp)
         sinal.enviar({ tipo: 'resposta', para: m.de, conexao, sdp: pc.localDescription.sdp })
       } else if (m.tipo === 'resposta' && m.conexao === conexao && pc?.signalingState === 'have-local-offer') {
-        await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp })
+        await pc.setRemoteDescription({ type: 'answer', sdp: comArranque(m.sdp) })
         await usarPendentes()
       } else if (m.tipo === 'ice' && m.conexao === conexao && pc) {
         if (pc.remoteDescription) pc.addIceCandidate(m.c).catch(() => {})
@@ -121,6 +136,16 @@ export function criarCall({ canalDaCall, contas, eventos }) {
 
   async function usarPendentes() {
     for (const c of pendentes.splice(0)) await pc.addIceCandidate(c).catch(() => {})
+  }
+
+  // O outro saiu, ou o programa dele fechou. A sala fica aberta, e quando ele entrar de novo conecta sozinha.
+  function perdeu(volta) {
+    if (!outro) return
+    outro = null
+    motivo = null
+    clearTimeout(sumiu)
+    fechar()
+    eventos.saiu?.(volta)
   }
 
   function fechar() {
@@ -149,7 +174,10 @@ export function criarCall({ canalDaCall, contas, eventos }) {
     dc.onmessage = ({ data }) => {
       try {
         const m = JSON.parse(data)
-        if (m.tchau) eventos.desligou?.()
+        if (m.tchau) {
+          foram.add(outro?.id)
+          perdeu(m.volta)
+        }
         else if (m.musica !== undefined) eventos.musica?.(m.musica)
         else if (m.desenho) eventos.desenho?.(m.desenho)
         else eventos.remoto?.({ mudo: !!m.mudo, tela: !!m.tela, v: m.v || 1 })
@@ -226,7 +254,7 @@ export function criarCall({ canalDaCall, contas, eventos }) {
     const ts = pc.getTransceivers()
     const ajustes = [
       [MIC, { maxBitrate: 64000, priority: 'high', networkPriority: 'high' }],
-      [TELA, { maxBitrate: preset.kbps * 1000, maxFramerate: preset.fps, priority: 'medium', networkPriority: 'medium' }],
+      [TELA, { maxBitrate: preset.kbps * 1000, maxFramerate: preset.fps, scaleResolutionDownBy: encolhe, priority: 'medium', networkPriority: 'medium' }],
       [SOM_TELA, { maxBitrate: 192000, priority: 'high', networkPriority: 'high' }],
     ]
     for (const [i, enc] of ajustes) {
@@ -236,11 +264,24 @@ export function criarCall({ canalDaCall, contas, eventos }) {
         const p = sender.getParameters()
         if (!p.encodings?.length) p.encodings = [{}]
         Object.assign(p.encodings[0], enc)
-        if (i === TELA) p.degradationPreference = preset.degr
+        if (i === TELA) p.degradationPreference = 'maintain-resolution'
         await sender.setParameters(p)
       } catch {}
     }
   }
+
+  // Com a tela no ar, confere a banda a cada 2 s e escolhe o tamanho da imagem
+  const cuidar = setInterval(async () => {
+    if (!faixas[TELA] || pc?.connectionState !== 'connected') return
+    let banda = 0
+    ;(await pc.getStats()).forEach((s) => s.type === 'candidate-pair' && s.nominated && (banda = Math.max(banda, s.availableOutgoingBitrate || 0)))
+    if (!banda) return
+    const k = banda / 1000
+    const novo = DEGRAUS.find(([cai, sobe, e]) => k >= (e < encolhe ? sobe : cai))[2]
+    if (novo === encolhe) return
+    encolhe = novo
+    configurarEnvio()
+  }, 2000)
 
   function enviarEstado() {
     if (dc?.readyState === 'open') dc.send(JSON.stringify(estadoLocal))
@@ -269,7 +310,7 @@ export function criarCall({ canalDaCall, contas, eventos }) {
     async stats() {
       if (!pc || pc.connectionState !== 'connected') return null
       const r = await pc.getStats()
-      const out = { rtt: null, rota: null, tela: null, nivelOutro: 0, nivelMeu: 0 }
+      const out = { rtt: null, rota: null, tela: null, envio: null, nivelOutro: 0, nivelMeu: 0 }
       let par = null
       r.forEach((s) => {
         if (s.type === 'transport' && s.selectedCandidatePairId) par = r.get(s.selectedCandidatePairId)
@@ -286,14 +327,22 @@ export function criarCall({ canalDaCall, contas, eventos }) {
       const midMic = ts[MIC]?.mid
       r.forEach((s) => {
         if (s.type === 'inbound-rtp' && s.kind === 'video' && s.mid === midTela && s.framesDecoded) out.tela = s
+        if (s.type === 'outbound-rtp' && s.kind === 'video' && s.mid === midTela && s.frameHeight && faixas[TELA]) out.envio = s
         if (s.type === 'inbound-rtp' && s.kind === 'audio' && s.mid === midMic) out.nivelOutro = s.audioLevel || 0
         if (s.type === 'media-source' && s.kind === 'audio' && s.trackIdentifier === faixas[MIC]?.id) out.nivelMeu = s.audioLevel || 0
       })
       return out
     },
-    desligar() {
-      if (dc?.readyState === 'open') dc.send('{"tchau":1}')
+    // o outro avisou, por fora da conexão, que desligou
+    outroSaiu() {
+      foram.add(outro?.id)
+      perdeu()
+    },
+    // volta: vai fechar só para atualizar e já entra de novo
+    desligar(volta) {
+      if (dc?.readyState === 'open') dc.send(JSON.stringify({ tchau: 1, volta }))
       clearTimeout(sumiu)
+      clearInterval(cuidar)
       // um instante para o "tchau" sair antes de fechar
       const fim = () => (fechar(), sinal.sair())
       dc?.readyState === 'open' ? setTimeout(fim, 150) : fim()

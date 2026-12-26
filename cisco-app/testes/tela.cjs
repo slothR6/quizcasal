@@ -66,7 +66,7 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   ok('fora do programa, avisa que não dá para riscar a própria tela', await ate(a, () => document.querySelector('#toast')?.textContent.includes('Só dá para desenhar')))
   await a.click('#bTela')
   ok('parar limpa tudo', (await ate(c, () => !document.querySelector('.com-tela'))) && (await a.isHidden('#bRisco')) && (await ate(a, () => !document.querySelector('#rapida').hidden)))
-  await a.click('#bSair'); await a.waitForTimeout(500)
+  await a.click('#bSair'); await c.click('#bSair'); await a.waitForTimeout(500)
   ok('nenhum erro no console', !erros.length, erros.slice(0, 6).join('\n'))
   await b.close()
   console.log(falhas ? falhas + ' falhas' : 'tudo certo')

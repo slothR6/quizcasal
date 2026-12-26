@@ -39,7 +39,8 @@ const tempo = (s) => {
 // As últimas músicas que tocaram aqui, para pôr de novo sem procurar
 const RECENTES = 12
 const lembrar = (x) => gravar('musicasRecentes', [{ id: x.id, titulo: x.titulo, canal: x.canal, dur: x.dur }, ...recentes().filter((r) => r.id !== x.id)].slice(0, RECENTES))
-const recentes = () => itens(ler('musicasRecentes', [])).map(({ id, titulo, canal, dur }) => ({ id, titulo, canal, dur }))
+const enxuta = ({ id, titulo, canal, dur }) => ({ id, titulo, canal, dur })
+const recentes = () => itens(ler('musicasRecentes', [])).map(enxuta)
 // Link de música do Spotify: a música é procurada pelo nome no YouTube
 export const linkSpotify = (t) => t.match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|album|playlist|artist|episode)\/([A-Za-z0-9]{22})/)
 const capa = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`
@@ -48,12 +49,23 @@ const item = (x) =>
   /^[\w-]{11}$/.test(x?.id) ? { id: x.id, titulo: String(x.titulo || 'Sem título').slice(0, 200), canal: String(x.canal || '').slice(0, 100), dur: Number(x.dur) || 0, de: x.de === 'dono' ? 'dono' : 'outro', n: String(x.n ?? '').slice(0, 40) } : null
 const itens = (l) => (Array.isArray(l) ? l.slice(0, MAX_FILA).map(item).filter(Boolean) : [])
 
+// A fila fica guardada neste PC a cada mudança. resto: o que faltava tocar. todas: a fila inteira
+function filaGuardada() {
+  const g = ler('fila', null)
+  const f = { resto: itens(g?.resto).map(enxuta), todas: itens(g?.todas).map(enxuta) }
+  return f.todas.length > 1 ? f : null
+}
+
 export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMudar, mini }) {
   // nada tocando: papel null. dono: manda. ouvinte: segue.
   let papel = null
   let m = null // { atual, fila, tocando, livre, pos, andando, em }
   let antes = [] // para o botão de voltar, só no dono
+  let foram = [] // tudo que tocou nesta fila, na ordem
+  let anterior = filaGuardada() // a fila que ficou para trás: fechou sem querer, caiu, acabou a ligação
   let aberta = false
+  let vez = 0 // quantas vezes a fila trocou de mãos porque o dono saiu da ligação. Se os dois se acharem donos, vale a menor
+  let pequeno = ler('musicaPequena', false) // playerzinho recolhido: só a capa
   let saiu = false // ouvinte que preferiu não ouvir
   let surdo = false
   let volume = ler('volMusica', 0.6)
@@ -62,6 +74,8 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
   let quadro = null // o iframe
   let pronto = false
   let tocadas = 0 // só o número, para as estatísticas da dupla
+  let tocou = null // n do último item que tocou de verdade
+  let errou = null
   let carregado = null // n do item que está no tocador
   let local = { s: -1, pos: 0, dur: 0 }
   let ajustado = 0
@@ -69,7 +83,7 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
   let fechada = false
 
   el.innerHTML = `
-    <header><h2>${svg('nota')}Música</h2><span class="de-quem" id="mQuem"></span><button class="ctl" id="mFim"></button></header>
+    <header><h2>${svg('nota')}Música</h2><span class="de-quem" id="mQuem"></span><button class="ctl" id="mFim"></button><button class="ctl" id="mRecolher" title="Recolher" aria-label="Recolher a lista">${svg('abaixo')}</button></header>
     <div class="m-tocador" id="mTocador"></div>
     <div class="m-vazio" id="mVazio">${logo}<b>Escolham a primeira música</b><p>Procure pelo nome. Também dá para colar link do YouTube ou do Spotify. Ela toca para você e ${esc(nomeOutro)}, no mesmo ponto.</p></div>
     <div class="m-agora" id="mAgora">
@@ -109,7 +123,13 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     local = d
     if (dono()) {
       const andando = d.s === 1
-      if (d.s === 0 && d.ev === 'estado' && carregado === m.atual.n) return proxima()
+      // Só acaba o que chegou a tocar: ao trocar de música o YouTube ainda repete o "acabou" da anterior
+      if (andando) tocou = carregado
+      if (d.s === 0) return tocou === carregado && carregado === m.atual.n ? proxima() : undefined
+      if (m.tocando && [-1, 5].includes(d.s) && Date.now() - ajustado > 5000) {
+        ajustado = Date.now()
+        mandar({ cmd: 'tocar' }) // carregou e não começou sozinha
+      }
       if (d.dur && !m.atual.dur) m.atual.dur = Math.round(d.dur)
       if (andando) falhas = 0
       // clicou no próprio vídeo para pausar ou tocar
@@ -151,6 +171,9 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
       carregado = m.atual.n
       tocadas++
       lembrar(m.atual)
+      foram.push(m.atual)
+      foram = foram.slice(-MAX_FILA)
+      guardar()
       ajustado = Date.now()
       local = { s: -1, pos: 0, dur: 0 }
       mandar({ cmd: 'carregar', id: m.atual.id, pos: dono() ? m.pos : alvo(), tocar: m.tocando })
@@ -171,6 +194,8 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     ajustado = Date.now()
   }
   function deuErro(codigo) {
+    if (errou === carregado && codigo !== 'rede') return // o mesmo erro repetido não pula duas
+    errou = carregado
     if (codigo === 'rede' || codigo === 153) return toast(ERROS.fora, 7000)
     if (!dono()) {
       // se o dono também não consegue, ele mesmo pula
@@ -186,13 +211,22 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     proxima()
   }
 
+  function guardar() {
+    if (!m?.atual && !m?.fila.length) return gravar('fila', { resto: [], todas: foram.map(enxuta) })
+    const resto = [m.atual, ...m.fila].filter(Boolean)
+    gravar('fila', { resto: resto.map(enxuta), todas: [...foram.filter((x) => x.n !== m.atual?.n), ...resto].slice(-MAX_FILA).map(enxuta) })
+  }
+
   // ---- fila (só no dono)
   function contar(tudo = true) {
     contar.em = Date.now()
     if (!dono()) return
     const { atual, fila, tocando, livre, andando } = m
-    enviar({ musica: tudo ? { atual, fila, tocando, livre, andando, pos: alvo() } : { tique: atual?.n, tocando, andando, pos: alvo() } })
-    if (tudo) pintar()
+    enviar({ musica: tudo ? { atual, fila, tocando, livre, andando, vez, pos: alvo() } : { tique: atual?.n, tocando, andando, pos: alvo() } })
+    if (tudo) {
+      guardar()
+      pintar()
+    }
   }
   const zerar = (atual) => Object.assign(m, { atual, pos: 0, andando: false, em: Date.now(), tocando: !!atual })
   function proxima() {
@@ -263,7 +297,9 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
   function comecar(lista) {
     papel = 'dono'
     saiu = false
+    vez = 0
     antes = []
+    foram = []
     m = { atual: null, fila: [], tocando: false, livre: ler('musicaLivre', false), pos: 0, andando: false, em: Date.now() }
     pedir('adicionar', { lista })
     aberta = false // a música vai para o playerzinho; a lupa abre a busca de novo
@@ -272,8 +308,11 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
   }
   function parar(avisar = true) {
     if (dono() && avisar) enviar({ musica: null })
+    if (m?.fila.length || m?.atual) anterior = filaGuardada()
+    foram = []
     papel = m = null
     saiu = aberta = false
+    vez = 0
     tocador()
     pintar()
     aoMudar()
@@ -295,22 +334,42 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     }
     if (dono()) {
       // os dois começaram ao mesmo tempo: um fica com o controle e o outro junta a fila dele
-      if (prioridade()) return
-      const minhas = [m.atual, ...m.fila].filter(Boolean)
+      // Depois de uma queda, os dois têm a mesma fila: vale a de quem era o dono
+      const dele = Number(r.vez) || 0
+      if (dele > vez) return contar()
+      if (dele === vez) {
+        if (prioridade()) return
+        const minhas = [m.atual, ...m.fila].filter(Boolean)
+        carregado = null
+        setTimeout(() => papel === 'ouvinte' && pedir('adicionar', { lista: minhas }), 300)
+      }
       papel = 'ouvinte'
-      carregado = null
-      setTimeout(() => papel === 'ouvinte' && pedir('adicionar', { lista: minhas }), 300)
     }
-    const nova = papel !== 'ouvinte'
+    const nova = !papel
+    vez = Number(r.vez) || 0
     papel = 'ouvinte'
     const tinha = m?.atual?.n
     m = { atual: item(r.atual), fila: itens(r.fila), tocando: !!r.tocando, livre: !!r.livre, andando: !!r.andando, pos: Number(r.pos) || 0, em: Date.now() }
-    if (nova) {
-      toast(`${nomeOutro} colocou música para vocês dois.`)
-    }
+    if (nova && m.atual) toast(`${nomeOutro} colocou música para vocês dois.`)
     if (tinha !== m.atual?.n) ajustado = 0
+    guardar()
     tocador()
     if (m.atual) seguir()
+    pintar()
+    aoMudar()
+  }
+
+  // O dono saiu da ligação: a música continua aqui, e a fila espera por ele
+  function outroSaiu() {
+    if (papel !== 'ouvinte') return
+    if (saiu || !m.atual) return parar(false)
+    const virar = (x) => x && { ...x, de: x.de === 'dono' ? 'outro' : 'dono' }
+    papel = 'dono'
+    vez++
+    antes = []
+    m = { ...m, atual: virar(m.atual), fila: m.fila.map(virar), livre: true, pos: local.pos || alvo(), em: Date.now() }
+    ajustado = Date.now()
+    if (m.tocando) mandar({ cmd: 'tocar' }) // podia estar parada, esperando o dono carregar
     pintar()
     aoMudar()
   }
@@ -338,10 +397,16 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
       return
     }
     const f = m?.fila ?? []
+    // a fila que ficou para trás, para voltar com um clique
+    const g = anterior ?? (m && !m.atual && foram.length > 1 ? { resto: [], todas: foram } : null)
+    const quantas = (g?.resto.length || g?.todas.length) ?? 0
+    const volta = quantas
+      ? `<div class="m-guardada"><span class="m-pilha">${(g.resto.length ? g.resto : g.todas).slice(0, 3).map((x) => `<img src="${capa(x.id)}" alt="">`).join('')}</span><span><b>${g.resto.length ? 'A fila de antes ficou guardada' : 'A fila acabou'}</b><small>${quantas} ${quantas > 1 ? 'músicas' : 'música'}</small></span><button class="bt cheio" data-continua>${g.resto.length ? 'Continuar' : 'Tocar de novo'}</button></div>`
+      : ''
     const rec = recentes().filter((x) => x.id !== m?.atual?.id).slice(0, 8)
     const deNovo = rec.length && !f.length ? `<div class="m-cab"><b>Tocaram por aqui</b></div>${rec.map((x) => `<button class="m-item" data-rec="${esc(x.id)}"><img src="${capa(x.id)}" alt="" loading="lazy"><span><b>${esc(x.titulo)}</b><small>${esc(x.canal)}</small></span>${svg('mais2')}</button>`).join('')}` : ''
-    if (!m) return void (caixa.innerHTML = deNovo)
-    caixa.innerHTML = `${f.length || !deNovo ? `<div class="m-cab"><b>Na fila</b><span>${f.length || ''}</span></div>` : ''}${
+    if (!m) return void (caixa.innerHTML = volta + deNovo)
+    caixa.innerHTML = `${m.atual ? '' : volta}${f.length || !deNovo ? `<div class="m-cab"><b>Na fila</b><span>${f.length || ''}</span></div>` : ''}${
       f
         .map((x) => {
           const meu = dono() ? x.de === 'dono' : x.de === 'outro'
@@ -350,20 +415,21 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
           }</div>`
         })
         .join('') || (deNovo ? '' : '<p class="m-aviso">Vazia. Procure pelo nome ou cole um link do YouTube ou do Spotify.</p>')
-    }${deNovo}`
+    }${m.atual ? volta : ''}${deNovo}`
   }
   function pintar() {
     if (fechada) return
     const toca = !!m?.atual
     el.hidden = !aberta
     el.classList.toggle('tocando', toca && !saiu)
-    $('#mVazio', el).hidden = toca || !!resultados || procurando || !!m?.fila.length || !!recentes().length
+    $('#mVazio', el).hidden = toca || !!resultados || procurando || !!m?.fila.length || !!recentes().length || !!anterior
     $('#mTocador', el).hidden = !toca || saiu
     $('#mAgora', el).hidden = !toca
     $('#mQuem', el).textContent = papel === 'dono' ? 'Você controla' : papel === 'ouvinte' ? (m.livre ? 'Os dois controlam' : `${nomeOutro} controla`) : ''
     const fim = $('#mFim', el)
-    const dica = papel === 'dono' ? 'Parar a música para os dois' : papel === 'ouvinte' ? (saiu ? 'Voltar a ouvir' : 'Parar de ouvir só aqui') : 'Fechar'
-    fim.innerHTML = svg(saiu ? 'fone' : 'fechar')
+    const dica = papel === 'dono' ? 'Parar a música para os dois' : saiu ? 'Voltar a ouvir' : 'Parar de ouvir só aqui'
+    fim.hidden = !papel
+    fim.innerHTML = saiu ? svg('fone') + 'Ouvir' : svg('parar') + 'Parar'
     fim.title = dica
     fim.setAttribute('aria-label', dica)
     if (toca) {
@@ -389,13 +455,17 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     if (!mini) return
     const toca = !!m?.atual && !saiu
     mini.hidden = !toca
+    mini.classList.toggle('pequeno', pequeno && !aberta)
+    mini.classList.toggle('pausada', !m?.tocando)
     // a busca e a fila abrem numa caixinha logo acima do player, do mesmo tamanho dele
     const flutua = toca && aberta
     el.classList.toggle('flutua', flutua)
+    // sem música tocando ela é uma coluna ao lado. A sala muda junto, sempre: a fila pode acabar com a lista aberta
+    el.closest('.sala')?.classList.toggle('com-musica', aberta && !toca)
     if (flutua) requestAnimationFrame(() => {
       const pai = el.offsetParent
       if (!pai || mini.hidden) return
-      el.style.cssText = `left:${mini.offsetLeft}px;width:${mini.offsetWidth}px;bottom:${pai.clientHeight - mini.offsetTop + 8}px`
+      el.style.cssText = `left:${mini.offsetLeft}px;width:${mini.offsetWidth}px;bottom:${pai.clientHeight - mini.offsetTop + 8}px;max-height:${Math.min(420, mini.offsetTop - 80)}px`
     })
     else el.style.cssText = ''
     if (!toca) return
@@ -404,10 +474,17 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
         <button class="ctl" data-mm="voltar" title="Voltar" aria-label="Voltar">${svg('voltar')}</button>
         <button class="ctl mm-tocar" data-mm="tocar"></button>
         <button class="ctl" data-mm="pular" title="Pular" aria-label="Pular">${svg('pular')}</button>
-        <button class="ctl mm-lupa" data-mm="lupa" title="Procurar música e ver a fila" aria-label="Procurar música e ver a fila">${svg('lupa')}</button><i class="mm-barra"></i>`
+        <button class="ctl mm-lupa" data-mm="lupa" title="Procurar música e ver a fila" aria-label="Procurar música e ver a fila">${svg('lupa')}</button>
+        <button class="ctl" data-mm="recolher" title="Recolher" aria-label="Recolher o player">${svg('abaixo')}</button><button class="mm-abrir" data-mm="recolher" title="Abrir o player" aria-label="Abrir o player"></button><i class="mm-barra"></i>`
       mini.onclick = (e) => {
         const a = e.target.closest('[data-mm]')?.dataset.mm
         if (a === 'lupa') return alternar()
+        if (a === 'recolher') {
+          pequeno = !mini.classList.contains('pequeno')
+          gravar('musicaPequena', pequeno)
+          if (aberta) return alternar()
+          return pintarMini()
+        }
         if (!a || !posso()) return
         if (a === 'tocar') pedir('tocar', { sim: !m.tocando })
         else pedir(a)
@@ -479,6 +556,14 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
       resultados = null
       return pintar()
     }
+    if (e.target.closest('[data-continua]')) {
+      if (!outroTem()) return toast(`${nomeOutro} precisa atualizar o Cisco Voice para ouvir junto.`, 7000)
+      const g = anterior ?? { resto: [], todas: foram }
+      const lista = (g.resto.length ? g.resto : g.todas).map(enxuta)
+      anterior = null
+      if (m && !m.atual) foram = []
+      return adicionar(lista)
+    }
     const novo = e.target.closest('[data-novo]')
     if (novo) {
       if (novo.classList.contains('foi')) return
@@ -517,15 +602,21 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     contar()
   }
   $('#mFim', el).onclick = () => {
-    if (dono()) return parar()
-    if (papel === 'ouvinte') {
-      saiu = !saiu
-      carregado = null
-      tocador()
-      return pintar()
+    if (dono()) {
+      parar()
+      if (anterior) toast('Música parada. A fila ficou guardada: abra a música e clique em Continuar.', 7000)
+      return
     }
-    alternar()
+    saiu = !saiu
+    carregado = null
+    tocador()
+    pintar()
   }
+  $('#mRecolher', el).onclick = () => alternar()
+  // clicar fora da caixinha também recolhe
+  const fora = (e) => el.classList.contains('flutua') && aberta && !e.target.closest('#musica, #miniMusica, .controles, .menu') && alternar()
+  document.addEventListener('pointerdown', fora)
+  addEventListener('resize', pintarMini)
   function alternar() {
     aberta = !aberta
     resultados = null
@@ -541,6 +632,7 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     receber,
     // a conexão acabou de (re)abrir: o outro pode ter perdido o estado
     reenviar: () => dono() && contar(),
+    outroSaiu,
     get aberta() {
       return aberta
     },
@@ -557,6 +649,8 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     fechar() {
       fechada = true
       clearInterval(relogio)
+      document.removeEventListener('pointerdown', fora)
+      removeEventListener('resize', pintarMini)
       clearInterval(ouvirTocador.oi)
       removeEventListener('message', ouvirTocador)
       quadro?.remove()

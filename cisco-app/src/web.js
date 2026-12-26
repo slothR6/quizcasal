@@ -5,6 +5,7 @@ import './style.css' // antes, para o web.css valer por cima
 import './ferramentas.css'
 import './conversa.css'
 import './casa.css'
+import './ligacao.css'
 import './web.css'
 
 if (!navigator.mediaDevices?.getDisplayMedia) document.documentElement.classList.add('sem-tela')

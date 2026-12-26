@@ -19,7 +19,7 @@ mkdirSync('capturas', { recursive: true })
 
 const pasta = process.argv[2]
 const arquivo = (fim) => join(pasta, readdirSync(pasta).find((f) => f.endsWith(fim)))
-execFileSync(arquivo('1.8.3_x64-setup.exe'), ['/S'])
+execFileSync(arquivo('1.9.0_x64-setup.exe'), ['/S'])
 const destino = join(process.env.LOCALAPPDATA, 'Cisco Voice')
 const exe = join(destino, 'cisco-voice.exe')
 ok('instalou sem pedir administrador', existsSync(exe), readdirSync(destino).join(', '))
@@ -220,6 +220,50 @@ $j=$a.GetFirstChild($raiz); while($j){ if($j.Current.ClassName -match 'Tauri'){ 
 }
 await p.evaluate(() => document.querySelector('#testeTela').remove())
 
+// Quadrinho por cima do jogo, com o Bloco de Notas na frente
+await p.evaluate(() => {
+  const I = window.__TAURI_INTERNALS__
+  window.ouvidos = []
+  for (const event of ['sobre-pronto', 'tecla']) I.invoke('plugin:event|listen', { event, target: { kind: 'Any' }, handler: I.transformCallback((e) => window.ouvidos.push([event, e.payload])) })
+})
+ok('abre o quadrinho por cima do jogo', (await inv('abrir_sobre', { canto: 'cima-direita' })) === 'ok')
+for (let i = 0; i < 30 && !(await p.evaluate(() => window.ouvidos.some((x) => x[0] === 'sobre-pronto'))); i++) await espera(200)
+const sobre = ctx.pages().find((x) => x.url().includes('sobre'))
+const pessoa = (nome, mais) => ({ nome, foto: null, cor: '#9fd14a', mudo: false, surdo: false, falando: false, ...mais })
+await inv('plugin:event|emit_to', { target: { kind: 'AnyLabel', label: 'sobre' }, event: 'sobre', payload: { canto: 'cima-direita', modo: 'sempre', alerta: true, eu: pessoa('Pedrinho', { mudo: true }), outro: pessoa('Licoly', { falando: true }) } })
+await inv('ver_sobre', { ver: true })
+await inv('deixar_fotografar')
+await espera(900)
+ok('mostra quem fala e o aviso de mutado', await sobre?.evaluate(() => document.querySelector('.fala b').textContent === 'Licoly' && document.querySelector('strong').textContent.includes('Você está mutado')))
+ok('cabe no quadrinho', await sobre?.evaluate(() => { const r = document.querySelector('#sobre').getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= innerHeight && r.left >= 0 }))
+const estiloSobre = ps(`Add-Type -Namespace W -Name S -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();'; $h=[W.S]::FindWindow([NullString]::Value,'Cisco Voice, por cima do jogo'); "$([W.S]::GetWindowLong($h,-20) -band 0x20) $([W.S]::GetWindowLong($h,-20) -band 0x8) $($h -eq [W.S]::GetForegroundWindow())"`)
+ok('os cliques atravessam, fica por cima e não rouba o foco', estiloSobre === '32 8 False', estiloSobre)
+captura('4-sobre')
+await inv('vigiar_teclas', { teclas: [{ acao: 'mic', vk: 0x76, mods: [] }] })
+await espera(300)
+ps("(New-Object -ComObject WScript.Shell).SendKeys('{F7}')")
+await espera(500)
+const teclas = await p.evaluate(() => window.ouvidos.filter((x) => x[0] === 'tecla'))
+ok('tecla sozinha funciona como atalho', teclas.length === 1 && teclas[0][1] === 'mic', JSON.stringify(teclas))
+await inv('vigiar_teclas', { teclas: [] })
+await inv('fechar_sobre')
+await espera(800)
+ok('quadrinho fecha', !ctx.pages().some((x) => x.url().includes('sobre')))
+
+// Filtro de ruído: as regras de segurança do programa têm que deixar ele carregar
+const filtro = await p.evaluate(async () => {
+  const js = await (await fetch(document.querySelector('script[type=module]').src)).text()
+  const achar = async (r) => Promise.all([...new Set(js.match(r))].map(async (parte) => (await import('/assets/' + parte)).default))
+  const codigos = await achar(/workletProcessor-[\w-]+\.js/g)
+  const wasms = [...(await achar(/rnnoise_simd-[\w-]+\.js/g)), ...(await achar(/gtcrn-[\w-]+\.js/g))]
+  const c = new AudioContext({ sampleRate: 48000 })
+  for (const codigo of codigos) await c.audioWorklet.addModule(codigo)
+  for (const wasm of wasms) await WebAssembly.compile(await (await fetch(wasm)).arrayBuffer())
+  await c.close()
+  return `${codigos.length} + ${wasms.length}`
+}).catch((e) => 'erro: ' + e.message.split('\n')[0])
+ok('os dois filtros de ruído carregam no programa', filtro === '2 + 2', filtro)
+
 // Desenho por cima da janela transmitida
 if (notas) {
   ok('abre a camada de desenho', (await inv('abrir_risco', { janela: notas.id, tela: null })) === 'ok')
@@ -286,7 +330,7 @@ site.close()
 
 // Atualização de verdade: acha a versão nova, baixa, confere a assinatura, instala e abre de novo
 const versao = () => ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`)
-let assinatura = readFileSync(arquivo('1.8.3_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
+let assinatura = readFileSync(arquivo('1.9.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
 const servidor = createServer((q, r) => {
   if (q.url === '/versao.json') return r.end(JSON.stringify({ version: '9.9.9', platforms: { 'windows-x86_64': { url: 'http://127.0.0.1:8787/novo.exe', signature: assinatura } } }))
   r.end(readFileSync(arquivo('9.9.9_x64-setup.exe')))
@@ -295,16 +339,21 @@ const atualizar = () => p.evaluate(async () => {
   const I = window.__TAURI_INTERNALS__
   const nova = await I.invoke('plugin:updater|check', {})
   if (!nova) return 'nada novo'
-  return I.invoke('plugin:updater|download_and_install', { rid: nova.rid, onEvent: '__CHANNEL__:' + I.transformCallback(() => {}) }).then(() => 'instalou', (e) => 'erro: ' + e)
+  // como o programa faz: baixa antes, em silêncio, e instala no clique
+  return I.invoke('plugin:updater|download', { rid: nova.rid, onEvent: '__CHANNEL__:' + I.transformCallback(() => {}) })
+    .then((bytesRid) => I.invoke('plugin:updater|install', { updateRid: nova.rid, bytesRid }))
+    .then(() => 'instalou', (e) => 'erro: ' + e)
 }).catch((e) => 'fechou: ' + e.message.split('\n')[0])
 const recusa = await atualizar()
-ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.8.3'), recusa)
+ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.9.0'), recusa)
 assinatura = readFileSync(arquivo('9.9.9_x64-setup.exe.sig'), 'utf8')
+const clicou = Date.now()
 console.log('      atualizar:', await atualizar())
 const processos = () => ps("(Get-Process cisco-voice -ErrorAction SilentlyContinue | ForEach-Object Id) -join ','")
 for (let i = 0; i < 60 && !(versao().startsWith('9.9.9') && processos() && proc.exitCode !== null); i++) await espera(500)
 ok('instalou a versão nova', versao().startsWith('9.9.9'), versao())
 ok('abriu de novo sozinho', processos() && proc.exitCode !== null, processos())
+console.log('      do clique até abrir de novo:', Math.round((Date.now() - clicou) / 1000), 's')
 await espera(3000)
 captura('4-atualizado')
 servidor.close()

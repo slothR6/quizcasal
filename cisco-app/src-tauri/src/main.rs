@@ -2,6 +2,8 @@
 // A interface e a call ficam em ../src e rodam no WebView2, que já vem no Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod sobre;
+mod teclas;
 mod tela;
 
 use tauri::{
@@ -149,6 +151,10 @@ fn main() {
             tela::abrir_risco,
             tela::riscar,
             tela::fechar_risco,
+            teclas::vigiar_teclas,
+            sobre::abrir_sobre,
+            sobre::ver_sobre,
+            sobre::fechar_sobre,
             #[cfg(feature = "teste")]
             tela::deixar_fotografar
         ])

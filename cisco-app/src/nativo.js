@@ -75,15 +75,24 @@ export function criarRisco({ aoRiscar, aoParar }) {
   }
 }
 
-// Atalhos que funcionam com o jogo na frente. Devolve os que o Windows não deixou registrar.
+// Atalhos que funcionam com o jogo na frente (teclas.js). Devolve os que o Windows não deixou registrar.
+const VK_MOD = { Ctrl: 0x11, Alt: 0x12, Shift: 0x10 }
+let ouvindo = null
 export async function atalhosGlobais(mapa) {
   if (!noApp) return []
   await unregisterAll().catch(() => {})
   const recusados = []
-  for (const [tecla, acao] of Object.entries(mapa)) {
-    if (!tecla) continue
-    await register(tecla, (e) => e.state === 'Pressed' && acao()).catch(() => recusados.push(tecla))
+  const soltas = []
+  for (const { atalho, acao, id } of mapa) {
+    if (!atalho) continue
+    if (typeof atalho === 'object') soltas.push({ acao: id, vk: atalho.vk, mods: atalho.mods.map((m) => VK_MOD[m]) })
+    else await register(atalho, (e) => e.state === 'Pressed' && acao()).catch(() => recusados.push(atalho))
   }
+  ouvindo?.()
+  // Uma tecla comum também é usada para escrever: dentro do programa, digitando, ela não vale como atalho
+  const digitando = () => document.hasFocus() && document.activeElement?.matches('input, textarea, select, [contenteditable]')
+  ouvindo = await listen('tecla', ({ payload }) => !digitando() && mapa.find((x) => x.id === payload)?.acao())
+  await invoke('vigiar_teclas', { teclas: soltas }).catch(() => {})
   return recusados
 }
 

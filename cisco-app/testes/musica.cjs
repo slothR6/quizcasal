@@ -21,14 +21,16 @@ const site = http.createServer((q, r) => {
   r.end(JSON.stringify(p.get('q') === 'semchave' ? { erro: 'sem-chave' } : p.get('v') ? { itens: [M(p.get('v')[0], 'Colada pelo link', 'Alguém')] } : { itens: LISTA }))
 }).listen(4175)
 
-// Imita o tocador oficial: um relógio que anda, pausa e acaba. O vídeo 9 não deixa tocar fora do YouTube.
+// Imita o tocador oficial: um relógio que anda, pausa e acaba. Como no de verdade, getPlayerState() demora a mudar, trocar de
+// música passa por "não começou" e "carregando", e o fim avisa duas vezes. O vídeo 9 não deixa tocar fora do YouTube.
 const YT = `window.YT = { Player: function (id, o) {
-  let v = null, pos = 0, s = -1, t = Date.now()
-  const mudar = (n) => { if (s === 1) pos += (Date.now() - t) / 1000; t = Date.now(); s = n; setTimeout(() => o.events.onStateChange({ data: n }), 20) }
+  let v = null, pos = 0, s = -1, dito = -1, t = Date.now()
+  const contar = (n, ms) => setTimeout(() => { o.events.onStateChange({ data: n }); setTimeout(() => (dito = n), 60) }, ms)
+  const mudar = (n) => { if (s === 1) pos += (Date.now() - t) / 1000; t = Date.now(); s = n; contar(n, 20); if (n === 0) contar(0, 40) }
   const agora = () => pos + (s === 1 ? (Date.now() - t) / 1000 : 0)
   const dur = () => (v && v[0] === '4' ? 3 : 200)
-  Object.assign(this, { getPlayerState: () => s, getCurrentTime: agora, getDuration: () => (v ? dur() : 0), setVolume: (x) => (window.volume = x),
-    loadVideoById(i, p) { v = i; pos = p; s = 3; document.body.style.background = 'linear-gradient(135deg,#1f5c66,#e88a5a)'; if (i[0] === '9') return setTimeout(() => o.events.onError({ data: 150 }), 50); setTimeout(() => mudar(1), 200) },
+  Object.assign(this, { getPlayerState: () => dito, getCurrentTime: agora, getDuration: () => (v ? dur() : 0), setVolume: (x) => (window.volume = x),
+    loadVideoById(i, p) { v = i; pos = p; s = 3; document.body.style.background = 'linear-gradient(135deg,#1f5c66,#e88a5a)'; if (i[0] === '9') return setTimeout(() => o.events.onError({ data: 150 }), 50); contar(-1, 10); contar(3, 30); setTimeout(() => mudar(1), 200) },
     cueVideoById(i, p) { v = i; pos = p; mudar(5) }, playVideo: () => s !== 1 && mudar(1), pauseVideo: () => s === 1 && mudar(2), seekTo(p) { pos = p; t = Date.now() } })
   window.fake = { agora, id: () => v, s: () => s, torto: (d) => (pos += d) }
   setInterval(() => s === 1 && agora() >= dur() && mudar(0), 100)
@@ -127,12 +129,20 @@ const YT = `window.YT = { Player: function (id, o) {
   const i4 = await a.$$eval('.m-item', (l) => l.findIndex((x) => x.textContent.includes('Areia')))
   await a.click(`.m-item >> nth=${i4} >> .m-toca`)
   ok('toca a escolhida', await ate(async () => (await estado(a)).id === '4'))
+  const naFila = await a.$$eval('.m-item[data-n]', (l) => l.length)
   ok('acabou: entra a próxima', await ate(async () => (await estado(a)).id !== '4' && (await estado(a)).s === 1))
+  await espera(700)
+  ok('e só uma: o resto da fila continua lá', (await a.$$eval('.m-item[data-n]', (l) => l.length)) === naFila - 1 && naFila > 1, `${naFila} antes`)
 
   await c.setViewportSize({ width: 820, height: 600 }); await espera(500)
   await foto(c, 'm5-estreito')
   await a.click('#mFim')
   ok('parar encerra nos dois', (await toast(c, 'parou a música')) && !(await c.isVisible('#musica')) && !tocador(a) && !tocador(c))
+  // parou sem querer: a fila volta com um clique, em qualquer um dos dois
+  await c.click('#bMusica'); await espera(400); await foto(c, 'm6-guardada')
+  await c.click('[data-continua]')
+  ok('parou sem querer: Continuar traz a fila de volta', (await ate(async () => (await estado(a))?.s === 1 && (await estado(c))?.s === 1)) && (await a.click('.mm-lupa'), await a.$$eval('.m-item[data-n]', (l) => l.length)) === naFila - 1, naFila)
+  await c.click('.mm-lupa').catch(() => {}); await c.click('#mFim'); await espera(400)
   await c.setViewportSize({ width: 1180, height: 746 })
 
   // os dois começam no mesmo instante
@@ -140,8 +150,21 @@ const YT = `window.YT = { Player: function (id, o) {
   await Promise.all([[a, '1'], [c, '2']].map(([p, n]) => buscar(p, 'https://youtu.be/' + n.repeat(11))))
   ok('os dois juntos: um controla e a música do outro vai para a fila', await ate(async () => { const q = [await a.textContent('#mQuem'), await c.textContent('#mQuem')]; return q.filter((x) => x === 'Você controla').length === 1 && (await a.$$('.m-item')).length === 1 && (await c.$$('.m-item')).length === 1 }))
   await espera(300)
-  await a.click('#bSair')
-  ok('desligar fecha tudo', (await a.waitForSelector('#ligar').then(() => true)) && (await ate(async () => !tocador(a) && !tocador(c))))
+  // quem controlava cai: a fila continua com o outro, e ninguém perde nada quando ele volta
+  const [dono, outro] = (await a.textContent('#mQuem')) === 'Você controla' ? [a, c] : [c, a]
+  const fila = (p) => p.$$eval('.m-item', (l) => l.map((x) => x.querySelector('b, span').textContent.trim().replace(/(Você|Pedro|Bia) colocou$/, '')).join('|'))
+  await ate(async () => (await estado(a))?.id === (await estado(c))?.id && (await estado(a)).s === 1 && (await estado(c)).s === 1)
+  const antes = [(await estado(dono)).id, await fila(dono)]
+  await dono.reload()
+  ok('quem controlava caiu: o outro espera, com a música tocando', (await ate(async () => (await outro.textContent('#status')).includes('Esperando voltar'), 25000)) && (await estado(outro)).id === antes[0] && (await ate(async () => (await outro.textContent('#mQuem')) === 'Você controla')))
+  ok('e ela segue andando', await ate(async () => (await estado(outro)).s === 1 && (await estado(outro)).pos > 1))
+  await dono.click('#volta .bt')
+  ok('voltou: a mesma música, no mesmo ponto', await ate(async () => (await estado(dono))?.id === antes[0] && (await estado(dono)).s === 1 && Math.abs((await estado(dono)).pos - (await estado(outro)).pos) < 1.5, 15000), JSON.stringify([await estado(dono), await estado(outro)]))
+  await dono.click('.mm-lupa').catch(() => {})
+  ok('e a fila não perdeu nem repetiu nada', (await fila(outro)) === antes[1], (await fila(outro)) + ' <> ' + antes[1])
+  await dono.click('#bMusica').catch(() => {})
+  await a.click('#bSair'); await c.click('#bSair')
+  ok('desligar fecha tudo', (await ate(() => a.evaluate(() => !document.querySelector('.sala')))) && (await ate(async () => !tocador(a) && !tocador(c))))
   ok('nenhum erro no console', !erros.length, erros.slice(0, 6).join('\n'))
   await b.close(); site.close()
   console.log(falhas ? falhas + ' falhas' : 'tudo certo')
