@@ -9,11 +9,14 @@ import { criarMusica } from './musica.js'
 import { avatar, estiloCapa, nomeEnfeitado, normalizarVisual } from './visual.js'
 
 const TEXTOS = {
-  esperando: 'Conectando',
+  esperando: 'Esperando o outro lado entrar',
   conectando: 'Conectando',
   conectado: 'Conectado',
   instavel: 'Conexão instável, reconectando',
   falhou: 'A conexão caiu, tentando de novo',
+  'sem-resposta': 'Sem resposta do outro lado, tentando de novo',
+  'sem-caminho': 'As redes não se acharam, tentando de novo',
+  'sem-apoio': 'Servidor de apoio não respondeu, tentando de novo',
   'erro-sinal': 'Sem internet, tentando de novo',
 }
 

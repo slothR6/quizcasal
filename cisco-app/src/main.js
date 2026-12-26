@@ -16,6 +16,7 @@ import { aplicarTema, cartaoPerfil, avatar, efeito, placa, normalizarTema, estil
 import { janela, menu, confirmar, copiar, semCaraDeNavegador } from './dialogos.js'
 import { telaConta } from './conta.js'
 import { criarLigacao } from './ligacao.js'
+import { prepararRotas } from './rota.js'
 import { abrirSala } from './sala.js'
 import { abrirAjustes } from './ajustes.js'
 import { telaInicio, telaConversas, vocesDois, meuTotal, dia, tempo } from './inicio.js'
@@ -45,6 +46,7 @@ if (noApp) {
 // ------------------------------------------------------------------ tela principal
 async function telaPrincipal(meuId) {
   if (!(await cofre.abrirCofre(meuId))) return foraDaConta()
+  prepararRotas()
   let lista = await nuvem.pessoas(meuId)
   const temaSalvo = await nuvem.lerTema(meuId)
   if (temaSalvo) {
@@ -528,6 +530,7 @@ async function telaPrincipal(meuId) {
     nomeDe,
     corDe: (id) => normalizarVisual(achar(id)?.visual).cor1,
     mudou(l) {
+      if (l) prepararRotas()
       pintarChamada(l)
       const c = $('#centro')
       if (l?.fase === 'call' && !sala) {

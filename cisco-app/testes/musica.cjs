@@ -14,6 +14,8 @@ const LISTA = [M(1, 'Banda Azul - Fim de tarde', 'Banda Azul'), M(2, 'Nina Prado
 const site = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x')
   r.setHeader('Access-Control-Allow-Origin', '*')
+  r.setHeader('Access-Control-Allow-Headers', 'authorization')
+  if (u.pathname === '/api/rota') return r.end('{}')
   if (u.pathname === '/cisco/tocador.html') return r.setHeader('Content-Type', 'text/html'), r.end(readFileSync(join(__dirname, '../../public/cisco/tocador.html')))
   const p = u.searchParams
   r.end(JSON.stringify(p.get('q') === 'semchave' ? { erro: 'sem-chave' } : p.get('v') ? { itens: [M(p.get('v')[0], 'Colada pelo link', 'Alguém')] } : { itens: LISTA }))

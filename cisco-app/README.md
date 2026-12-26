@@ -1,9 +1,10 @@
 # Cisco Voice
 
-Aplicativo de Windows para falar com amigos: ligação a dois de voz e transmissão de tela direto de um PC para o outro, com perfil e tema personalizáveis.
+Aplicativo de Windows para falar com amigos: ligação a dois de voz e transmissão de tela, direto de um PC para o outro sempre que as redes deixam, com perfil e tema personalizáveis.
 
 - `src/`: interface e call (Vite, sem framework). `call.js` é a conexão WebRTC, `ligacao.js` é chamar/tocar/atender, `sala.js` a tela da call, `visual.js` temas e enfeites, `musica.js` a música juntos, `conversa.js` o chat (o mesmo no centro e ao lado da ligação) e `voz.js` as mensagens de voz, `inicio.js` o início e as estatísticas, `loja.js` a loja (os itens e as coleções ficam em `visual.js`, os desenhos em `enfeites.js`), `jogos.js` os minigames, `transmitir.js` reconhece o que está aberto para transmitir com um clique, `lousa.js` o desenho em cima da tela transmitida (`risco.html` é a camada transparente no PC de quem transmite; o lado Windows está em `src-tauri/src/tela.rs`).
 - `../public/cisco/tocador.html` e `../api/musica.js`: tocador do YouTube e busca, servidos pela Vercel. A busca por nome precisa da variável `YOUTUBE_KEY` na Vercel; colar link funciona sem ela.
+- `src/rota.js` e `../api/rota.js`: caminho de apoio. Quando a internet de um dos dois não deixa a conexão direta abrir, a ligação passa pelo TURN da Cloudflare, sem perder a criptografia de ponta a ponta. Precisa de `TURN_KEY_ID` e `TURN_KEY_SECRET` na Vercel (chave criada em Realtime > TURN Server, não no Serverless SFU). `https://quizcasal.vercel.app/api/rota` aberto no navegador diz se está funcionando. Grátis até 1.000 GB por mês; um filme gasta uns 3,6 GB por hora.
 - `src-tauri/`: casca do Windows (Tauri 2, usa o WebView2 que já vem no sistema).
 - `supabase/001_cisco_voice.sql`: contas, perfis, fotos e canais. Já aplicado. A trava de contas fica em `cv_config.max_contas`.
 - `supabase/002_amizades.sql`: amizades por nome de usuário; cada um só vê, liga e escuta quem aceitou.
@@ -21,7 +22,7 @@ npm ci && npx tauri build --target x86_64-pc-windows-gnu
 
 Publicar uma versão: `./publicar.sh CHAVE "o que mudou"`, commit e merge na main. A chave privada de atualização **nunca** entra no repositório; sem ela os programas instalados não aceitam versões novas.
 
-Testes: `testes/banco.mjs`, `testes/app.cjs`, `testes/musica.cjs` e `testes/atualizar.cjs` num Supabase local (`npx vite build --mode teste` com `.env.teste.local`); `testes/windows.mjs` roda sozinho no GitHub Actions.
+Testes: `testes/banco.mjs`, `testes/app.cjs`, `testes/musica.cjs` e `testes/atualizar.cjs` num Supabase local (`npx vite build --mode teste` com `.env.teste.local`); `testes/windows.mjs` roda sozinho no GitHub Actions. `testes/rota.mjs` põe cada pessoa numa rede separada, com roteador bom, ruim ou sem UDP, e confere se a ligação abre: rode sempre que mexer em `call.js`, `sinal.js` ou `rota.js`.
 
 ## Versão web (celular)
 

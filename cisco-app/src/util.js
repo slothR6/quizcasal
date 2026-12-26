@@ -1,5 +1,8 @@
 import desenhoLogo from './gato/logo.svg?raw'
 
+// De onde vêm o tocador e as funções da pasta api
+export const SITE = import.meta.env.VITE_CISCO_SITE || 'https://quizcasal.vercel.app'
+
 export const $ = (sel, el = document) => el.querySelector(sel)
 export const $$ = (sel, el = document) => [...el.querySelectorAll(sel)]
 export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
