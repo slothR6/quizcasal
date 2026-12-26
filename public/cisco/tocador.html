@@ -14,6 +14,7 @@
   let yt = null
   let pronto = false
   let volume = 100
+  let tocou = false // desde o último "acabou"
   let ultimo = null // pedido que chegou antes de o YouTube carregar
   const avisar = (m) => dono && parent.postMessage({ tocador: 1, ...m }, dono)
   const agora = () => ({ s: yt.getPlayerState(), pos: yt.getCurrentTime() || 0, dur: yt.getDuration() || 0 })
@@ -44,7 +45,14 @@
           if (ultimo) carregar(ultimo)
           setInterval(() => avisar({ ev: 'tique', ...agora() }), 1000)
         },
-        onStateChange: () => avisar({ ev: 'estado', ...agora() }),
+        // getPlayerState() demora a mudar: logo depois de trocar de música ainda responde "acabou", e o programa pularia a fila inteira.
+        // O estado certo é o que vem no próprio aviso, e um "acabou" repetido não conta
+        onStateChange({ data: s }) {
+          if (s === 0 && !tocou) return
+          if (s === 1) tocou = true
+          if (s === 0) tocou = false
+          avisar({ ev: 'estado', ...agora(), s })
+        },
         onError: (e) => avisar({ ev: 'erro', codigo: e.data }),
       },
     })
