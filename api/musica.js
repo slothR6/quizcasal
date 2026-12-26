@@ -5,7 +5,7 @@
 //   ?spotify=ID uma música do Spotify: lê nome e artista na página pública dela e procura no YouTube (gasta uma busca)
 // A Vercel guarda as respostas, então repetir uma busca não gasta cota.
 const API = 'https://www.googleapis.com/youtube/v3/'
-const ORIGENS = /^(https?:\/\/tauri\.localhost|http:\/\/localhost(:\d+)?)$/
+const ORIGENS = /^(https?:\/\/tauri\.localhost|https:\/\/(ciscovoice|quizcasal)\.vercel\.app|http:\/\/localhost(:\d+)?)$/
 
 const entidades = (t) => t.replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[e])
 // "Artista - Nome (Official Music Video) [HD]" vira "Artista - Nome"
