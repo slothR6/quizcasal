@@ -486,7 +486,7 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
       f
         .map((x, i) => {
           const meu = dono() ? x.de === 'dono' : x.de === 'outro'
-          return `<div class="m-item" data-n="${esc(x.n)}">${mexe ? `<button class="m-alca" title="Arraste para mudar a ordem" aria-label="Mudar a ordem de ${esc(x.titulo)}: setas para cima e para baixo">${i + 1}</button>` : `<i class="m-alca">${i + 1}</i>`}<button class="m-toca" ${posso() ? `title="Tocar agora"` : 'disabled'}><img src="${capa(x.id)}" alt="" loading="lazy"><span><b>${esc(x.titulo)}</b><small>${meu ? 'Você colocou' : esc(nomeOutro) + ' colocou'}</small></span></button>${
+          return `<div class="m-item" data-n="${esc(x.n)}">${mexe ? `<button class="m-alca" title="Arraste para mudar a ordem" aria-label="Mudar a ordem de ${esc(x.titulo)}: setas para cima e para baixo">${i + 1}</button>` : `<i class="m-alca">${i + 1}</i>`}<button class="m-toca" ${posso() ? `title="Tocar agora"` : 'disabled'}><img src="${capa(x.id)}" alt="" loading="lazy"><span><b>${esc(x.titulo)}</b><small>${x.canal ? esc(x.canal) + ', ' : ''}${meu ? 'você colocou' : esc(nomeOutro) + ' colocou'}</small></span></button>${
             posso() || meu ? `<button class="ctl m-tira" title="Tirar da fila" aria-label="Tirar da fila">${svg('fechar')}</button>` : ''
           }</div>`
         })

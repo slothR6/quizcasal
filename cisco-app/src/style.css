@@ -396,6 +396,7 @@ time { color: var(--fraco); font-variant-numeric: tabular-nums; }
 .m-rola { grid-row: 5; overflow: auto; padding: 0 8px 8px; }
 .m-cab { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; color: var(--fraco); min-height: 36px; }
 .m-cab .bt { min-height: 32px; padding: 0 12px; }
+.m-cab > span { margin: 0 auto 0 8px; }
 .m-aviso { color: var(--fraco); padding: 4px 10px; margin: 0; }
 .m-item, .m-toca { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; text-align: left; border-radius: calc(var(--raio) * 0.6); }
 button.m-item, .m-toca { padding: 6px 10px; }

@@ -181,7 +181,7 @@ const YT = `window.YT = { Player: function (id, o) {
   await espera(300)
   // quem controlava cai: a fila continua com o outro, e ninguém perde nada quando ele volta
   const [dono, outro] = (await estado(a)).id === '1' ? [a, c] : [c, a]
-  const fila = (p) => p.$$eval('.m-item', (l) => l.map((x) => x.querySelector('b, span').textContent.trim().replace(/(Você|Pedro|Bia) colocou$/, '')).join('|'))
+  const fila = (p) => p.$$eval('.m-item', (l) => l.map((x) => x.querySelector('b, span').textContent.trim().replace(/, (você|Pedro|Bia) colocou$/, '')).join('|'))
   await ate(async () => (await estado(a))?.id === (await estado(c))?.id && (await estado(a)).s === 1 && (await estado(c)).s === 1)
   const antes = [(await estado(dono)).id, await fila(dono)]
   await dono.reload()

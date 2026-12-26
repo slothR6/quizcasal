@@ -1,10 +1,10 @@
 {
   "version": "1.9.0",
-  "notes": "O volume do microfone não baixa mais sozinho. Quadrinho por cima do jogo, volume da voz até 200%, filtro de ruído forte, atalho com qualquer tecla, ligação que espera quem caiu, fila de música guardada e transmissão mais nítida.",
-  "pub_date": "2026-12-26T19:25:37.051Z",
+  "notes": "O volume do microfone não baixa mais sozinho. Quadrinho por cima do jogo, volume da voz até 200%, filtro de ruído forte, atalho com qualquer tecla, ligação que espera quem caiu, transmissão mais nítida. Música: os dois mexem na fila, dá para arrastar a ordem, tocar na hora e colar playlist do YouTube ou do Spotify.",
+  "pub_date": "2026-12-26T19:38:13.903Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN3MxUFBsSlVOZy9vR0YzbGF0N2hLd05hMkx6em9jUGdxTUZ1U3lEaWc2ODB2bmExWTB0aHJKaXBELzBUTHVld1BWZ0pFM2ZGaXZ2Um02YUdJRDF1MWdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzEzMTM2CWZpbGU6Q2lzY28gVm9pY2VfMS45LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuOS4wCmMyQi9vKzRrUTFYTHFaMGR3Ryt5ZURtM0o3VFdQVitzZEd2bUJmOG1kenI1NjhnY2JReGpMUVRwTFFmT05yU0VBMmljZ1hkaGJwcUduVjhuOC96OERBPT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN3RndDFCL2F4eDNhQlcyNGpLNmhtUEtMa0tkRlo4RlNBYVU4L01JR2JRVGFyMnp2akdqTytJakpJZHc0VUw0VlQrZ3lRUUhoTEtNMXFhclR3NHRkRmdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzEzODkzCWZpbGU6Q2lzY28gVm9pY2VfMS45LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuOS4wCmNQSFRMS2R1SklldWVNWDgwczdxbHVQWU1OZm5xbzFQTGkrcW14VlJ3WS9lWWdLMDBLSHZRNTUxS0hGZE9SbUdHazBib1pGdkJZWWFDRjQveWFyOUNnPT0K",
       "url": "https://quizcasal.vercel.app/cisco/CiscoVoice-Instalador.exe"
     }
   }
