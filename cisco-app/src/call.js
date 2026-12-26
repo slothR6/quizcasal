@@ -63,6 +63,7 @@ export function criarCall({ canalDaCall, contas, eventos }) {
   let dc = null
   let outro = null // { id }
   let sumiu = null
+  let jaTeve = false // o outro já esteve aqui: quem conta o tempo de espera é a ligacao.js
   let conexao = null // id desta tentativa de conexão
   let pendentes = []
   let vigia = null
@@ -76,7 +77,7 @@ export function criarCall({ canalDaCall, contas, eventos }) {
 
   const sinal = conectarSinal(canalDaCall, eu, contas, {
     onStatus(s) {
-      if (s === 'SUBSCRIBED' && !outro) {
+      if (s === 'SUBSCRIBED' && !outro && !jaTeve) {
         eventos.status?.('conectando')
         clearTimeout(sumiu)
         sumiu = setTimeout(() => {
@@ -102,6 +103,7 @@ export function criarCall({ canalDaCall, contas, eventos }) {
       clearTimeout(sumiu)
       if (outro?.id === o.id) return
       outro = o
+      jaTeve = true
       novaConexao()
       if (souQuemLiga()) ligar()
     },
@@ -110,6 +112,7 @@ export function criarCall({ canalDaCall, contas, eventos }) {
       if (m.tipo === 'oferta') {
         if (outro?.id !== m.de) {
           outro = { id: m.de }
+          jaTeve = true
         }
         if (!pc || conexao !== m.conexao) novaConexao(m.conexao)
         await pc.setRemoteDescription({ type: 'offer', sdp: comArranque(m.sdp) })
