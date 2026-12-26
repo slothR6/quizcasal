@@ -399,6 +399,14 @@ time { color: var(--fraco); font-variant-numeric: tabular-nums; }
 .m-aviso { color: var(--fraco); padding: 4px 10px; margin: 0; }
 .m-item, .m-toca { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; text-align: left; border-radius: calc(var(--raio) * 0.6); }
 button.m-item, .m-toca { padding: 6px 10px; }
+.m-item[data-n] .m-toca { padding-left: 4px; }
+.m-alca { flex: none; width: 30px; height: 36px; margin-right: -10px; display: grid; place-items: center; background: none; border-radius: 8px; font: 700 0.82em var(--mono, inherit); font-style: normal; color: var(--fraco); }
+button.m-alca { cursor: grab; touch-action: none; }
+button.m-alca:is(:hover, :focus-visible) { color: transparent; background: radial-gradient(circle, var(--texto) 1.5px, transparent 1.9px) center / 7px 7px content-box no-repeat, var(--campo); background-repeat: repeat, no-repeat; padding: 8px 8px; }
+.m-item.arrasta { background: var(--campo); outline: 1px solid var(--destaque); position: relative; z-index: 1; cursor: grabbing; }
+.m-item .ctl { background: none; width: 36px; height: 36px; flex: none; }
+.m-item .ctl:hover { background: var(--campo); color: var(--destaque); }
+.m-item .ctl + .ctl { margin-left: -8px; }
 .m-item:hover { background: var(--campo); }
 .m-toca:disabled { opacity: 1; }
 .m-item img { width: 64px; height: 36px; flex: none; object-fit: cover; border-radius: 6px; background: var(--campo); }
@@ -409,7 +417,6 @@ button.m-item, .m-toca { padding: 6px 10px; }
 .m-item.foi { opacity: 0.5; }
 .m-tira { background: none; width: 36px; height: 36px; margin-right: 4px; opacity: 0; }
 .m-item:hover .m-tira, .m-tira:focus-visible { opacity: 1; }
-.m-livre { padding: 12px 10px 6px; font-size: 0.93em; }
 ::view-transition-group(*) { animation-duration: 0.38s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
 .casa > .fantasma { position: absolute; inset: 10px 10px 10px 306px; height: auto; z-index: 2; pointer-events: none; animation: sumir 0.36s ease-in forwards; }
 .com-barra .casa > .fantasma { top: 0; }

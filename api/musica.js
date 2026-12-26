@@ -1,8 +1,9 @@
 // Busca de música do Cisco Voice (cisco-app/src/musica.js). Só devolve título, canal e duração; quem toca é o tocador oficial do YouTube.
 //   ?q=texto    busca (precisa de YOUTUBE_KEY nas variáveis da Vercel; 100 buscas novas por dia na cota grátis)
 //   ?v=ID       dados de um vídeo      (sem chave)
-//   ?lista=ID   itens de uma playlist  (até 50 com a chave, os 15 primeiros sem ela)
+//   ?lista=ID   itens de uma playlist  (até 200 com a chave, os 15 primeiros sem ela)
 //   ?spotify=ID uma música do Spotify: lê nome e artista na página pública dela e procura no YouTube (gasta uma busca)
+//   ?playlist=ID, ?album=ID do Spotify: só os nomes, na ordem. Quem procura no YouTube é o programa, uma por vez, quando vai tocar
 // A Vercel guarda as respostas, então repetir uma busca não gasta cota.
 const API = 'https://www.googleapis.com/youtube/v3/'
 const ORIGENS = /^(https?:\/\/tauri\.localhost|https:\/\/(ciscovoice|quizcasal)\.vercel\.app|http:\/\/localhost(:\d+)?)$/
@@ -47,8 +48,14 @@ async function video(id) {
 
 async function lista(id) {
   if (process.env.YOUTUBE_KEY) {
-    const { items } = await google('playlistItems', { part: 'contentDetails', maxResults: '50', playlistId: id })
-    return detalhes(items.map((i) => i.contentDetails.videoId))
+    const partes = []
+    let pagina = ''
+    do {
+      const r = await google('playlistItems', { part: 'contentDetails', maxResults: '50', playlistId: id, ...(pagina && { pageToken: pagina }) })
+      partes.push(detalhes(r.items.map((i) => i.contentDetails.videoId)))
+      pagina = r.nextPageToken
+    } while (pagina && partes.length < 4)
+    return (await Promise.all(partes)).flat()
   }
   const xml = await (await pegar('https://www.youtube.com/feeds/videos.xml?playlist_id=' + id)).text()
   return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(([, e]) => {
@@ -72,6 +79,30 @@ async function spotify(id) {
   return buscar(nome.slice(0, 100))
 }
 
+// A página de incorporar do Spotify traz a lista num JSON, com nome, artista e duração de cada música, na ordem da playlist
+export function faixasDoSpotify(html) {
+  const json = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)?.[1]
+  const procurar = (o) => {
+    if (!o || typeof o !== 'object') return null
+    if (Array.isArray(o.trackList)) return o.trackList
+    for (const v of Object.values(o)) {
+      const achou = procurar(v)
+      if (achou) return achou
+    }
+    return null
+  }
+  const faixas = json ? procurar(JSON.parse(json)) : null
+  return (faixas ?? [])
+    .filter((f) => f?.title && (!f.uri || /:track:/.test(f.uri)))
+    .slice(0, 200)
+    .map((f) => ({ id: '', titulo: String(f.title), canal: String(f.subtitle ?? '').replace(/\u00a0/g, ' '), dur: Math.round((f.duration || 0) / 1000) }))
+}
+async function listaDoSpotify(tipo, id) {
+  const itens = faixasDoSpotify(await (await pegar(`https://open.spotify.com/embed/${tipo}/${id}`)).text())
+  if (!itens.length) throw Object.assign(new Error('spotify'), { status: 404 })
+  return itens
+}
+
 export async function GET(pedido) {
   const p = new URL(pedido.url, 'http://x').searchParams
   const origem = pedido.headers.get('origin') ?? ''
@@ -83,6 +114,7 @@ export async function GET(pedido) {
     if (q) return process.env.YOUTUBE_KEY ? responder({ itens: await buscar(q) }, 200, 604800) : responder({ erro: 'sem-chave' })
     if (/^[\w-]{11}$/.test(p.get('v') ?? '')) return responder({ itens: await video(p.get('v')) }, 200, 604800)
     if (/^[A-Za-z0-9]{22}$/.test(p.get('spotify') ?? '')) return process.env.YOUTUBE_KEY ? responder({ itens: await spotify(p.get('spotify')) }, 200, 604800) : responder({ erro: 'sem-chave' })
+    for (const tipo of ['playlist', 'album']) if (/^[A-Za-z0-9]{22}$/.test(p.get(tipo) ?? '')) return responder({ itens: await listaDoSpotify(tipo, p.get(tipo)) }, 200, 3600)
     if (/^[\w-]{10,60}$/.test(p.get('lista') ?? '')) return responder({ itens: await lista(p.get('lista')) }, 200, 3600)
     return responder({ erro: 'pedido' }, 400)
   } catch (e) {
