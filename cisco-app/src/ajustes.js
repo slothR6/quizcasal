@@ -7,7 +7,6 @@ import { janela, confirmar } from './dialogos.js'
 import { tirarAparelhos } from './cofre.js'
 import { noApp, naWeb, abreComWindows, setAbreComWindows, versaoAtual } from './nativo.js'
 import { lerAtalhos, nomeDoAtalho, escutarAtalho } from './teclas.js'
-import { MODOS, CANTOS, modoSobre, cantoSobre } from './sobreposicao.js'
 import { limparMic } from './som.js'
 
 const opcoes = (mapa, atual) => Object.entries(mapa).map(([k, v]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${v.nome ?? v}</option>`).join('')
@@ -378,13 +377,11 @@ export function abrirAjustes(abaInicial, ctx) {
       <fieldset><legend>Atalhos que funcionam dentro do jogo</legend>
         ${Object.entries(linhas).map(([k, n]) => `<label class="atalho">${n}<input readonly data-atalho="${k}" value="${esc(nomeDoAtalho(a[k]))}" placeholder="Nenhum"></label>`).join('')}
         <p class="dica">Clique no campo e aperte o que quiser: uma tecla só, uma combinação ou um botão do mouse. Backspace deixa sem atalho. Uma tecla só continua funcionando no jogo e nos outros programas, então escolha uma que você não use para digitar.</p>
+        <p class="dica">Com o Valorant aberto, o Cisco Voice não mostra nada por cima da tela: nem o aviso de ligação ou de mensagem, nem o desenho. A ligação toca e você atende pelo atalho.</p>
       </fieldset>
-      <fieldset><legend>Por cima do jogo</legend>
-        <label>Quem está falando e se o microfone está desligado<select id="sobre">${opcoes(MODOS, modoSobre())}</select></label>
-        <label>Lugar na tela<select id="sobreCanto">${opcoes(CANTOS, cantoSobre())}</select></label>
+      <fieldset><legend>Microfone desligado</legend>
         <label class="chave"><input type="checkbox" id="avisoMudo" ${ler('avisoMudo', true) ? 'checked' : ''}><span>Avisar quando eu falar com o microfone desligado</span></label>
-        <p class="dica">Se o jogo perder FPS, escolha "Só avisar quando eu falar mutado": sem nada por cima, o Windows entrega o jogo direto para o monitor.</p>
-        <p class="dica">Aparece durante a ligação, quando outro programa está na frente. Não atrapalha o clique e não sai na transmissão. No jogo, use o modo janela sem bordas: em tela cheia exclusiva o Windows não deixa nada aparecer por cima.</p>
+        <p class="dica">Aparece na tela da ligação. Com outro programa na frente, toca um som curto.</p>
       </fieldset>`}
       <fieldset><legend>Segurança da conta</legend>
         <form id="fs" class="linha"><label>Senha atual<input type="password" id="atual" autocomplete="current-password"></label><label>Nova senha<input type="password" id="senha" autocomplete="new-password"></label><button class="bt">Trocar senha</button></form>
@@ -394,10 +391,6 @@ export function abrirAjustes(abaInicial, ctx) {
       <p class="dica">${naWeb ? 'Cisco Voice no navegador. Ele se atualiza sozinho quando a página abre.' : `Cisco Voice ${esc(versao)}. Quando sair uma versão nova, aparece um aviso para atualizar.`}</p></div>`
     if (!naWeb) {
       $('#recados', el).onchange = (e) => gravar('recados', e.target.checked)
-      for (const k of ['sobre', 'sobreCanto']) $('#' + k, el).onchange = (e) => {
-        gravar(k, e.target.value)
-        ctx.sala()?.verSobre()
-      }
       $('#avisoMudo', el).onchange = (e) => {
         gravar('avisoMudo', e.target.checked)
         ctx.sala()?.pintarMic()

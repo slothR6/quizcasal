@@ -354,7 +354,7 @@ time { color: var(--fraco); font-variant-numeric: tabular-nums; }
 .tile-capa::after { content: ''; position: absolute; inset: 0; background: var(--painel); opacity: 0.5; }
 .tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; transition: box-shadow 0.18s; }
 .falando::after { box-shadow: inset 0 0 0 4px var(--on); }
-.tile .avatar { transition: transform 0.25s var(--suave); }
+.tile .avatar { transition: transform 0.12s var(--suave); }
 .falando .avatar { transform: scale(1.05); }
 .tile-nome { position: relative; background: var(--painel); padding: 5px 16px; border-radius: 99px; font-weight: 600; display: flex; align-items: center; gap: 8px; max-width: 100%; }
 .mut { display: none; color: color-mix(in srgb, var(--ruim) 70%, var(--texto)); }

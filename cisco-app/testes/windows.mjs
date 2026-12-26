@@ -19,7 +19,7 @@ mkdirSync('capturas', { recursive: true })
 
 const pasta = process.argv[2]
 const arquivo = (fim) => join(pasta, readdirSync(pasta).find((f) => f.endsWith(fim)))
-execFileSync(arquivo('1.9.1_x64-setup.exe'), ['/S'])
+execFileSync(arquivo('1.9.2_x64-setup.exe'), ['/S'])
 const destino = join(process.env.LOCALAPPDATA, 'Cisco Voice')
 const exe = join(destino, 'cisco-voice.exe')
 ok('instalou sem pedir administrador', existsSync(exe), readdirSync(destino).join(', '))
@@ -233,25 +233,34 @@ $j=$a.GetFirstChild($raiz); while($j){ if($j.Current.ClassName -match 'Tauri'){ 
 }
 await p.evaluate(() => document.querySelector('#testeTela').remove())
 
-// Quadrinho por cima do jogo, com o Bloco de Notas na frente
+// Com o Valorant aberto (aqui, uma janela com o mesmo título), nada do programa pode ficar por cima da tela
 await p.evaluate(() => {
   const I = window.__TAURI_INTERNALS__
   window.ouvidos = []
-  for (const event of ['sobre-pronto', 'tecla']) I.invoke('plugin:event|listen', { event, target: { kind: 'Any' }, handler: I.transformCallback((e) => window.ouvidos.push([event, e.payload])) })
+  for (const event of ['tecla', 'risco-caiu']) I.invoke('plugin:event|listen', { event, target: { kind: 'Any' }, handler: I.transformCallback((e) => window.ouvidos.push([event, e.payload])) })
 })
-ok('abre o quadrinho por cima do jogo', (await inv('abrir_sobre', { canto: 'cima-direita' })) === 'ok')
-for (let i = 0; i < 30 && !(await p.evaluate(() => window.ouvidos.some((x) => x[0] === 'sobre-pronto'))); i++) await espera(200)
-const sobre = ctx.pages().find((x) => x.url().includes('sobre'))
-const pessoa = (nome, mais) => ({ nome, foto: null, cor: '#9fd14a', mudo: false, surdo: false, falando: false, ...mais })
-await inv('plugin:event|emit_to', { target: { kind: 'AnyLabel', label: 'sobre' }, event: 'sobre', payload: { canto: 'cima-direita', modo: 'sempre', alerta: true, eu: pessoa('Pedrinho', { mudo: true }), outro: pessoa('Licoly', { falando: true }) } })
-await inv('ver_sobre', { ver: true })
-await inv('deixar_fotografar')
-await espera(900)
-ok('mostra quem fala e o aviso de mutado', await sobre?.evaluate(() => document.querySelector('.fala b').textContent === 'Licoly' && document.querySelector('strong').textContent.includes('Você está mutado')))
-ok('cabe no quadrinho', await sobre?.evaluate(() => { const r = document.querySelector('#sobre').getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= innerHeight && r.left >= 0 }))
-const estiloSobre = ps(`Add-Type -Namespace W -Name S -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();'; $h=[W.S]::FindWindow([NullString]::Value,'Cisco Voice, por cima do jogo'); "$([W.S]::GetWindowLong($h,-20) -band 0x20) $([W.S]::GetWindowLong($h,-20) -band 0x8) $($h -eq [W.S]::GetForegroundWindow())"`)
-ok('os cliques atravessam, fica por cima e não rouba o foco', estiloSobre === '32 8 False', estiloSobre)
-captura('4-sobre')
+const extras = () => ctx.pages().filter((x) => /aviso|risco/.test(x.url())).length
+const manda = (c, a) => p.evaluate(([c, a]) => window.__TAURI_INTERNALS__.invoke(c, a), [c, a])
+const camada = () => manda('abrir_risco', { janela: null, tela: 0 })
+const abriuAntes = await camada()
+const jogo = spawn('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object Windows.Forms.Form; $f.Text='VALORANT  '; [void]$f.ShowDialog()"], { stdio: 'ignore' })
+await espera(5000)
+const caiu = await p.evaluate(() => window.ouvidos.some(([e]) => e === 'risco-caiu'))
+ok('abriu o Valorant com o desenho no ar: a camada fecha', abriuAntes && caiu && extras() === 0, `${abriuAntes} ${caiu} ${extras()}`)
+await manda('mostrar_aviso', { nome: 'Bia', cor: '#9fd14a' })
+await manda('mostrar_recado', recado)
+const camadaNoJogo = await camada()
+await espera(2000)
+ok('com o Valorant aberto, nada fica por cima da tela', extras() === 0 && camadaNoJogo === false, `${extras()} ${camadaNoJogo}`)
+jogo.kill()
+await espera(1000)
+await manda('mostrar_recado', recado)
+await espera(1500)
+ok('fechou o jogo: os avisos voltam', extras() === 1)
+await inv('fechar_recado')
+ok('fechou o jogo: o desenho volta', (await camada()) === true)
+await inv('fechar_risco')
+await espera(500)
 // ligação de mentira dentro do programa (a voz vai e volta por uma conexão de verdade), com o Bloco de Notas na frente
 await p.evaluate(async () => {
   const c = (window.som = new AudioContext())
@@ -269,13 +278,13 @@ await p.evaluate(async () => {
 })
 await espera(2500)
 await inv('aliviar_memoria', { sim: false })
-await gasto('jogo na frente, com o quadrinho')
+await gasto('jogo na frente')
 const voz1 = await p.evaluate(() => window.chega())
 ok('com outro programa na frente, solta a memória', (await inv('aliviar_memoria', { sim: true })) === 'ok')
 await espera(4000)
 const voz2 = await p.evaluate(() => window.chega())
 ok('sem cortar a voz', voz2.total - voz1.total > 150000 && voz2.tampado - voz1.tampado < 2400, JSON.stringify([voz1, voz2]))
-await gasto('jogo na frente, memória solta, com o quadrinho')
+await gasto('jogo na frente, memória solta')
 await inv('vigiar_teclas', { teclas: [{ acao: 'mic', vk: 0x76, mods: [] }] })
 await espera(300)
 ps("(New-Object -ComObject WScript.Shell).SendKeys('{F7}')")
@@ -283,10 +292,6 @@ await espera(500)
 const teclas = await p.evaluate(() => window.ouvidos.filter((x) => x[0] === 'tecla'))
 ok('tecla sozinha funciona como atalho', teclas.length === 1 && teclas[0][1] === 'mic', JSON.stringify(teclas))
 await inv('vigiar_teclas', { teclas: [] })
-await inv('fechar_sobre')
-await espera(800)
-ok('quadrinho fecha', !ctx.pages().some((x) => x.url().includes('sobre')))
-await gasto('jogo na frente, sem o quadrinho')
 await inv('plugin:window|minimize', { label: 'main' })
 await espera(1200)
 ok('minimizada, a janela para de ser desenhada', !(await desenhando()))
@@ -382,7 +387,7 @@ site.close()
 
 // Atualização de verdade: acha a versão nova, baixa, confere a assinatura, instala e abre de novo
 const versao = () => ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`)
-let assinatura = readFileSync(arquivo('1.9.1_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
+let assinatura = readFileSync(arquivo('1.9.2_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
 const servidor = createServer((q, r) => {
   if (q.url === '/versao.json') return r.end(JSON.stringify({ version: '9.9.9', platforms: { 'windows-x86_64': { url: 'http://127.0.0.1:8787/novo.exe', signature: assinatura } } }))
   r.end(readFileSync(arquivo('9.9.9_x64-setup.exe')))
@@ -397,7 +402,7 @@ const atualizar = () => p.evaluate(async () => {
     .then(() => 'instalou', (e) => 'erro: ' + e)
 }).catch((e) => 'fechou: ' + e.message.split('\n')[0])
 const recusa = await atualizar()
-ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.9.1'), recusa)
+ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.9.2'), recusa)
 assinatura = readFileSync(arquivo('9.9.9_x64-setup.exe.sig'), 'utf8')
 const clicou = Date.now()
 console.log('      atualizar:', await atualizar())

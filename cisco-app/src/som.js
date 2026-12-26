@@ -35,6 +35,28 @@ async function criarFiltro(ctx) {
   }
 }
 
+const pico = (medidor, d) => (medidor.getFloatTimeDomainData(d), d.reduce((m, x) => Math.max(m, Math.abs(x)), 0))
+
+// A força da própria voz, do jeito que ela sai para o outro
+export function criarOuvido() {
+  let ctx = null
+  let fonte = null
+  let medidor = null
+  const amostra = new Float32Array(1024)
+  return {
+    ouvir(faixa) {
+      ctx ??= new AudioContext()
+      medidor ??= new AnalyserNode(ctx, { fftSize: 1024 })
+      fonte?.disconnect()
+      fonte = ctx.createMediaStreamSource(new MediaStream([faixa]))
+      fonte.connect(medidor)
+      ctx.resume()
+    },
+    nivel: () => (medidor ? pico(medidor, amostra) : 0),
+    fechar: () => ctx?.close(),
+  }
+}
+
 // O filtro só entende 48 kHz
 const novoContexto = () => new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' })
 
@@ -131,8 +153,7 @@ export function criarSaida(el) {
     },
     nivel() {
       if (!medidor || falhou) return null
-      medidor.getFloatTimeDomainData(amostra)
-      return Math.sqrt(amostra.reduce((s, x) => s + x * x, 0) / amostra.length)
+      return pico(medidor, amostra)
     },
     acordar: () => ctx?.resume(),
     fechar() {

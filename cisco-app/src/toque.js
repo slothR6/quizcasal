@@ -36,6 +36,7 @@ export function parar() {
   timer = null
 }
 export const clique = (ligou) => tocarNotas(ligou ? [[520, 0, 0.06], [780, 0.06, 0.1]] : [[520, 0, 0.06], [340, 0.06, 0.12]], 0.07) // microfone ligado ou desligado
+export const lembrete = () => tocarNotas([[392, 0, 0.09], [392, 0.15, 0.12]], 0.12) // falando com o microfone desligado
 export const plim = () => tocarNotas([[880, 0, 0.09], [1175, 0.07, 0.22]], 0.1) // mensagem nova
 export function bip(entrou) {
   tocarNotas(entrou ? [[587, 0, 0.12], [880, 0.1, 0.2]] : [[587, 0, 0.12], [392, 0.1, 0.2]], 0.14)

@@ -43,13 +43,22 @@ export const escolherNoSeletor = (janela) => noApp && invoke('escolher_no_seleto
 export function criarRisco({ aoRiscar, aoParar }) {
   let aberto = null
   let soltar = []
+  const largar = () => {
+    soltar.forEach((f) => f())
+    soltar = []
+    aberto = null
+  }
   async function abrir(onde) {
     const [, tipo, n] = /^(window|screen):(\d+)/.exec(onde) ?? []
     if (!tipo) return false
     let pronto
     const chegou = new Promise((r) => (pronto = r))
-    soltar = await Promise.all([listen('risco-pronto', () => pronto()), listen('risco-saiu', ({ payload }) => aoRiscar(payload)), listen('risco-parar', aoParar)])
-    await invoke('abrir_risco', tipo === 'window' ? { janela: +n } : { tela: +n })
+    soltar = await Promise.all([listen('risco-pronto', () => pronto()), listen('risco-saiu', ({ payload }) => aoRiscar(payload)), listen('risco-parar', aoParar), listen('risco-caiu', () => (largar(), aoParar()))])
+    if ((await invoke('abrir_risco', tipo === 'window' ? { janela: +n } : { tela: +n })) === false) {
+      const este = aberto
+      setTimeout(() => aberto === este && largar(), 2000) // com o Valorant aberto não pode; daqui a pouco dá para tentar de novo
+      return false
+    }
     await Promise.race([chegou, new Promise((r) => setTimeout(r, 6000))])
     return true
   }
@@ -66,11 +75,9 @@ export function criarRisco({ aoRiscar, aoParar }) {
       return ok
     },
     async fechar() {
-      const havia = aberto
-      aberto = null
-      if (!(await havia)) return
-      soltar.forEach((f) => f())
-      invoke('fechar_risco')
+      const havia = await aberto
+      largar()
+      if (havia) invoke('fechar_risco')
     },
   }
 }

@@ -2,7 +2,6 @@
 // A interface e a call ficam em ../src e rodam no WebView2, que já vem no Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod sobre;
 mod teclas;
 mod tela;
 
@@ -83,6 +82,11 @@ fn no_canto(app: &AppHandle, rotulo: &str, titulo: &str, dados: String) -> tauri
     if app.get_webview_window(rotulo).is_some() {
         return Ok(true);
     }
+    // com o Valorant aberto, nada fica por cima: toca o som e pisca na barra de tarefas
+    if tela::valorant_aberto() {
+        chamar_atencao(app);
+        return Ok(false);
+    }
     let url = format!("aviso.html?{dados}");
     let (larg, alt) = (350.0, 92.0);
     let j = WebviewWindowBuilder::new(app, rotulo, WebviewUrl::App(url.into()))
@@ -109,10 +113,14 @@ fn no_canto(app: &AppHandle, rotulo: &str, titulo: &str, dados: String) -> tauri
         ))?;
     }
     j.show()?;
+    chamar_atencao(app);
+    Ok(false)
+}
+
+fn chamar_atencao(app: &AppHandle) {
     if let Some(p) = app.get_webview_window("main") {
         let _ = p.request_user_attention(Some(tauri::UserAttentionType::Informational));
     }
-    Ok(false)
 }
 
 /// O microfone é a razão de existir do programa: libera sem a pergunta do navegador. Idem para "Colar".
@@ -201,9 +209,6 @@ fn main() {
             tela::riscar,
             tela::fechar_risco,
             teclas::vigiar_teclas,
-            sobre::abrir_sobre,
-            sobre::ver_sobre,
-            sobre::fechar_sobre,
             #[cfg(feature = "teste")]
             tela::deixar_fotografar,
             #[cfg(feature = "teste")]
