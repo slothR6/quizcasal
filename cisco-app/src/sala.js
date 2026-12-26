@@ -36,7 +36,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
   let falandoMudo = false
   let micLimpo = null // o microfone passando pelo filtro de ruído
   let fechada = false
-  let remoto = { mudo: false, tela: false }
+  let remoto = { mudo: false, tela: false, limpo: false }
   let musica = null
   let rapidas = [] // o que está aberto e dá para transmitir com um clique
   let papo = false
@@ -124,6 +124,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
       remoto(r) {
         if (fechada) return
         remoto = { ...remoto, ...r }
+        if ('limpo' in r) saidas[MIC].mudar({ limpar: limpar && !remoto.limpo })
         $('#tOutro', el).classList.toggle('mudo', remoto.mudo)
         palco()
       },
@@ -280,6 +281,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
       // o botão de mudo do próprio fone, ou o Windows, cortou o som antes de chegar aqui
       mic.onmute = () => !fechada && !mudo && !surdo && toast('O fone ou o Windows cortou o seu microfone. Confira o botão de mudo do fone.', 9000)
       call.trocarFaixa(MIC, micLimpo?.faixa ?? mic)
+      call.setEstado({ limpo: !!micLimpo })
       pintarMic()
     } catch {
       if (fechada || vez !== vezMic) return
@@ -349,7 +351,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
       $('[data-limpar]', c).setAttribute('aria-pressed', limpar)
     }
     $('#bVoz', el).classList.toggle('ruim', volVoz === 0)
-    saidas[MIC].mudar({ volume: volVoz, limpar })
+    saidas[MIC].mudar({ volume: volVoz, limpar: limpar && !remoto.limpo }) // já filtrada do lado de lá: filtrar de novo só gasta processador
   }
   function ligarVoz(c) {
     $('[data-voz]', c).oninput = (e) => {
@@ -499,7 +501,18 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
   let antes = null
   let antesVai = null
   let desde = 0
+  let olhada = 0
+  const falando = (s) => {
+    $('#tOutro', el).classList.toggle('falando', (saidas[MIC].nivel() ?? s.nivelOutro) > 0.02 && !remoto.mudo)
+    $('#tEu', el).classList.toggle('falando', s.nivelMeu > 0.02 && !mudo && !surdo)
+    pintarSobre()
+  }
   const timer = setInterval(async () => {
+    // com o jogo na frente só interessa quem fala, e só se o quadrinho estiver aparecendo; o resto, a cada 4 s
+    if (!document.hasFocus() && olhada++ % 10) {
+      const n = sobre.aberta() && (await call.niveis().catch(() => null))
+      return n && !fechada && falando(n)
+    }
     if (document.hidden && !sobre.aberta()) return
     if (conectou) desde ||= conectou
     if (desde) {
@@ -516,9 +529,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
     $('#ping', el).textContent = s.rtt != null ? `${s.rtt} ms, ${s.rota === 'relay' ? 'via servidor' : 'direto'}` : ''
     $('#ping', el).title = e ? `Enviando a tela em ${e.frameWidth}×${e.frameHeight}, ${Math.round(e.framesPerSecond || 0)} fps, ${vai.toFixed(1).replace('.', ',')} Mbps${freio}` : ''
     $('#envio', el).textContent = e ? `Enviando ${e.frameHeight}p ${Math.round(e.framesPerSecond || 0)} fps${freio}` : ''
-    $('#tOutro', el).classList.toggle('falando', (saidas[MIC].nivel() ?? s.nivelOutro) > 0.02 && !remoto.mudo)
-    $('#tEu', el).classList.toggle('falando', s.nivelMeu > 0.02 && !mudo && !surdo)
-    pintarSobre()
+    falando(s)
     if (document.hidden) return
     if (s.tela && remoto.tela) {
       const t = s.tela
@@ -566,6 +577,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
     alternarMic,
     alternarSom,
     trocarMic: abrirMic,
+    comandoMusica: (qual) => musica.comando(qual),
     estado: () => ({ mudo, surdo }),
     verSobre: () => sobre.mudou(),
     pintarMic,

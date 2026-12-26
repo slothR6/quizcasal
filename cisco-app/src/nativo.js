@@ -100,6 +100,8 @@ export async function atalhosGlobais(mapa) {
 export const versaoAtual = () => (noApp ? getVersion() : Promise.resolve('de teste'))
 export const procurarAtualizacao = () => (noApp ? check() : Promise.resolve(null))
 
+export const aliviarMemoria = (sim) => noApp && invoke('aliviar_memoria', { sim }).catch(() => {})
+
 // No navegador padrão. Só http e https (capabilities/principal.json)
 export const abrirSite = (url) => (noApp ? openUrl(url).catch(() => {}) : window.open(url, '_blank', 'noopener'))
 

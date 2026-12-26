@@ -1,32 +1,36 @@
 // Tratamento do som da ligação: filtro de ruído (roda aqui no PC) e volume acima de 100%.
-// São dois filtros em sequência: o RNNoise tira ventilador e teclado, o GTCRN tira o chiado agudo de microfone ruim.
-// Somam uns 50 ms de atraso, por isso só entram quando a pessoa escolhe.
+// São dois filtros lado a lado, juntados em juntar.worklet.js. Atrasam a voz em 32 ms, por isso só entram quando a pessoa escolhe.
 import { naWeb } from './nativo.js'
 
 let binario = null
 async function criarFiltro(ctx) {
-  const [{ RnnoiseWorkletNode, loadRnnoise, GtcrnWorkletNode, loadGtcrn }, { default: codigo }, { default: url }, { default: simdUrl }, { default: codigoG }, { default: urlG }] = await Promise.all([
+  const [{ RnnoiseWorkletNode, loadRnnoise, GtcrnWorkletNode, loadGtcrn }, { default: codigo }, { default: url }, { default: simdUrl }, { default: codigoG }, { default: urlG }, { default: codigoJ }] = await Promise.all([
     import('@sapphi-red/web-noise-suppressor'),
     import('@sapphi-red/web-noise-suppressor/rnnoiseWorklet.js?url'),
     import('@sapphi-red/web-noise-suppressor/rnnoise.wasm?url'),
     import('@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url'),
     import('@sapphi-red/web-noise-suppressor/gtcrnWorklet.js?url'),
     import('@sapphi-red/web-noise-suppressor/gtcrn.wasm?url'),
+    import('./juntar.worklet.js?url&no-inline'),
   ])
   binario ??= Promise.all([loadRnnoise({ url, simdUrl }), loadGtcrn({ url: urlG })])
   binario.catch(() => (binario = null))
-  const [[wasmBinary, wasmG]] = await Promise.all([binario, ctx.audioWorklet.addModule(codigo), ctx.audioWorklet.addModule(codigoG)])
+  const [[wasmBinary, wasmG]] = await Promise.all([binario, ctx.audioWorklet.addModule(codigo), ctx.audioWorklet.addModule(codigoG), ctx.audioWorklet.addModule(codigoJ)])
   // corta o ronco grave (ventilador, batida na mesa) antes, para o filtro só cuidar do resto
-  const grave = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 85 })
+  // Um canal só: a voz chega em dois, os filtros tratam o primeiro e o outro ouvido ficaria mudo
+  const grave = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 85, channelCount: 1, channelCountMode: 'explicit' })
   const rn = new RnnoiseWorkletNode(ctx, { wasmBinary, maxChannels: 1 })
   const gt = new GtcrnWorkletNode(ctx, { wasmBinary: wasmG, maxChannels: 1 })
-  grave.connect(rn).connect(gt)
+  const junta = new AudioWorkletNode(ctx, 'juntar', { numberOfInputs: 2, outputChannelCount: [1] })
+  grave.connect(rn).connect(junta, 0, 0)
+  grave.connect(gt).connect(junta, 0, 1)
   return {
     entra: grave,
-    sai: gt,
+    sai: junta,
     fechar() {
       rn.destroy()
       gt.destroy()
+      junta.port.postMessage('fim')
     },
   }
 }

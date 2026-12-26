@@ -28,7 +28,7 @@ import { abrirConversa, resumir } from './conversa.js'
 import { abrirJogos, mostrarConvite, codigoOk } from './jogos.js'
 import { lerAtalhos, nomeDoAtalho } from './teclas.js'
 import { bip, plim } from './toque.js'
-import { noApp, minimizar, maximizar, fecharJanela, aoResponderAviso, atalhosGlobais, mostrarJanela, procurarAtualizacao, mostrarRecado, fecharRecado } from './nativo.js'
+import { noApp, minimizar, maximizar, fecharJanela, aoResponderAviso, atalhosGlobais, mostrarJanela, procurarAtualizacao, mostrarRecado, fecharRecado, aliviarMemoria } from './nativo.js'
 
 const app = $('#app')
 aplicarTema(ler('tema', { base: 'cisco' }))
@@ -192,7 +192,7 @@ async function telaPrincipal(meuId) {
   async function sairDaqui() {
     ligacao.encerrar()
     canal.sair()
-    atalhosGlobais({})
+    atalhosGlobais([])
     foraDaConta()
   }
   async function aparelhosMudaram() {
@@ -666,6 +666,7 @@ async function telaPrincipal(meuId) {
 
   // ---- atalhos do Windows e resposta da janelinha
   const acoes = { mic: () => sala?.alternarMic(nomeDoAtalho(lerAtalhos().mic)), som: () => sala?.alternarSom(nomeDoAtalho(lerAtalhos().som)), atender: () => (ligacao.atual?.fase === 'call' ? ligacao.encerrar() : ligacao.atender()) }
+  for (const [id, qual] of Object.entries({ musTocar: 'tocar', musPular: 'pular', musVoltar: 'voltar', musCalar: 'calar' })) acoes[id] = () => sala?.comandoMusica(qual)
   async function ligarAtalhos() {
     const recusados = await atalhosGlobais(Object.entries(lerAtalhos()).map(([id, atalho]) => ({ id, atalho, acao: acoes[id] })))
     if (recusados.length) toast(`Outro programa já usa ${recusados.join(' e ')}. Troque o atalho nos ajustes.`, 8000)
@@ -798,7 +799,14 @@ async function iniciar() {
 }
 iniciar()
 
-const quieto = () => document.body.classList.toggle('quieto', !document.hasFocus())
+let folga
+const quieto = () => {
+  const longe = !document.hasFocus()
+  document.body.classList.toggle('quieto', longe)
+  // com o jogo na frente, devolve ao Windows a memória que não está em uso
+  clearTimeout(folga)
+  folga = setTimeout(aliviarMemoria, longe ? 5000 : 0, longe)
+}
 addEventListener('blur', quieto)
 addEventListener('focus', quieto)
 quieto()

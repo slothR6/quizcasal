@@ -713,13 +713,14 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
     gravar('volMusica', volume)
     volumeReal()
   }
-  $('#mCalar', el).onclick = () => {
+  function calar() {
     if (volume) volumeAntes = volume
     volume = volume ? 0 : volumeAntes
     $('#mVol', el).value = volume
     gravar('volMusica', volume)
     volumeReal()
   }
+  $('#mCalar', el).onclick = calar
   $('#mFim', el).onclick = () => {
     if (atual2()) {
       const guardou = m.fila.length || m.atual
@@ -750,6 +751,13 @@ export function criarMusica(el, { nomeOutro, enviar, outroTem, prioridade, aoMud
   return {
     alternar,
     receber,
+    // atalhos do teclado: tocar, pular e voltar valem para os dois; calar é só aqui
+    comando(qual) {
+      if (qual === 'calar') return papel && calar()
+      if (!m?.atual || !posso()) return
+      if (qual === 'tocar') pedir('tocar', { sim: !m.tocando })
+      else pedir(qual)
+    },
     // a conexão acabou de (re)abrir: o outro pode ter perdido o estado
     reenviar: () => dono() && contar(),
     outroSaiu,

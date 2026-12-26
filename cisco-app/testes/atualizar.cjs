@@ -28,7 +28,7 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
           location.reload()
           return new Promise(() => {})
         }
-        return c === 'plugin:updater|check' ? (sessionStorage.nova ? null : { rid: 1, currentVersion: '1.9.0', version: '9.9.9' }) : c === 'plugin:updater|download' ? 2 : c === 'plugin:app|version' ? '1.2.0' : c.endsWith('is_enabled') ? false : c === 'janelas_abertas' ? [] : null
+        return c === 'plugin:updater|check' ? (sessionStorage.nova ? null : { rid: 1, currentVersion: '1.9.1', version: '9.9.9' }) : c === 'plugin:updater|download' ? 2 : c === 'plugin:app|version' ? '1.2.0' : c.endsWith('is_enabled') ? false : c === 'janelas_abertas' ? [] : null
       } }
     })
     await p.goto('http://localhost:4173/')
@@ -67,7 +67,14 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   await p.focus('[data-atalho=mic]'); await p.keyboard.press('v')
   ok('tecla sozinha vai para a vigia', await ate(p, () => JSON.stringify(window.teclas) === '[{"acao":"mic","vk":86,"mods":[]}]'), await p.evaluate(() => JSON.stringify(window.teclas)))
   if (pasta) await p.screenshot({ path: pasta + '/14-aplicativo.png' })
-  await p.selectOption('#sobre', 'avisos')
+  // com o mouse de verdade: a lista tem que abrir e aceitar o clique
+  for (const [lista, valor] of [['#sobreCanto', 'baixo-direita'], ['#sobre', 'avisos']]) {
+    await p.locator(lista).scrollIntoViewIfNeeded()
+    await p.click(lista)
+    const abriu = await ate(p, (l) => document.querySelector(l).matches(':open'), lista, 2000)
+    if (abriu) { await p.waitForTimeout(300); if (pasta) await p.screenshot({ path: `${pasta}/15${lista.slice(1)}.png` }); await p.click(`${lista} option[value=${valor}]`) }
+    ok(`dá para escolher com o mouse em ${lista}`, abriu && (await p.inputValue(lista)) === valor)
+  }
   ok('nenhum erro no console', !erros.length, erros.join('\n'))
   await b.close()
   process.exit(falhas ? 1 : 0)
