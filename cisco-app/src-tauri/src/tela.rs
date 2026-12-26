@@ -57,6 +57,10 @@ mod win {
         lista
     }
 
+    pub fn titulos() -> Vec<String> {
+        todas().into_iter().map(titulo).collect()
+    }
+
     /// As mesmas janelas que aparecem na barra de tarefas. Só lê os títulos: não mexe em nenhum programa.
     pub fn abertas() -> Vec<Janela> {
         let area_de_trabalho = unsafe { FindWindowW(w!("Progman"), PCWSTR::null()) }.unwrap_or_default();
@@ -182,6 +186,9 @@ mod win {
     pub fn abertas() -> Vec<Janela> {
         Vec::new()
     }
+    pub fn titulos() -> Vec<String> {
+        Vec::new()
+    }
     pub fn area(_: i64) -> Option<Area> {
         None
     }
@@ -207,11 +214,20 @@ pub fn escolher_no_seletor(app: AppHandle, janela: i64) -> bool {
     principal.is_some_and(|p| win::escolher(p, janela))
 }
 
+/// O antitrapaça do Valorant pode estranhar janelas por cima do jogo. Com ele aberto, o programa não põe nenhuma.
+pub fn valorant_aberto() -> bool {
+    win::titulos().iter().any(|t| t.trim() == "VALORANT")
+}
+
 /// Abre a camada transparente em cima do que está sendo transmitido: uma janela (acompanha se ela andar) ou uma tela.
+/// Devolve false se não pode abrir agora.
 #[tauri::command]
-pub async fn abrir_risco(app: AppHandle, janela: Option<i64>, tela: Option<u32>) -> tauri::Result<()> {
+pub async fn abrir_risco(app: AppHandle, janela: Option<i64>, tela: Option<u32>) -> tauri::Result<bool> {
     if app.get_webview_window("risco").is_some() {
-        return Ok(());
+        return Ok(true);
+    }
+    if valorant_aberto() {
+        return Ok(false);
     }
     let monitores = app.available_monitors()?;
     let nome = tela.and_then(win::nome_da_tela);
@@ -238,6 +254,11 @@ pub async fn abrir_risco(app: AppHandle, janela: Option<i64>, tela: Option<u32>)
     std::thread::spawn(move || {
         let mut antes = None;
         while j.app_handle().get_webview_window("risco").is_some() {
+            if valorant_aberto() {
+                let _ = j.app_handle().emit_to("main", "risco-parar", ()); // abriram o jogo com a camada no ar
+                let _ = j.destroy();
+                break;
+            }
             let agora = onde();
             if agora != antes {
                 match agora {
@@ -253,7 +274,7 @@ pub async fn abrir_risco(app: AppHandle, janela: Option<i64>, tela: Option<u32>)
             std::thread::sleep(std::time::Duration::from_millis(200));
         }
     });
-    Ok(())
+    Ok(true)
 }
 
 /// Liga a caneta de quem transmite: a camada passa a receber o mouse. Desligada, os cliques atravessam.
@@ -276,9 +297,9 @@ pub fn fechar_risco(app: AppHandle) {
     }
 }
 
-/// Só no teste automático: as camadas ficam fora de qualquer captura, e o teste precisa vê-las.
+/// Só no teste automático: a camada fica fora de qualquer captura, e o teste precisa vê-la.
 #[cfg(feature = "teste")]
 #[tauri::command]
 pub fn deixar_fotografar(app: AppHandle) -> tauri::Result<()> {
-    ["risco", "sobre"].iter().filter_map(|r| app.get_webview_window(r)).try_for_each(|j| j.set_content_protected(false))
+    app.get_webview_window("risco").map_or(Ok(()), |j| j.set_content_protected(false))
 }

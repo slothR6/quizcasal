@@ -322,20 +322,16 @@ export function criarCall({ canalDaCall, contas, eventos }) {
       preset = p
       configurarEnvio()
     },
-    // Só o volume de cada voz, sem levantar todos os números da conexão: é o que roda durante o jogo
-    async niveis() {
-      const t = pc?.connectionState === 'connected' && pc.getTransceivers()[MIC]
-      if (!t) return null
-      const chega = t.receiver.getSynchronizationSources()[0]
-      let nivelMeu = 0
-      ;(await t.sender.getStats()).forEach((s) => s.type === 'media-source' && (nivelMeu = s.audioLevel || 0))
-      return { nivelOutro: chega && performance.timeOrigin + performance.now() - chega.timestamp < 1000 ? chega.audioLevel || 0 : 0, nivelMeu }
+    // A força da voz que está tocando agora, sem levantar todos os números da conexão: dá para olhar várias vezes por segundo
+    nivelOutro() {
+      const s = pc?.connectionState === 'connected' && pc.getTransceivers()[MIC]?.receiver.getSynchronizationSources()[0]
+      return s && performance.timeOrigin + performance.now() - s.timestamp < 200 ? s.audioLevel || 0 : 0
     },
     // ping, tipo de rota, e o que está chegando da tela
     async stats() {
       if (!pc || pc.connectionState !== 'connected') return null
       const r = await pc.getStats()
-      const out = { rtt: null, rota: null, tela: null, envio: null, nivelOutro: 0, nivelMeu: 0 }
+      const out = { rtt: null, rota: null, tela: null, envio: null }
       let par = null
       r.forEach((s) => {
         if (s.type === 'transport' && s.selectedCandidatePairId) par = r.get(s.selectedCandidatePairId)
@@ -349,12 +345,9 @@ export function criarCall({ canalDaCall, contas, eventos }) {
       }
       const ts = pc.getTransceivers()
       const midTela = ts[TELA]?.mid
-      const midMic = ts[MIC]?.mid
       r.forEach((s) => {
         if (s.type === 'inbound-rtp' && s.kind === 'video' && s.mid === midTela && s.framesDecoded) out.tela = s
         if (s.type === 'outbound-rtp' && s.kind === 'video' && s.mid === midTela && s.frameHeight && faixas[TELA]) out.envio = s
-        if (s.type === 'inbound-rtp' && s.kind === 'audio' && s.mid === midMic) out.nivelOutro = s.audioLevel || 0
-        if (s.type === 'media-source' && s.kind === 'audio' && s.trackIdentifier === faixas[MIC]?.id) out.nivelMeu = s.audioLevel || 0
       })
       return out
     },

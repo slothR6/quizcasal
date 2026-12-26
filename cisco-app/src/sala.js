@@ -8,9 +8,8 @@ import { marca } from './marcas.js'
 import { menuDeTransmissao, reconhecer } from './transmitir.js'
 import { naWeb, janelasAbertas, escolherNoSeletor, criarRisco } from './nativo.js'
 import { criarMusica } from './musica.js'
-import { criarSaida, limparMic, criarVigia } from './som.js'
-import { criarSobre } from './sobreposicao.js'
-import { clique } from './toque.js'
+import { criarSaida, criarOuvido, limparMic, criarVigia } from './som.js'
+import { clique, lembrete } from './toque.js'
 import { avatar, estiloCapa, nomeEnfeitado, normalizarVisual } from './visual.js'
 
 const TEXTOS = {
@@ -33,7 +32,6 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
   let mudo = !!mudoDeInicio
   let surdo = !!surdoDeInicio
   let sozinho = false // o outro saiu e a ligação está esperando por ele
-  let falandoMudo = false
   let micLimpo = null // o microfone passando pelo filtro de ruído
   let fechada = false
   let remoto = { mudo: false, tela: false, limpo: false }
@@ -160,7 +158,6 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
     palco()
     musica.outroSaiu()
     aoOutroSair()
-    pintarSobre()
   }
   function chegou() {
     conectou ||= Date.now()
@@ -168,7 +165,6 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
     sozinho = false
     $('#tOutro', el).classList.remove('fora')
     aoOutroVoltar()
-    pintarSobre()
   }
 
   musica = criarMusica($('#musica', el), {
@@ -236,7 +232,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
   async function riscar(v) {
     if (v && !outroDesenha()) return
     const ok = await risco.caneta(ondeTransmito(), v)
-    if (v && !ok) return toast('Só dá para desenhar transmitindo uma janela ou a tela inteira.')
+    if (v && !ok) return toast('Só dá para desenhar transmitindo uma janela ou a tela inteira, e com o Valorant fechado.')
     riscando = v
     $('#bRisco', el)?.classList.toggle('ligado', v)
   }
@@ -282,6 +278,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
       mic.onmute = () => !fechada && !mudo && !surdo && toast('O fone ou o Windows cortou o seu microfone. Confira o botão de mudo do fone.', 9000)
       call.trocarFaixa(MIC, micLimpo?.faixa ?? mic)
       call.setEstado({ limpo: !!micLimpo })
+      ouvido.ouvir(micLimpo?.faixa ?? mic)
       pintarMic()
     } catch {
       if (fechada || vez !== vezMic) return
@@ -296,18 +293,20 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
     b.setAttribute('aria-label', dica)
     b.classList.toggle('ruim', ruim)
   }
-  // Fala com o microfone desligado sem perceber: avisa na ligação e por cima do jogo
+  // Fala com o microfone desligado sem perceber: avisa na ligação, ou com um som se outro programa está na frente
+  const ouvido = criarOuvido()
+  let lembrou = 0
   const vigia = criarVigia({
     aoFalar(v) {
-      falandoMudo = v
       $('#avisoMudo', el).hidden = !v
-      pintarSobre()
+      if (!v || document.hasFocus() || Date.now() - lembrou < 15000) return
+      lembrou = Date.now()
+      lembrete()
     },
   })
   function pintarMic() {
     const calado = mudo || surdo
     if (mic) mic.enabled = !calado
-    falandoMudo = false
     $('#avisoMudo', el).hidden = true
     calado && ler('avisoMudo', true) ? vigia.vigiar(mic) : vigia.parar()
     Object.values(saidas).forEach((s) => s.mudar({ surdo }))
@@ -316,7 +315,6 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
     botao('#bFone', surdo ? 'foneOff' : 'fone', surdo ? 'Voltar a ouvir' : 'Parar de ouvir', surdo)
     $('#tEu', el).classList.toggle('mudo', calado)
     call.setEstado({ mudo: calado })
-    pintarSobre()
   }
   // porque: o atalho que chamou. Quem mutou sem querer fica sabendo o que foi
   function alternarMic(porque) {
@@ -502,24 +500,16 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
   let antesVai = null
   let desde = 0
   let olhada = 0
-  const falando = (s) => {
-    $('#tOutro', el).classList.toggle('falando', (saidas[MIC].nivel() ?? s.nivelOutro) > 0.02 && !remoto.mudo)
-    $('#tEu', el).classList.toggle('falando', s.nivelMeu > 0.02 && !mudo && !surdo)
-    pintarSobre()
-  }
   const timer = setInterval(async () => {
-    // com o jogo na frente só interessa quem fala, e só se o quadrinho estiver aparecendo; o resto, a cada 4 s
-    if (!document.hasFocus() && olhada++ % 10) {
-      const n = sobre.aberta() && (await call.niveis().catch(() => null))
-      return n && !fechada && falando(n)
-    }
-    if (document.hidden && !sobre.aberta()) return
+    if (document.hidden) return
     if (conectou) desde ||= conectou
     if (desde) {
       const seg = Math.floor((Date.now() - desde) / 1000)
       const h = Math.floor(seg / 3600)
-      $('#relogio', el).textContent = `${h ? h + ':' : ''}${String(Math.floor(seg / 60) % 60).padStart(h ? 2 : 1, '0')}:${String(seg % 60).padStart(2, '0')}`
+      const hora = `${h ? h + ':' : ''}${String(Math.floor(seg / 60) % 60).padStart(h ? 2 : 1, '0')}:${String(seg % 60).padStart(2, '0')}`
+      if ($('#relogio', el).textContent !== hora) $('#relogio', el).textContent = hora
     }
+    if (!document.hasFocus() && olhada++ % 10) return // com o jogo na frente, os números só a cada 4 s
     const s = await call.stats().catch(() => null)
     if (!s || fechada) return
     const e = s.envio
@@ -529,8 +519,6 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
     $('#ping', el).textContent = s.rtt != null ? `${s.rtt} ms, ${s.rota === 'relay' ? 'via servidor' : 'direto'}` : ''
     $('#ping', el).title = e ? `Enviando a tela em ${e.frameWidth}×${e.frameHeight}, ${Math.round(e.framesPerSecond || 0)} fps, ${vai.toFixed(1).replace('.', ',')} Mbps${freio}` : ''
     $('#envio', el).textContent = e ? `Enviando ${e.frameHeight}p ${Math.round(e.framesPerSecond || 0)} fps${freio}` : ''
-    falando(s)
-    if (document.hidden) return
     if (s.tela && remoto.tela) {
       const t = s.tela
       const mbps = antes && t.timestamp > antes.timestamp && ((t.bytesReceived - antes.bytesReceived) * 8) / ((t.timestamp - antes.timestamp) * 1000)
@@ -545,18 +533,19 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
     }
   }, 400)
 
-  // ---- por cima do jogo: quem está falando e se o meu microfone está desligado
-  const sobre = criarSobre()
-  const rosto = (p) => ({ nome: p.nome, foto: urlArquivo(p.avatar), cor: normalizarVisual(p.visual).cor1 })
-  function pintarSobre() {
-    if (fechada) return
-    const fala = (id) => $(id, el).classList.contains('falando')
-    sobre.mostrar({
-      eu: { ...rosto(eu), mudo: mudo || surdo, surdo, falando: fala('#tEu') },
-      outro: { ...rosto(outro), mudo: remoto.mudo, fora: !!sozinho, falando: fala('#tOutro') },
-      alerta: falandoMudo,
-    })
+  // ---- quem está falando: acende na hora, e só apaga depois de uma pausa, para não piscar entre as sílabas
+  const calou = {}
+  const acenderVoz = (id, nivel) => {
+    if (nivel > 0.02) calou[id] = Date.now() + 250
+    const fala = Date.now() < (calou[id] ?? 0)
+    const c = $(id, el).classList
+    if (c.contains('falando') !== fala) c.toggle('falando', fala)
   }
+  const vozes = setInterval(() => {
+    if (document.hidden) return
+    acenderVoz('#tOutro', remoto.mudo ? 0 : (saidas[MIC].nivel() ?? call.nivelOutro()))
+    acenderVoz('#tEu', mudo || surdo ? 0 : ouvido.nivel())
+  }, 40)
 
   // No celular a tela apagaria no meio da ligação, e o navegador corta o som junto
   let acesa = null
@@ -579,7 +568,6 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
     trocarMic: abrirMic,
     comandoMusica: (qual) => musica.comando(qual),
     estado: () => ({ mudo, surdo }),
-    verSobre: () => sobre.mudou(),
     pintarMic,
     outroSaiu: () => call.outroSaiu(),
     // Avisa que é só para atualizar. O programa fecha logo depois
@@ -599,6 +587,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
     fechar() {
       fechada = true
       clearInterval(timer)
+      clearInterval(vozes)
       clearInterval(olhar)
       document.removeEventListener('visibilitychange', acender)
       acesa?.release()
@@ -608,7 +597,7 @@ export function abrirSala(el, { canalDaCall, eu, outro, mudoDeInicio, surdoDeIni
       mic?.stop()
       micLimpo?.fechar()
       vigia.parar()
-      sobre.fechar()
+      ouvido.fechar()
       Object.values(saidas).forEach((s) => s.fechar())
       $('.balao-voz', document)?.remove()
       pararTela()

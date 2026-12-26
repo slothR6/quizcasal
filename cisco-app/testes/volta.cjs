@@ -43,14 +43,16 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
         window.pedidoMic = r.audio
         const c = new A({ sampleRate: 48000 })
         const d = c.createMediaStreamDestination()
+        const mestre = (window.mestre = c.createGain())
+        mestre.connect(d)
         const n = c.createBufferSource()
         n.buffer = c.createBuffer(1, 48000 * 2, 48000)
         const v = n.buffer.getChannelData(0)
         for (let i = 0; i < v.length; i++) v[i] = (Math.random() * 2 - 1) * (window.chiado ?? 0)
         n.loop = true
-        n.connect(d)
+        n.connect(mestre)
         n.start()
-        if (!window.semVoz) for (const f of [180, 360, 1100]) { const o = c.createOscillator(); const g = c.createGain(); o.frequency.value = f; g.gain.value = 0.05; const l = c.createOscillator(); const p = c.createGain(); l.frequency.value = 2.3; p.gain.value = 0.04; l.connect(p).connect(g.gain); l.start(); o.connect(g).connect(d); o.start() }
+        if (!window.semVoz) for (const f of [180, 360, 1100]) { const o = c.createOscillator(); const g = c.createGain(); o.frequency.value = f; g.gain.value = 0.05; const l = c.createOscillator(); const p = c.createGain(); l.frequency.value = 2.3; p.gain.value = 0.04; l.connect(p).connect(g.gain); l.start(); o.connect(g).connect(mestre); o.start() }
         return d.stream
       }
     })
@@ -73,6 +75,19 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   await c.click('[data-aceita]')
   await a.click('[data-liga]'); await c.click('#sim')
   ok('conectou', (await conectado(a)) && (await conectado(c)))
+
+  // o verde acende junto com a fala, dos dois lados (os dois navegadores usam o mesmo relógio)
+  const acendeu = (p, quem) => p.evaluate((q) => new Promise((r) => { const ver = () => (document.querySelector(q).classList.contains('falando') ? r(Date.now()) : setTimeout(ver, 5)); ver() }), quem)
+  const demoras = []
+  for (let i = 0; i < 4; i++) {
+    await c.evaluate(() => (window.mestre.gain.value = 0))
+    await Promise.all([ate(c, () => !document.querySelector('#tEu.falando')), ate(a, () => !document.querySelector('#tOutro.falando'))])
+    await a.waitForTimeout(300)
+    const [meu, outro, zero] = await Promise.all([acendeu(c, '#tEu'), acendeu(a, '#tOutro'), c.evaluate(() => new Promise((r) => setTimeout(() => { window.mestre.gain.value = 1; r(Date.now()) }, 100)))])
+    demoras.push([meu - zero, outro - zero])
+  }
+  const meio = (n) => demoras.map((d) => d[n]).sort((x, y) => x - y)[1]
+  ok('o verde acende na hora', meio(0) < 200 && meio(1) < 350, demoras.map((d) => d.join(' e ')).join(' | ') + ' ms, em quem fala e no outro')
 
   // volume da voz
   ok('o volume da voz está à vista', await a.isVisible('#tOutro [data-voz]'))

@@ -49,7 +49,7 @@ export function criarRisco({ aoRiscar, aoParar }) {
     let pronto
     const chegou = new Promise((r) => (pronto = r))
     soltar = await Promise.all([listen('risco-pronto', () => pronto()), listen('risco-saiu', ({ payload }) => aoRiscar(payload)), listen('risco-parar', aoParar)])
-    await invoke('abrir_risco', tipo === 'window' ? { janela: +n } : { tela: +n })
+    if ((await invoke('abrir_risco', tipo === 'window' ? { janela: +n } : { tela: +n })) === false) return soltar.forEach((f) => f()), false
     await Promise.race([chegou, new Promise((r) => setTimeout(r, 6000))])
     return true
   }
