@@ -40,6 +40,24 @@ export function confirmar(titulo, texto, acao, perigo = true) {
   })
 }
 
+// Balão com qualquer conteúdo, em cima do botão que o abriu. Fecha ao clicar fora ou mudar o tamanho da janela
+export function balao(botao, html, classe) {
+  $('.' + classe, document)?.remove()
+  const m = document.createElement('div')
+  m.className = 'menu ' + classe
+  m.popover = 'auto'
+  m.innerHTML = html
+  document.body.append(m)
+  m.showPopover()
+  const b = botao.getBoundingClientRect()
+  m.style.left = Math.max(8, Math.min(b.left, innerWidth - m.offsetWidth - 8)) + 'px'
+  m.style.top = Math.max(8, b.top - m.offsetHeight - 10) + 'px'
+  m.style.transformOrigin = '20% 100%'
+  m.ontoggle = (t) => t.newState === 'closed' && setTimeout(() => m.remove(), DURACAO)
+  return m
+}
+addEventListener('resize', () => $$('.menu:popover-open').forEach((m) => m.hidePopover()))
+
 // itens: [ícone, texto, função, 'perigo'?], e null vira uma linha separando
 export function menu(e, itens) {
   e.preventDefault()

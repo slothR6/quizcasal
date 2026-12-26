@@ -11,6 +11,7 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
 
 const M = (n, titulo, canal, dur = 200) => ({ id: String(n).repeat(11), titulo, canal, dur })
 const LISTA = [M(1, 'Banda Azul - Fim de tarde', 'Banda Azul'), M(2, 'Nina Prado - Janela aberta', 'Nina Prado', 187), M(3, 'Os Vizinhos - <b>Quintal</b>', 'Os Vizinhos', 241), M(4, 'Trio Maré - Areia', 'Trio Maré', 3)]
+const buscas = []
 const site = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x')
   r.setHeader('Access-Control-Allow-Origin', '*')
@@ -18,17 +19,23 @@ const site = http.createServer((q, r) => {
   if (u.pathname === '/api/rota') return r.end('{}')
   if (u.pathname === '/cisco/tocador.html') return r.setHeader('Content-Type', 'text/html'), r.end(readFileSync(join(__dirname, '../../public/cisco/tocador.html')))
   const p = u.searchParams
+  if (p.get('q')) buscas.push(p.get('q'))
+  if (p.get('playlist')) return r.end(JSON.stringify({ itens: ['Sol', 'Lua', 'Mar', 'Rio'].map((titulo, i) => ({ id: '', titulo, canal: 'Coral', dur: 200 + i })) }))
+  if (/^(sol|lua|mar|rio) coral$/i.test(p.get('q'))) return r.end(JSON.stringify({ itens: [M(6, 'Outra versão', 'X', 900), M({ s: 5, l: 7, m: 8, r: 'a' }[p.get('q')[0].toLowerCase()], p.get('q') + ' (clipe)', 'Coral', 203)] }))
+  if (p.get('q') === 'Fim Cota') return r.end(JSON.stringify({ erro: 'cota' }))
   r.end(JSON.stringify(p.get('q') === 'semchave' ? { erro: 'sem-chave' } : p.get('v') ? { itens: [M(p.get('v')[0], 'Colada pelo link', 'Alguém')] } : { itens: LISTA }))
 }).listen(4175)
 
-// Imita o tocador oficial: um relógio que anda, pausa e acaba. O vídeo 9 não deixa tocar fora do YouTube.
+// Imita o tocador oficial: um relógio que anda, pausa e acaba. Como no de verdade, getPlayerState() demora a mudar, trocar de
+// música passa por "não começou" e "carregando", e o fim avisa duas vezes. O vídeo 9 não deixa tocar fora do YouTube.
 const YT = `window.YT = { Player: function (id, o) {
-  let v = null, pos = 0, s = -1, t = Date.now()
-  const mudar = (n) => { if (s === 1) pos += (Date.now() - t) / 1000; t = Date.now(); s = n; setTimeout(() => o.events.onStateChange({ data: n }), 20) }
+  let v = null, pos = 0, s = -1, dito = -1, t = Date.now()
+  const contar = (n, ms) => setTimeout(() => { o.events.onStateChange({ data: n }); setTimeout(() => (dito = n), 60) }, ms)
+  const mudar = (n) => { if (s === 1) pos += (Date.now() - t) / 1000; t = Date.now(); s = n; contar(n, 20); if (n === 0) contar(0, 40) }
   const agora = () => pos + (s === 1 ? (Date.now() - t) / 1000 : 0)
   const dur = () => (v && v[0] === '4' ? 3 : 200)
-  Object.assign(this, { getPlayerState: () => s, getCurrentTime: agora, getDuration: () => (v ? dur() : 0), setVolume: (x) => (window.volume = x),
-    loadVideoById(i, p) { v = i; pos = p; s = 3; document.body.style.background = 'linear-gradient(135deg,#1f5c66,#e88a5a)'; if (i[0] === '9') return setTimeout(() => o.events.onError({ data: 150 }), 50); setTimeout(() => mudar(1), 200) },
+  Object.assign(this, { getPlayerState: () => dito, getCurrentTime: agora, getDuration: () => (v ? dur() : 0), setVolume: (x) => (window.volume = x),
+    loadVideoById(i, p) { v = i; pos = p; s = 3; document.body.style.background = 'linear-gradient(135deg,#1f5c66,#e88a5a)'; if (i[0] === '9') return setTimeout(() => o.events.onError({ data: 150 }), 50); contar(-1, 10); contar(3, 30); setTimeout(() => mudar(1), 200) },
     cueVideoById(i, p) { v = i; pos = p; mudar(5) }, playVideo: () => s !== 1 && mudar(1), pauseVideo: () => s === 1 && mudar(2), seekTo(p) { pos = p; t = Date.now() } })
   window.fake = { agora, id: () => v, s: () => s, torto: (d) => (pos += d) }
   setInterval(() => s === 1 && agora() >= dur() && mudar(0), 100)
@@ -58,6 +65,16 @@ const YT = `window.YT = { Player: function (id, o) {
   const tocador = (p) => p.frames().find((f) => f.url().includes('tocador.html'))
   const estado = async (p) => { const f = tocador(p); return f ? f.evaluate(() => window.fake && { id: fake.id()?.[0], s: fake.s(), pos: fake.agora(), v: window.volume }) : null }
   const juntos = (id, st = 1, folga = 1.3) => ate(async () => { const [x, y] = [await estado(a), await estado(c)]; return x.id === id && y.id === id && x.s === st && y.s === st && Math.abs(x.pos - y.pos) < folga })
+  const nomes = (p) => p.$$eval('.m-item[data-n] b', (l) => l.map((x) => x.textContent.split(' ')[0]).join())
+  // pega pelo número e leva até a ponta da lista, que rola sozinha
+  const arrastar = async (p, de, praCima, foto) => {
+    const alca = p.locator('.m-item[data-n] .m-alca').nth(de)
+    await alca.scrollIntoViewIfNeeded()
+    const [x, l] = [await alca.boundingBox(), await p.locator('#mLista').boundingBox()]
+    await p.mouse.move(x.x + 12, x.y + 15); await p.mouse.down()
+    await p.mouse.move(x.x + 12, x.y + 15 + (praCima ? -40 : 40), { steps: 4 }); await espera(80); await foto?.()
+    await p.mouse.move(x.x + 12, praCima ? l.y + 8 : l.y + l.height - 4, { steps: 6 }); await espera(500); await p.mouse.up()
+  }
   const buscar = async (p, t) => { await p.fill('#mBusca', t); await p.press('#mBusca', 'Enter') }
   const toast = (p, t) => ate(async () => (await p.textContent('#toast')).includes(t))
 
@@ -83,16 +100,29 @@ const YT = `window.YT = { Player: function (id, o) {
   ok('vira um playerzinho nos dois, sem tomar a tela', (await ate(async () => (await a.isVisible('#miniMusica')) && (await c.isVisible('#miniMusica')))) && !(await a.isVisible('#musica')) && !(await c.isVisible('#musica')))
   await foto(c, 'm2b-player')
   await Promise.all([a, c].map((p) => p.click('[data-mm=lupa]')))
-  ok('a lupa abre a busca, com quem controla', (await c.isVisible('#mBusca')) && (await c.textContent('#mQuem')).includes('Pedro controla'))
-  ok('quem ouve não mexe sem permissão', (await c.isDisabled('[data-mm=tocar]')) && (await c.isDisabled('[data-mm=pular]')) && (await c.isDisabled('#mBarra')))
+  ok('a lupa abre a busca, com quem controla', (await c.isVisible('#mBusca')) && (await c.textContent('#mQuem')) === 'Os dois controlam' && (await a.textContent('#mQuem')) === 'Os dois controlam')
+  ok('os dois sempre podem mexer', (await c.isEnabled('[data-mm=tocar]')) && (await c.isEnabled('[data-mm=pular]')) && (await c.isEnabled('#mBarra')))
 
   await buscar(c, 'https://youtu.be/22222222222?si=abc')
   ok('quem ouve coloca na fila', (await ate(async () => (await a.$$('.m-item')).length === 1)) && (await toast(a, 'Bia colocou')))
   await buscar(a, 'https://music.youtube.com/watch?v=33333333333&list=PLabcdefghijklmnop')
-  ok('playlist entra inteira, começando pela música do link', await ate(async () => { const t = await c.$$eval('.m-item b', (l) => l.map((x) => x.textContent)); return t.length === 5 && t[1].includes('<b>Quintal') }))
+  ok('playlist entra inteira, no fim da fila e na ordem dela', await ate(async () => (await nomes(c)) === 'Colada,Banda,Nina,Os,Trio' && (await nomes(a)) === (await nomes(c))), await nomes(c))
   await espera(500)
   await foto(a, 'm3-dono'); await foto(c, 'm4-ouvinte')
-  ok('quem ouve só tira o que colocou', (await c.$$('.m-tira')).length === 1)
+  await arrastar(c, 4, true, () => foto(c, 'm4b-arrastando'))
+  ok('quem não começou a música arrasta a última para o topo', await ate(async () => (await nomes(a)) === 'Trio,Colada,Banda,Nina,Os' && (await nomes(c)) === (await nomes(a))), await nomes(a))
+  await arrastar(a, 0, false)
+  ok('e o outro arrasta de volta para o fim', await ate(async () => (await nomes(c)) === 'Colada,Banda,Nina,Os,Trio' && (await nomes(a)) === (await nomes(c))), await nomes(c))
+  await a.locator('.m-item[data-n] .m-alca').nth(1).focus(); await a.keyboard.press('ArrowUp')
+  ok('as setas do teclado também mudam a ordem', await ate(async () => (await nomes(c)) === 'Banda,Colada,Nina,Os,Trio')); await a.keyboard.press('ArrowDown')
+  await ate(async () => (await nomes(c)) === 'Colada,Banda,Nina,Os,Trio')
+  await buscar(c, 'nina'); await c.waitForSelector('[data-novo]'); await espera(300); await foto(c, 'm4c-resultados')
+  await c.click('[data-novo="1"] [data-ja]')
+  ok('tocar agora toca na hora nos dois', await juntos('2'))
+  await c.click('[data-volta]')
+  ok('e a fila continua na mesma ordem', (await nomes(c)) === 'Colada,Banda,Nina,Os,Trio' && (await nomes(a)) === (await nomes(c)), await nomes(c))
+  await a.click('[data-mm=voltar]'); await juntos('1'); await a.click('.m-item[data-n] >> nth=0 >> .m-tira')
+  await ate(async () => (await nomes(c)) === 'Nina,Colada,Banda,Nina,Os,Trio' || (await nomes(c)) === 'Colada,Banda,Nina,Os,Trio')
 
   await tocador(c).evaluate(() => fake.torto(9))
   ok('atrasou: volta para o mesmo ponto sozinho', await juntos('1'))
@@ -103,10 +133,9 @@ const YT = `window.YT = { Player: function (id, o) {
   await a.$eval('#mBarra', (x) => { x.value = 120; x.dispatchEvent(new Event('change')) })
   ok('pular para um ponto', (await juntos('1')) && (await ate(async () => (await estado(c)).pos > 119)))
 
-  await a.click('#mLivre')
-  ok('liberou: o outro pausa', (await ate(async () => c.isEnabled('[data-mm=tocar]'))) && (await c.click('[data-mm=tocar]'), await juntos('1', 2)))
-  await c.click('[data-mm=tocar]'); await c.click('.m-item:nth-of-type(3) .m-toca')
-  ok('liberou: o outro escolhe a próxima da fila', await juntos('3'))
+  ok('o outro pausa', (await c.click('[data-mm=tocar]'), await juntos('1', 2)))
+  await c.click('[data-mm=tocar]'); await juntos('1'); await c.click('.m-item[data-n]:has-text("Os Vizinhos") .m-toca')
+  ok('o outro escolhe uma da fila', await juntos('3'))
   await a.click('[data-mm=voltar]')
   ok('voltar traz a anterior', await juntos('1'))
 
@@ -114,10 +143,10 @@ const YT = `window.YT = { Player: function (id, o) {
   await c.$eval('#mVol', (x) => { x.value = 0.2; x.dispatchEvent(new Event('input')) })
   ok('volume é de cada um', await ate(async () => (await estado(c)).v === 20 && (await estado(a)).v === 60))
   await c.click('#bFone'); ok('parar de ouvir cala a música', await ate(async () => (await estado(c)).v === 0)); await c.click('#bFone')
-  await c.click('#mFim')
-  ok('sair só de um lado', (await ate(async () => !tocador(c))) && (await estado(a)).s === 1)
-  await c.click('#mFim')
-  ok('voltar a ouvir cai no ponto certo', await juntos('1'))
+  await c.click('#mCalar')
+  ok('calar só de um lado', (await ate(async () => (await estado(c)).v === 0)) && (await estado(a)).v === 60 && (await estado(a)).s === 1)
+  await c.click('#mCalar')
+  ok('e voltar no mesmo volume', await ate(async () => (await estado(c)).v === 20))
 
   await buscar(c, 'https://youtu.be/99999999999')
   await ate(async () => (await a.$$('.m-item')).length === 6)
@@ -127,21 +156,60 @@ const YT = `window.YT = { Player: function (id, o) {
   const i4 = await a.$$eval('.m-item', (l) => l.findIndex((x) => x.textContent.includes('Areia')))
   await a.click(`.m-item >> nth=${i4} >> .m-toca`)
   ok('toca a escolhida', await ate(async () => (await estado(a)).id === '4'))
+  const naFila = await a.$$eval('.m-item[data-n]', (l) => l.length)
   ok('acabou: entra a próxima', await ate(async () => (await estado(a)).id !== '4' && (await estado(a)).s === 1))
+  await espera(700)
+  ok('e só uma: o resto da fila continua lá', (await a.$$eval('.m-item[data-n]', (l) => l.length)) === naFila - 1 && naFila > 1, `${naFila} antes`)
 
   await c.setViewportSize({ width: 820, height: 600 }); await espera(500)
   await foto(c, 'm5-estreito')
   await a.click('#mFim')
   ok('parar encerra nos dois', (await toast(c, 'parou a música')) && !(await c.isVisible('#musica')) && !tocador(a) && !tocador(c))
+  // parou sem querer: a fila volta com um clique, em qualquer um dos dois
+  await c.click('#bMusica'); await espera(400); await foto(c, 'm6-guardada')
+  await c.click('[data-continua]')
+  ok('parou sem querer: Continuar traz a fila de volta', (await ate(async () => (await estado(a))?.s === 1 && (await estado(c))?.s === 1)) && (await a.click('.mm-lupa'), await a.$$eval('.m-item[data-n]', (l) => l.length)) === naFila - 1, naFila)
+  await c.click('.mm-lupa').catch(() => {}); await c.click('#mFim')
+  ok('parar funciona dos dois lados', (await toast(a, 'parou a música')) && (await ate(async () => !tocador(a) && !tocador(c))))
+  await espera(400)
   await c.setViewportSize({ width: 1180, height: 746 })
 
   // os dois começam no mesmo instante
   await Promise.all([a, c].map((p) => p.click('#bMusica')))
   await Promise.all([[a, '1'], [c, '2']].map(([p, n]) => buscar(p, 'https://youtu.be/' + n.repeat(11))))
-  ok('os dois juntos: um controla e a música do outro vai para a fila', await ate(async () => { const q = [await a.textContent('#mQuem'), await c.textContent('#mQuem')]; return q.filter((x) => x === 'Você controla').length === 1 && (await a.$$('.m-item')).length === 1 && (await c.$$('.m-item')).length === 1 }))
+  ok('os dois juntos: toca a de um e a do outro vai para a fila', await ate(async () => (await a.$$('.m-item')).length === 1 && (await c.$$('.m-item')).length === 1 && (await estado(a)).id === (await estado(c)).id))
   await espera(300)
-  await a.click('#bSair')
-  ok('desligar fecha tudo', (await a.waitForSelector('#ligar').then(() => true)) && (await ate(async () => !tocador(a) && !tocador(c))))
+  // quem controlava cai: a fila continua com o outro, e ninguém perde nada quando ele volta
+  const [dono, outro] = (await estado(a)).id === '1' ? [a, c] : [c, a]
+  const fila = (p) => p.$$eval('.m-item', (l) => l.map((x) => x.querySelector('b, span').textContent.trim().replace(/, (você|Pedro|Bia) colocou$/, '')).join('|'))
+  await ate(async () => (await estado(a))?.id === (await estado(c))?.id && (await estado(a)).s === 1 && (await estado(c)).s === 1)
+  const antes = [(await estado(dono)).id, await fila(dono)]
+  await dono.reload()
+  ok('quem controlava caiu: o outro espera, com a música tocando', (await ate(async () => (await outro.textContent('#status')).includes('Esperando voltar'), 25000)) && (await estado(outro)).id === antes[0], JSON.stringify([antes, await estado(outro), await outro.textContent('#status')]))
+  ok('e ela segue andando', await ate(async () => (await estado(outro)).s === 1 && (await estado(outro)).pos > 1))
+  await dono.click('#volta .bt')
+  ok('voltou: a mesma música, no mesmo ponto', await ate(async () => (await estado(dono))?.id === antes[0] && (await estado(dono)).s === 1 && Math.abs((await estado(dono)).pos - (await estado(outro)).pos) < 1.5, 15000), JSON.stringify([await estado(dono), await estado(outro)]))
+  await dono.click('.mm-lupa').catch(() => {})
+  ok('e a fila não perdeu nem repetiu nada', (await fila(outro)) === antes[1], (await fila(outro)) + ' <> ' + antes[1])
+  await dono.click('#bMusica').catch(() => {})
+  if (!(await a.isVisible('#mFim'))) await a.click('.mm-lupa')
+  await a.click('#mFim'); await espera(500); if (!(await a.isVisible('#mBusca'))) await a.click('#bMusica')
+
+  // playlist do Spotify: vem só com os nomes, e cada uma é procurada quando está para tocar
+  buscas.length = 0
+  await buscar(a, 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=x')
+  ok('Spotify: toca a primeira, com a duração certa', await juntos('5'), JSON.stringify(await estado(a)))
+  if (!(await a.isVisible('#mBusca'))) await a.click('.mm-lupa'); if (!(await c.isVisible('#mBusca'))) await c.click('.mm-lupa')
+  await espera(400); await foto(a, 'm7-spotify')
+  ok('na ordem da playlist', (await nomes(a)) === 'Lua,Mar,Rio' && (await nomes(c)) === 'Lua,Mar,Rio', await nomes(c))
+  ok('só gastou as buscas da que toca e da seguinte', buscas.length === 2, buscas.join())
+  await c.click('[data-mm=pular]')
+  ok('pular cai na segunda', await juntos('7'))
+  await a.click('.m-item[data-n]:has-text("Rio") .m-toca')
+  ok('escolher uma lá embaixo procura e toca', await juntos('a'))
+  ok('sem mexer na ordem das outras', (await nomes(a)) === 'Mar', await nomes(a))
+  await a.click('#bSair'); await c.click('#bSair')
+  ok('desligar fecha tudo', (await ate(() => a.evaluate(() => !document.querySelector('.sala')))) && (await ate(async () => !tocador(a) && !tocador(c))))
   ok('nenhum erro no console', !erros.length, erros.slice(0, 6).join('\n'))
   await b.close(); site.close()
   console.log(falhas ? falhas + ' falhas' : 'tudo certo')

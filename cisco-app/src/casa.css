@@ -217,7 +217,6 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
 .tile { background: none; }
 .tile-capa { opacity: 0; }
 .tile::after { display: none; }
-.sala:not(.com-tela, .com-musica, .com-papo) .tile .avatar { --t: clamp(110px, 13vw, 168px); }
 .tile .avatar::after { content: ''; position: absolute; inset: -12%; border-radius: 50%; border: 2px solid var(--on); opacity: 0; transform: scale(0.9); transition: opacity 0.25s, transform 0.4s var(--suave); pointer-events: none; }
 .falando .avatar::after { opacity: 0.7; transform: none; animation: onda-voz 1.6s ease-out infinite; }
 .falando .avatar .miolo { box-shadow: 0 0 0 4px color-mix(in srgb, var(--on) 40%, transparent), 0 0 40px 6px color-mix(in srgb, var(--on) 30%, transparent); }
@@ -260,8 +259,6 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
 .mini-musica .mm-lupa.ligado { background: var(--destaque); color: var(--sobre-destaque); }
 .mini-musica .ic { width: 18px; height: 18px; }
 .mm-barra { position: absolute; left: 0; bottom: 0; height: 2px; width: var(--feito, 0%); background: var(--destaque); transition: width 1s linear; }
-.sala:not(.com-tela):has(.rapida:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto; }
-.sala:not(.com-tela):has(.mini-musica:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto auto; }
 /* a caixinha da lupa: busca, resultados e fila, em cima do player */
 .musica.tocando.flutua { position: absolute; grid-area: auto !important; z-index: 4; grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr) !important; max-height: min(420px, 55vh); border: 1px solid var(--linha); box-shadow: var(--luz), 0 24px 60px -20px #000d; animation: subir 0.3s var(--suave); }
 .musica.tocando.flutua > * { grid-column: 1 !important; }
@@ -366,12 +363,7 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
 .inicio > header.ola { display: block; margin: 0; padding: 0; background: none; }
 .inicio > header.ola > div { padding: 0; }
 @media (max-width: 760px) { .inicio > header.ola { padding-top: 22px; } }
-/* na ligação a dois, o Cisco no meio, ligando um ao outro */
-.sala:not(.com-tela, .com-musica, .com-papo) .tiles { position: relative; }
-.sala:not(.com-tela, .com-musica, .com-papo) .tiles::before { content: ''; position: absolute; left: 30%; right: 30%; top: calc(50% - 18px); height: 2px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--destaque) 60%, transparent), transparent); pointer-events: none; }
-.sala:not(.com-tela, .com-musica, .com-papo) .tiles::after { content: ''; position: absolute; left: 50%; top: calc(50% - 18px); width: 84px; height: 84px; translate: -50% -50%; background: url('./gato/logo.svg') center / contain no-repeat; filter: drop-shadow(0 10px 24px #0008); pointer-events: none; animation: boiar 4s ease-in-out infinite alternate; }
 @media (max-width: 760px), (max-height: 480px) {
-  .sala .tiles::before, .sala .tiles::after { display: none; }
   .acoes-vaga .ctl { display: none; }
   .acoes-vaga .bt { padding-inline: 14px; }
   .vaga { padding-inline: 10px; }
@@ -381,29 +373,10 @@ dialog { border: 1px solid var(--linha); background: var(--cartao), var(--painel
 .pagina > .capa { height: clamp(160px, 30vh, 280px); }
 /* avisos no topo: embaixo ficam o dock e os botões da ligação */
 @media (min-width: 761px) and (min-height: 481px) {
-  #toast, body:has(.sala) #toast, body:has(.conversa:not(.na-call)) #toast, body:has(.rapida:not([hidden])) #toast { top: calc(var(--topo) + 70px); bottom: auto; transform: translateY(-16px); }
+  #toast, body:has(.sala) #toast, body:has(.conversa:not(.na-call)) #toast, body:has(.rapida:not([hidden])) #toast { top: calc(var(--topo) + 70px); bottom: auto; inset-inline: 0; margin-inline: auto; translate: none; width: fit-content; transform: translateY(-16px); }
   #toast:popover-open { transform: none; }
   @starting-style { #toast:popover-open { transform: translateY(-16px); } }
 }
-/* o nome na ligação nunca quebra letra por letra: corta com reticências */
-.tile { min-width: 0; }
-.tile-nome { min-width: 0; white-space: nowrap; }
-.tile-nome > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.com-tela .tile { grid-template-columns: auto minmax(0, 1fr); justify-content: start; }
-.com-tela .tile-nome { justify-self: start; padding: 4px 12px; }
-.com-tela .tile-nome::after { width: 18px; }
-@media (max-width: 1080px) {
-  .com-musica .tile { grid-template-columns: auto minmax(0, 1fr); justify-content: start; }
-  .com-musica .tile-nome { justify-self: start; padding: 4px 12px; }
-  .com-musica .tile-nome::after { width: 18px; }
-}
-@media (max-width: 760px) {
-  :is(.com-tela, .com-musica, .com-papo) .tile-nome::after { display: none; }
-  :is(.com-tela, .com-musica, .com-papo) .tile { grid-template-columns: auto minmax(0, 1fr); justify-content: start; gap: 8px; padding: 6px; }
-  :is(.com-tela, .com-musica, .com-papo) .tile-nome { justify-self: start; font-size: 0.9em; padding: 4px 10px; }
-  .m-botoes .vol input { width: 80px !important; }
-}
-
 /* música sem vídeo: o tocador do YouTube fica escondido e aparece só a capa, o nome e os botões */
 .musica { position: relative; }
 .musica .m-tocador { position: absolute; left: 0; top: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; z-index: -1; }

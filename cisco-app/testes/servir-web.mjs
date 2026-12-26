@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { join, extname, normalize } from 'node:path'
 const [pasta, porta = 4175] = process.argv.slice(2)
 const regra = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url))).headers.find((h) => h.source.startsWith('/cisco/app/'))
-const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' }
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.wasm': 'application/wasm' }
 createServer((q, r) => {
   // sem caminho de apoio aqui: quem testa isso é o rota.mjs
   if (q.url.startsWith('/api/rota')) return r.writeHead(200, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' }).end('{}')

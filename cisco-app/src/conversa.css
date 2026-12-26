@@ -127,7 +127,7 @@ video.msg-video { display: block; max-width: 100%; max-height: 340px; border-rad
 .msg-achados p .ic { width: 16px; height: 16px; vertical-align: -3px; margin-right: 6px; }
 .msg-achados mark { background: color-mix(in srgb, var(--destaque) 34%, transparent); color: var(--texto); border-radius: 3px; }
 
-.msg-ver { width: auto; max-width: none; max-height: none; background: none; box-shadow: none; }
+.msg-ver { width: fit-content; max-width: none; max-height: none; background: none; box-shadow: none; }
 .msg-ver img { display: block; max-width: calc(100vw - 48px); max-height: calc(100vh - 120px); border-radius: calc(var(--raio) * 0.6); }
 .msg-ver .botoes { justify-content: center; margin-top: 12px; }
 .msg-ver .ctl { background: #0009; color: #fff; }
@@ -138,25 +138,12 @@ body:has(.conversa:not(.na-call)) #toast { bottom: 104px; }
 .amigo.com-novas small { color: var(--texto); font-weight: 600; }
 
 /* ao lado da ligação, no lugar da música */
-.papo { grid-column: 2; grid-row: 2; min-height: 0; min-width: 0; animation: chegar 0.42s var(--suave); }
+.papo { min-height: 0; min-width: 0; animation: chegar 0.42s var(--suave); }
 .papo[hidden] { display: none; }
-.com-papo { grid-template-columns: minmax(0, 1fr) 360px; }
-.com-papo :is(.sala-topo, .controles, .rapida) { grid-column: 1 / -1; }
-.com-papo.com-tela .papo { grid-row: 2 / 4; }
 .na-call.com-painel { grid-template-columns: minmax(0, 1fr); }
 .na-call .msg-painel { grid-area: 2 / 1 / 4 / 2; z-index: 3; background: var(--painel); border: 0; }
 .na-call .msg { padding-inline: 14px; gap: 11px; }
 .na-call .msg-escreve { padding: 0 10px 10px; }
 #bPapo { position: relative; }
 #bPapo.ligado .novas-n { display: none; }
-@media (max-width: 1080px) {
-  .conversa.com-painel:not(.na-call) { grid-template-columns: minmax(0, 1fr) 270px; }
-  .com-papo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
-  .com-papo .papo { grid-column: 1; grid-row: 3; }
-  .com-papo .tiles { grid-template-columns: 200px 200px; justify-content: center; }
-  .com-papo .tile { padding: 8px 12px; grid-auto-flow: column; align-items: center; gap: 12px; }
-  .com-papo .tile .avatar { --t: 38px; }
-  .com-papo.com-tela { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr) auto; }
-  .com-papo.com-tela .tiles, .com-papo .rapida { display: none; }
-}
-@media (max-width: 1330px) { #bMusica span, #bPapo span { display: none; } }
+@media (max-width: 1080px) { .conversa.com-painel:not(.na-call) { grid-template-columns: minmax(0, 1fr) 270px; } }

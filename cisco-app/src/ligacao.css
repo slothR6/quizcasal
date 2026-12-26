@@ -1,0 +1,142 @@
+/* Onde fica cada coisa na ligação. As áreas têm nome e as colunas saem do que está aberto de verdade:
+   nenhum botão consegue empurrar um pedaço da tela para o lugar de outro. */
+.sala { height: 100%; min-height: 0; display: grid; gap: 10px; grid-template: 'topo' auto 'tiles' minmax(0, 1fr) 'mini' auto 'controles' auto / minmax(0, 1fr); }
+.sala-topo { grid-area: topo; min-width: 0; }
+.palco { grid-area: palco; }
+.tiles { grid-area: tiles; min-width: 0; }
+.musica:not(.flutua), .papo { grid-area: lado; }
+.mini-musica { grid-area: mini; }
+.controles { grid-area: controles; }
+.com-tela { grid-template: 'topo' auto 'palco' minmax(0, 1fr) 'tiles' auto 'mini' auto 'controles' auto / minmax(0, 1fr); }
+.com-tela .palco { display: block; }
+.sala:is(.com-musica, .com-papo) { grid-template: 'topo topo' auto 'tiles lado' minmax(0, 1fr) 'mini mini' auto 'controles controles' auto / minmax(0, 1fr) clamp(300px, 32vw, 380px); }
+.sala.com-tela:is(.com-musica, .com-papo) { grid-template: 'topo topo' auto 'palco lado' minmax(0, 1fr) 'tiles lado' auto 'mini mini' auto 'controles controles' auto / minmax(0, 1fr) clamp(300px, 32vw, 380px); }
+.sala-topo { min-height: 52px; }
+
+/* os dois quadros */
+.tile { min-width: 0; }
+.tile .avatar { --t: clamp(76px, min(13vw, 22vh), 168px); }
+.tile-nome { min-width: 0; white-space: nowrap; }
+.tile-nome > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tile { gap: 16px; }
+.tile.fora .avatar { filter: grayscale(1); opacity: 0.45; }
+.tile.fora .tile-nome { opacity: 0.6; }
+.tile.fora :is(.voz-ctl, .bt-voz) { visibility: hidden; }
+/* com a tela transmitida viram duas pílulas embaixo dela */
+.com-tela .tiles { grid-template-columns: repeat(2, minmax(0, 220px)); justify-content: center; }
+.com-tela .tile { padding: 8px 10px; grid-template-columns: auto minmax(0, 1fr) auto; justify-content: start; align-items: center; gap: 10px; }
+.com-tela .tile .avatar { --t: 38px; }
+.com-tela .tile-nome { justify-self: start; padding: 4px 12px; }
+.com-tela .tile-nome::after { width: 18px; }
+
+/* a dois, o Cisco no meio, ligando um ao outro */
+.sala:not(.com-tela, .com-musica, .com-papo) .tiles { position: relative; }
+.sala:not(.com-tela, .com-musica, .com-papo) .tiles::before { content: ''; position: absolute; left: 30%; right: 30%; top: calc(50% - 32px); height: 2px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--destaque) 60%, transparent), transparent); pointer-events: none; }
+.sala:not(.com-tela, .com-musica, .com-papo) .tiles::after { content: ''; position: absolute; left: 50%; top: calc(50% - 32px); width: 84px; height: 84px; translate: -50% -50%; background: url('./gato/logo.svg') center / contain no-repeat; filter: drop-shadow(0 10px 24px #0008); pointer-events: none; animation: boiar 4s ease-in-out infinite alternate; }
+
+/* volume e filtro da voz de quem está do outro lado */
+.vol { display: flex; align-items: center; gap: 8px; }
+.vol input { width: 88px; }
+.vol output { min-width: 3.4em; font: 600 11.5px/1 var(--mono); text-align: right; }
+.tile .voz-ctl, .tEu-espaco { height: 38px; }
+.voz-ctl { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 5px 0 12px; border-radius: 99px; background: var(--vidro); border: 1px solid var(--linha); box-shadow: var(--luz); backdrop-filter: blur(10px); }
+.voz-ctl .ic { width: 17px; height: 17px; flex: none; }
+.voz-ctl input { width: 110px; }
+.limpa { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 11px; border-radius: 99px; font-weight: 600; font-size: 0.84em; white-space: nowrap; color: var(--fraco); transition: background 0.18s, color 0.18s; }
+.limpa:hover { background: var(--toque); color: var(--texto); }
+.limpa[aria-pressed='true'] { background: var(--destaque); color: var(--sobre-destaque); }
+#tEu::before { content: ''; order: 9; height: 38px; } /* os dois rostos na mesma altura */
+.tile-capa { pointer-events: none; }
+.bt-voz { position: relative; display: none; width: 34px !important; height: 34px !important; background: none; }
+.bt-voz .ic { width: 17px; height: 17px; }
+:is(.com-tela, .com-musica, .com-papo) .tile .voz-ctl, .com-tela #tEu::before { display: none; }
+:is(.com-tela, .com-musica, .com-papo) .bt-voz { display: grid; }
+:is(.com-musica, .com-papo):not(.com-tela) .bt-voz { background: var(--vidro); border: 1px solid var(--linha); }
+.balao-voz { padding: 12px 14px 14px; }
+.balao-voz h3 { font-size: 0.95em; margin-bottom: 10px; }
+.balao-voz .voz-ctl { flex-direction: column; align-items: stretch; gap: 10px; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
+.balao-voz input { width: 170px; }
+.balao-voz .limpa { width: auto; justify-content: center; min-height: 36px; background: var(--campo); }
+.balao-voz .limpa[aria-pressed='true'], .balao-voz .limpa[aria-pressed='true']:hover { background: var(--destaque); color: var(--sobre-destaque); }
+.vol-tela { position: absolute; left: 12px; bottom: 12px; height: 42px; padding: 0 12px; border-radius: 10px; background: #000a; color: #fff; opacity: 0; transition: opacity 0.2s; }
+.vol-tela input { width: 110px; }
+.palco:hover .vol-tela, .vol-tela:focus-within { opacity: 1; }
+.desenhando .vol-tela { display: none; }
+
+/* a barra de botões: sempre uma linha só */
+.controles { position: relative; justify-self: center; display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; padding: 10px 12px; animation: subir 0.5s var(--suave) 0.18s backwards; }
+.controles .desligar { flex: none; }
+.aviso-mudo { position: absolute; left: 0; bottom: calc(100% + 12px); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 9px 16px 9px 12px; border-radius: 14px; background: #d6323c; color: #fff; font-weight: 700; white-space: nowrap; box-shadow: 0 12px 30px -10px #d6323c; animation: subir 0.25s var(--suave); }
+.aviso-mudo[hidden] { display: none; }
+.aviso-mudo::after { content: ''; position: absolute; left: 26px; top: 100%; width: 12px; height: 12px; translate: 0 -6px; rotate: 45deg; background: inherit; }
+.aviso-mudo .ic { width: 20px; height: 20px; }
+body:has(#avisoMudo:not([hidden])) .rapida { visibility: hidden; }
+@media (max-width: 1080px) {
+  .controles { gap: 6px; padding: 8px 10px; }
+  .junto select { width: 158px; }
+}
+.junto { align-items: center; }
+.junto select { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.controles .largo { white-space: nowrap; }
+@media (max-height: 660px) {
+  .m-vazio { padding: 6px 18px 12px; }
+  .m-vazio .logo { width: 60px; height: 60px; }
+  .m-vazio p { font-size: 0.9em; }
+}
+#mFim { width: auto; padding: 0 12px; gap: 7px; display: inline-flex; align-items: center; font-weight: 600; font-size: 0.88em; }
+#mFim[hidden] { display: none; }
+#mFim .ic { width: 16px; height: 16px; }
+@media (max-width: 1330px) { #bMusica span, #bPapo span:not(.novas-n) { display: none; } }
+
+/* player recolhido: só a capa girando. Um clique abre de novo */
+.mini-musica { transition: width 0.28s var(--suave); }
+.mm-abrir { display: none; }
+.mini-musica.pequeno { width: 56px; padding: 6px; border-radius: 50%; aspect-ratio: 1; justify-self: end; margin-right: 6px; }
+.mini-musica.pequeno > :not(.mm-capa, .mm-abrir) { display: none; }
+.mini-musica.pequeno .mm-capa { border-radius: 50%; animation: girar 9s linear infinite; }
+.mini-musica.pequeno .mm-abrir { display: block; position: absolute; inset: 0; border-radius: 50%; }
+.mini-musica.pequeno.pausada .mm-capa { animation-play-state: paused; }
+/* recolhido ele não ocupa linha: fica no canto, na altura dos botões */
+.sala:has(.mini-musica.pequeno) .mini-musica { grid-area: controles; align-self: center; z-index: 2; }
+
+/* alguém continua na ligação de onde eu saí */
+#volta { position: absolute; z-index: 6; left: 50%; bottom: 122px; translate: -50% 0; display: flex; align-items: center; gap: 14px; max-width: calc(100% - 24px); padding: 10px 10px 10px 14px; border-radius: 99px; background: var(--painel); border: 1px solid color-mix(in srgb, var(--destaque) 60%, transparent); box-shadow: var(--luz), 0 20px 50px -16px #000c; animation: subir 0.4s var(--suave); }
+#volta span { white-space: nowrap; }
+#volta .bt { border-radius: 99px; }
+
+@media (max-width: 760px), (max-height: 480px) {
+  .controles { width: 100%; gap: 10px; }
+  .tiles { grid-template: 1fr 1fr / minmax(0, 1fr); gap: 8px; }
+  .sala .tiles::before, .sala .tiles::after, #tEu::before { display: none !important; }
+  .tile { gap: 10px; }
+  .com-tela .tiles, .com-musica .tiles, .com-papo .tiles { grid-template: auto / repeat(2, minmax(0, 1fr)); }
+  .sala:is(.com-musica, .com-papo) { grid-template: 'topo' auto 'tiles' auto 'lado' minmax(0, 1fr) 'mini' auto 'controles' auto / minmax(0, 1fr); }
+  .sala.com-tela:is(.com-musica, .com-papo) { grid-template: 'topo' auto 'palco' minmax(0, 1fr) 'lado' minmax(0, 1fr) 'mini' auto 'controles' auto / minmax(0, 1fr); }
+  .sala.com-tela:is(.com-musica, .com-papo) .tiles { display: none; }
+  :is(.com-tela, .com-musica, .com-papo) .tile { grid-template-columns: auto minmax(0, 1fr) auto; justify-content: start; align-items: center; gap: 8px; padding: 6px; }
+  :is(.com-tela, .com-musica, .com-papo) .tile .avatar { --t: 38px; }
+  :is(.com-tela, .com-musica, .com-papo) .tile-nome { justify-self: start; font-size: 0.9em; padding: 4px 10px; }
+  :is(.com-tela, .com-musica, .com-papo) .tile-nome::after { display: none; }
+  .vol-tela { opacity: 1; }
+  .vol-tela input { width: 70px; }
+  .m-botoes .vol input { width: 80px; }
+  .mini-musica.pequeno { margin-right: 0; }
+  .sala:has(.mini-musica.pequeno) .mini-musica { grid-area: mini; }
+}
+@media (max-height: 480px) {
+  .tiles { grid-template: 1fr / repeat(2, minmax(0, 1fr)); }
+  .tile { gap: 6px; }
+  .tile .avatar { --t: 64px; }
+  .com-tela { grid-template: 'palco controles' minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  .com-tela :is(.sala-topo, .tiles, .mini-musica) { display: none; }
+}
+
+/* a fila que ficou para trás */
+.m-guardada { display: flex; align-items: center; gap: 12px; margin: 6px 4px 8px; padding: 10px 10px 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--destaque) 12%, transparent); border: 1px solid color-mix(in srgb, var(--destaque) 35%, transparent); }
+.m-guardada > span:not(.m-pilha) { flex: 1; min-width: 0; display: grid; line-height: 1.3; }
+.m-guardada b { font-size: 0.93em; }
+.m-guardada small { color: var(--fraco); }
+.m-guardada .bt { min-height: 36px; padding: 0 14px; flex: none; }
+.m-pilha { display: flex; flex: none; }
+.m-pilha img { width: 34px; height: 34px; object-fit: cover; border-radius: 9px; box-shadow: 0 0 0 2px var(--painel); }
+.m-pilha img + img { margin-left: -20px; }

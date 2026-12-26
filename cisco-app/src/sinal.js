@@ -23,7 +23,7 @@ export function conectarSinal(canalDaCall, eu, { conta, amigo }, { onPresenca, o
     canal = sb.channel(canalDaCall, { config: { private: true, broadcast: { self: false }, presence: { key: eu.id } } })
     canal
       .on('presence', { event: 'sync' }, () =>
-        onPresenca(Object.entries(canal.presenceState()).map(([id, m]) => ({ id, desde: m[0]?.desde }))),
+        onPresenca(Object.entries(canal.presenceState()).map(([id, m]) => ({ id, desde: m[0]?.desde, conta: m[0]?.conta }))),
       )
       .on('broadcast', { event: 'sinal' }, ({ payload }) => {
         if (payload?.para === eu.id) entrada = entrada.then(() => receber(payload)).catch(() => {})
@@ -31,7 +31,7 @@ export function conectarSinal(canalDaCall, eu, { conta, amigo }, { onPresenca, o
       .subscribe((status) => {
         if (morto) return
         onStatus?.(status)
-        if (status === 'SUBSCRIBED') canal.track({ desde: eu.desde })
+        if (status === 'SUBSCRIBED') canal.track({ desde: eu.desde, conta })
       })
   })
   return {

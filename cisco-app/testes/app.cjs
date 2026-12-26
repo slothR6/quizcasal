@@ -129,7 +129,10 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   await a.click('[data-tela=loja]'); ok('loja abre por cima da ligação', await tem(a, '.por-cima .loja')); await a.click('.por-cima .fecha')
   await c.click('#bTela'); ok('parar a tela limpa o palco', await a.waitForSelector('.sala:not(.com-tela)').then(() => true, () => false))
   await c.click('#bSair')
-  ok('desligar encerra nos dois', (await tem(a, '#ligar')) && (await tem(c, '#ligar')))
+  ok('um desliga: o outro continua esperando', (await tem(c, '#ligar')) && (await texto(a, '#status', 'Esperando voltar')) && (await tem(c, '#volta')))
+  await foto(c, '11a-volta')
+  await a.click('#bSair')
+  ok('o outro desliga: acabou para os dois', (await tem(a, '#ligar')) && (await tem(c, '#ligar')) && (await c.waitForSelector('#volta', { state: 'detached' }).then(() => true, () => false)))
 
   ok('estatísticas aparecem nos dois', (await texto(a, '.nos-dois', 'Bia transmitiu')) && (await texto(c, '.nos-dois', 'Você transmitiu')))
   await foto(a, '11b-estatisticas')
@@ -152,7 +155,7 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
   ok('a primeira continua', (await conectado(a)) && (await conectado(c)))
   ok('uma dupla não vê a outra', (await a.$$('#pessoas [data-id]')).length === 1 && (await d.$$('#pessoas [data-id]')).length === 1)
   // quem está em call recebe outro pedido e outra ligação sem cair
-  await d.click('#bSair'); await d.waitForSelector('#ligar')
+  await d.click('#bSair'); await e.click('#bSair'); await d.waitForSelector('#ligar'); await d.waitForSelector('#volta', { state: 'detached' })
   await pedir(d, 'pedro' + s); await a.waitForSelector('[data-aceita]', { state: 'attached' }); await a.$eval('[data-aceita]', (x) => x.click()) // o dock fica escondido na ligação
   await abrirAmigo(d, 'Pedro')
   await tem(d, '.presenca.on'); await d.click('#ligar')
@@ -161,7 +164,8 @@ const GIF = Buffer.from('R0lGODlhAgACAPAAAP9pnP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQ
 
   // fechar o app de um no meio da call
   await c.close()
-  ok('se o app do outro fecha, a call termina', await tem(a, '#ligar', 40000))
+  ok('se o app do outro fecha, a call espera por ele', await texto(a, '#status', 'Esperando voltar', 40000))
+  await a.click('#bSair'); await tem(a, '#ligar')
   await abrirAmigo(a, 'Bia')
   ok('e ele aparece offline', await a.waitForSelector('.presenca:not(.on)').then(() => true, () => false))
   await foto(a, '12-dois-amigos')

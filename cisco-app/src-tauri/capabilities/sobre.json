@@ -1,0 +1,6 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "sobre",
+  "windows": ["sobre"],
+  "permissions": ["core:event:allow-emit", "core:event:allow-listen", "core:event:allow-unlisten"]
+}
