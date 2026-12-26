@@ -1,0 +1,1 @@
+var e=`/cisco/app/assets/rnnoise_simd-BsE3sPy6.wasm`;export{e as default};

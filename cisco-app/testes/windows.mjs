@@ -250,6 +250,9 @@ await inv('fechar_sobre')
 await espera(800)
 ok('quadrinho fecha', !ctx.pages().some((x) => x.url().includes('sobre')))
 
+// O motor do navegador não pode mexer no volume do microfone do Windows
+ok('não mexe no volume do microfone', ps(`(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'").CommandLine -match 'disable-features=[^ ]*WebRtcAllowInputVolumeAdjustment' | Select-Object -First 1`).trim().length > 0)
+
 // Filtro de ruído: as regras de segurança do programa têm que deixar ele carregar
 const filtro = await p.evaluate(async () => {
   const js = await (await fetch(document.querySelector('script[type=module]').src)).text()

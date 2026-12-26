@@ -1,0 +1,1 @@
+var e=`/cisco/app/assets/gtcrn-CEZja-vj.wasm`;export{e as default};

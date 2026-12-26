@@ -39,7 +39,7 @@
 .vol input { width: 88px; }
 .vol output { min-width: 3.4em; font: 600 11.5px/1 var(--mono); text-align: right; }
 .tile .voz-ctl, .tEu-espaco { height: 38px; }
-.voz-ctl { position: relative; display: flex; align-items: center; gap: 4px; padding: 0 5px 0 12px; border-radius: 99px; background: var(--vidro); border: 1px solid var(--linha); box-shadow: var(--luz); backdrop-filter: blur(10px); }
+.voz-ctl { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 5px 0 12px; border-radius: 99px; background: var(--vidro); border: 1px solid var(--linha); box-shadow: var(--luz); backdrop-filter: blur(10px); }
 .voz-ctl .ic { width: 17px; height: 17px; flex: none; }
 .voz-ctl input { width: 110px; }
 .limpa { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 11px; border-radius: 99px; font-weight: 600; font-size: 0.84em; white-space: nowrap; color: var(--fraco); transition: background 0.18s, color 0.18s; }

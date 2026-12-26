@@ -269,7 +269,7 @@ export function abrirAjustes(abaInicial, ctx) {
       <div class="medidor" aria-hidden="true"><i id="nivel"></i></div>
       <p class="dica">Fale alguma coisa: a barra tem que se mexer.</p>
       <label>Filtro de ruído<select id="ruido">${opcoes(RUIDO, ler('ruido', 'normal'))}</select></label>
-      <p class="dica">O forte tira ventilador, teclado e chiado, e deixa a voz mais nivelada. Bom para microfone simples. Usa um pouquinho mais do processador.</p>
+      <p class="dica">O forte tira ventilador, teclado e chiado, e deixa a voz mais nivelada. Bom para microfone simples. Usa um pouco mais do processador e atrasa a voz em 5 centésimos de segundo.</p>
       <button type="button" class="bt" id="ouvir" style="justify-self:start" aria-pressed="false">${svg('fone')}<span>Me ouvir</span></button>
       </fieldset><fieldset><legend>Som</legend><label>Onde você escuta<select id="saida"></select></label></fieldset></div>`
     let fluxo = null

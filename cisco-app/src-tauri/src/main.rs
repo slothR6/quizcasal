@@ -15,15 +15,17 @@ use tauri::{
 /// Passado pelo Windows quando o programa abre junto com o computador.
 const ESCONDIDO: &str = "--escondido";
 
-// Os três primeiros são os que o wry já usa; o resto mantém o toque e a call vivos com a janela escondida.
+// Os três primeiros são os que o wry já usa. O WebRtcAllowInputVolumeAdjustment baixava sozinho o volume do microfone
+// no Windows; sem ele, o nivelamento da voz continua, só que dentro do programa. O resto mantém o toque e a call vivos
+// com a janela escondida.
 #[cfg(not(feature = "teste"))]
-const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,WebRtcAllowInputVolumeAdjustment \
     --autoplay-policy=no-user-gesture-required \
     --disable-background-timer-throttling --disable-renderer-backgrounding";
 
 // Só no programa gerado para o teste automático: abre a porta de depuração.
 #[cfg(feature = "teste")]
-const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,WebRtcAllowInputVolumeAdjustment \
     --autoplay-policy=no-user-gesture-required \
     --disable-background-timer-throttling --disable-renderer-backgrounding \
     --remote-debugging-port=9333";
