@@ -165,6 +165,7 @@ await espera(700)
 ok('atalho funciona com a janela escondida', await p.evaluate(() => window.atalho), await p.evaluate(() => window.atalho))
 
 const mb = () => Number(ps(`$t=0; $ids=@(${proc.pid}); $todos=Get-CimInstance Win32_Process; do { $n=$ids.Count; $ids+=@($todos | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object ProcessId) } while ($ids.Count -gt $n); foreach($i in $ids){ $t+=(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$i").WorkingSetPrivate }; [math]::Round($t/1MB)`))
+const desenhando = () => p.evaluate(() => window.__TAURI_INTERNALS__.invoke('desenhando'))
 // Quanto cada parte do programa gasta: memória privada e fatia de um núcleo, em 4 s
 const gasto = async (nome) => {
   const ver = () => JSON.parse(ps(`$ids=@(${proc.pid}); $todos=Get-CimInstance Win32_Process; do { $n=$ids.Count; $ids+=@($todos | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object ProcessId) } while ($ids.Count -gt $n); ConvertTo-Json -Compress @($todos | Where-Object { $ids -contains $_.ProcessId } | ForEach-Object { @{ id=$_.ProcessId; tipo=$(if ($_.CommandLine -match '--type=([a-z-]+)(.*--utility-sub-type=([a-z_.]+))?') { $Matches[1] + ' ' + $Matches[3] } else { $_.Name }); cpu=($_.KernelModeTime+$_.UserModeTime)/1e5; t=(Get-Date).Ticks/1e5; mb=[math]::Round((Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$($_.ProcessId)").WorkingSetPrivate/1MB) } })`))
@@ -176,10 +177,10 @@ const gasto = async (nome) => {
   return cada
 }
 console.log('      memória privada na bandeja:', mb(), 'MB')
-ok('escondida, a janela para de ser desenhada', await p.evaluate(() => document.hidden))
+ok('escondida, a janela para de ser desenhada', !(await desenhando()))
 abrir()
 await espera(2500)
-ok('abrir de novo traz a mesma janela', visivel() && !(await p.evaluate(() => document.hidden)))
+ok('abrir de novo traz a mesma janela', visivel() && (await desenhando()))
 await gasto('na frente')
 captura('3-reaberto')
 console.log('      memória privada com a janela aberta:', mb(), 'MB')
@@ -288,13 +289,13 @@ ok('quadrinho fecha', !ctx.pages().some((x) => x.url().includes('sobre')))
 await gasto('jogo na frente, sem o quadrinho')
 await inv('plugin:window|minimize', { label: 'main' })
 await espera(1200)
-ok('minimizada, a janela para de ser desenhada', await p.evaluate(() => document.hidden))
+ok('minimizada, a janela para de ser desenhada', !(await desenhando()))
 await gasto('minimizada')
 const voz3 = await p.evaluate(() => window.chega())
 ok('a voz continua com a janela minimizada', voz3.total - voz2.total > 150000, JSON.stringify(voz3))
 abrir()
 await espera(2000)
-ok('voltou a ser desenhada', !(await p.evaluate(() => document.hidden)))
+ok('voltou a ser desenhada', (await desenhando()))
 await inv('aliviar_memoria', { sim: false })
 
 // O motor do navegador não pode mexer no volume do microfone do Windows

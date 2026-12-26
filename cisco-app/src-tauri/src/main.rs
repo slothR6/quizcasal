@@ -165,6 +165,22 @@ fn desenhar(j: &tauri::WebviewWindow) {
     });
 }
 
+/// O Playwright finge que a página está sempre à vista: o teste pergunta direto ao WebView2.
+#[cfg(feature = "teste")]
+#[tauri::command]
+async fn desenhando(janela: tauri::WebviewWindow) -> bool {
+    let (diz, ouve) = std::sync::mpsc::channel();
+    #[cfg(windows)]
+    let _ = janela.with_webview(move |w| unsafe {
+        let mut v = Default::default();
+        let _ = w.controller().IsVisible(&mut v);
+        let _ = diz.send(v.as_bool());
+    });
+    #[cfg(not(windows))]
+    let _ = (janela, diz.send(true));
+    ouve.recv().unwrap_or(true)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| abrir(app)))
@@ -189,7 +205,9 @@ fn main() {
             sobre::ver_sobre,
             sobre::fechar_sobre,
             #[cfg(feature = "teste")]
-            tela::deixar_fotografar
+            tela::deixar_fotografar,
+            #[cfg(feature = "teste")]
+            desenhando
         ])
         .setup(|app| {
             let janela = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
