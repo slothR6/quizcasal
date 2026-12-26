@@ -17,15 +17,17 @@ const ESCONDIDO: &str = "--escondido";
 
 // Os três primeiros são os que o wry já usa. O WebRtcAllowInputVolumeAdjustment baixava sozinho o volume do microfone
 // no Windows; sem ele, o nivelamento da voz continua, só que dentro do programa. O resto mantém o toque e a call vivos
-// com a janela escondida.
+// com a janela escondida. Memória: as janelinhas usam o mesmo processo da principal, e nenhum fica de reserva.
 #[cfg(not(feature = "teste"))]
-const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,WebRtcAllowInputVolumeAdjustment \
+const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,WebRtcAllowInputVolumeAdjustment,SpareRendererForSitePerProcess \
+    --process-per-site \
     --autoplay-policy=no-user-gesture-required \
     --disable-background-timer-throttling --disable-renderer-backgrounding";
 
 // Só no programa gerado para o teste automático: abre a porta de depuração.
 #[cfg(feature = "teste")]
-const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,WebRtcAllowInputVolumeAdjustment \
+const ARGUMENTOS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,WebRtcAllowInputVolumeAdjustment,SpareRendererForSitePerProcess \
+    --process-per-site \
     --autoplay-policy=no-user-gesture-required \
     --disable-background-timer-throttling --disable-renderer-backgrounding \
     --remote-debugging-port=9333";
@@ -34,6 +36,8 @@ fn abrir(app: &AppHandle) {
     if let Some(j) = app.get_webview_window("main") {
         let _ = j.show();
         let _ = j.unminimize();
+        #[cfg(windows)]
+        desenhar(&j);
         let _ = j.set_focus();
     }
 }
@@ -135,6 +139,48 @@ fn liberar_permissoes(j: &tauri::WebviewWindow) -> tauri::Result<()> {
     })
 }
 
+/// Com outro programa na frente, o WebView2 solta o que não está usando. A ligação e a música continuam.
+#[tauri::command]
+fn aliviar_memoria(janela: tauri::WebviewWindow, sim: bool) -> tauri::Result<()> {
+    #[cfg(windows)]
+    janela.with_webview(move |w| unsafe {
+        use webview2_com::Microsoft::Web::WebView2::Win32::*;
+        use windows::core::Interface;
+        let nivel = if sim { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
+        if let Ok(n) = w.controller().CoreWebView2().and_then(|n| n.cast::<ICoreWebView2_19>()) {
+            let _ = n.SetMemoryUsageTargetLevel(nivel);
+        }
+    })?;
+    #[cfg(not(windows))]
+    let _ = (janela, sim);
+    Ok(())
+}
+
+/// Minimizada ou escondida, a janela não precisa ser desenhada.
+#[cfg(windows)]
+fn desenhar(j: &tauri::WebviewWindow) {
+    let ver = j.is_visible().unwrap_or(true) && !j.is_minimized().unwrap_or(false);
+    let _ = j.with_webview(move |w| unsafe {
+        let _ = w.controller().SetIsVisible(ver);
+    });
+}
+
+/// O Playwright finge que a página está sempre à vista: o teste pergunta direto ao WebView2.
+#[cfg(feature = "teste")]
+#[tauri::command]
+async fn desenhando(janela: tauri::WebviewWindow) -> bool {
+    let (diz, ouve) = std::sync::mpsc::channel();
+    #[cfg(windows)]
+    let _ = janela.with_webview(move |w| unsafe {
+        let mut v = Default::default();
+        let _ = w.controller().IsVisible(&mut v);
+        let _ = diz.send(v.as_bool());
+    });
+    #[cfg(not(windows))]
+    let _ = (janela, diz.send(true));
+    ouve.recv().unwrap_or(true)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| abrir(app)))
@@ -144,6 +190,7 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             mostrar_janela,
+            aliviar_memoria,
             mostrar_aviso,
             fechar_aviso,
             mostrar_recado,
@@ -158,7 +205,9 @@ fn main() {
             sobre::ver_sobre,
             sobre::fechar_sobre,
             #[cfg(feature = "teste")]
-            tela::deixar_fotografar
+            tela::deixar_fotografar,
+            #[cfg(feature = "teste")]
+            desenhando
         ])
         .setup(|app| {
             let janela = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
@@ -208,6 +257,12 @@ fn main() {
             if let (WindowEvent::CloseRequested { api, .. }, "main") = (e, j.label()) {
                 api.prevent_close();
                 let _ = j.hide();
+            }
+            #[cfg(windows)]
+            if matches!(e, WindowEvent::Resized(_) | WindowEvent::Focused(_)) && j.label() == "main" {
+                if let Some(j) = j.app_handle().get_webview_window("main") {
+                    desenhar(&j);
+                }
             }
         })
         .run(tauri::generate_context!())

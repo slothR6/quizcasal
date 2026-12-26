@@ -19,7 +19,7 @@ mkdirSync('capturas', { recursive: true })
 
 const pasta = process.argv[2]
 const arquivo = (fim) => join(pasta, readdirSync(pasta).find((f) => f.endsWith(fim)))
-execFileSync(arquivo('1.9.0_x64-setup.exe'), ['/S'])
+execFileSync(arquivo('1.9.1_x64-setup.exe'), ['/S'])
 const destino = join(process.env.LOCALAPPDATA, 'Cisco Voice')
 const exe = join(destino, 'cisco-voice.exe')
 ok('instalou sem pedir administrador', existsSync(exe), readdirSync(destino).join(', '))
@@ -165,10 +165,23 @@ await espera(700)
 ok('atalho funciona com a janela escondida', await p.evaluate(() => window.atalho), await p.evaluate(() => window.atalho))
 
 const mb = () => Number(ps(`$t=0; $ids=@(${proc.pid}); $todos=Get-CimInstance Win32_Process; do { $n=$ids.Count; $ids+=@($todos | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object ProcessId) } while ($ids.Count -gt $n); foreach($i in $ids){ $t+=(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$i").WorkingSetPrivate }; [math]::Round($t/1MB)`))
+const desenhando = () => p.evaluate(() => window.__TAURI_INTERNALS__.invoke('desenhando'))
+// Quanto cada parte do programa gasta: memória privada e fatia de um núcleo, em 4 s
+const gasto = async (nome) => {
+  const ver = () => JSON.parse(ps(`$ids=@(${proc.pid}); $todos=Get-CimInstance Win32_Process; do { $n=$ids.Count; $ids+=@($todos | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object ProcessId) } while ($ids.Count -gt $n); ConvertTo-Json -Compress @($todos | Where-Object { $ids -contains $_.ProcessId } | ForEach-Object { @{ id=$_.ProcessId; tipo=$(if ($_.CommandLine -match '--type=([a-z-]+)(.*--utility-sub-type=([a-z_.]+))?') { $Matches[1] + ' ' + $Matches[3] } else { $_.Name }); cpu=($_.KernelModeTime+$_.UserModeTime)/1e5; t=(Get-Date).Ticks/1e5; mb=[math]::Round((Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$($_.ProcessId)").WorkingSetPrivate/1MB) } })`))
+  const x = ver()
+  await espera(4000)
+  const y = ver()
+  const cada = y.map((p) => { const q = x.find((o) => o.id === p.id); return { ...p, usa: q ? (100 * (p.cpu - q.cpu)) / (p.t - q.t) : 0 } })
+  console.log(`      GASTO ${nome}: ${cada.reduce((s, p) => s + p.mb, 0)} MB, ${cada.reduce((s, p) => s + p.usa, 0).toFixed(1)}% de um núcleo |`, cada.map((p) => `${p.tipo.trim()} ${p.mb}MB ${p.usa.toFixed(1)}%`).join(', '))
+  return cada
+}
 console.log('      memória privada na bandeja:', mb(), 'MB')
+ok('escondida, a janela para de ser desenhada', !(await desenhando()))
 abrir()
 await espera(2500)
-ok('abrir de novo traz a mesma janela', visivel())
+ok('abrir de novo traz a mesma janela', visivel() && (await desenhando()))
+await gasto('na frente')
 captura('3-reaberto')
 console.log('      memória privada com a janela aberta:', mb(), 'MB')
 ok('sem erro no console', !erros.filter((e) => !/teste\.supabase\.co|ERR_NAME/.test(e)).length, erros.join('\n'))
@@ -239,6 +252,30 @@ ok('cabe no quadrinho', await sobre?.evaluate(() => { const r = document.querySe
 const estiloSobre = ps(`Add-Type -Namespace W -Name S -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();'; $h=[W.S]::FindWindow([NullString]::Value,'Cisco Voice, por cima do jogo'); "$([W.S]::GetWindowLong($h,-20) -band 0x20) $([W.S]::GetWindowLong($h,-20) -band 0x8) $($h -eq [W.S]::GetForegroundWindow())"`)
 ok('os cliques atravessam, fica por cima e não rouba o foco', estiloSobre === '32 8 False', estiloSobre)
 captura('4-sobre')
+// ligação de mentira dentro do programa (a voz vai e volta por uma conexão de verdade), com o Bloco de Notas na frente
+await p.evaluate(async () => {
+  const c = (window.som = new AudioContext())
+  const o = c.createOscillator()
+  const d = c.createMediaStreamDestination()
+  o.connect(d)
+  o.start()
+  const [x, y] = [new RTCPeerConnection(), new RTCPeerConnection()]
+  x.onicecandidate = (e) => y.addIceCandidate(e.candidate)
+  y.onicecandidate = (e) => x.addIceCandidate(e.candidate)
+  y.ontrack = (e) => { const s = (window.alto = new Audio()); s.srcObject = new MediaStream([e.track]); s.play().catch(() => {}) }
+  x.addTrack(d.stream.getAudioTracks()[0], d.stream)
+  await x.setLocalDescription(); await y.setRemoteDescription(x.localDescription); await y.setLocalDescription(); await x.setRemoteDescription(y.localDescription)
+  window.chega = async () => { let n = null; (await y.getStats()).forEach((s) => s.type === 'inbound-rtp' && (n = { total: s.totalSamplesReceived, tampado: s.concealedSamples, parado: s.interruptionCount })); return n }
+})
+await espera(2500)
+await inv('aliviar_memoria', { sim: false })
+await gasto('jogo na frente, com o quadrinho')
+const voz1 = await p.evaluate(() => window.chega())
+ok('com outro programa na frente, solta a memória', (await inv('aliviar_memoria', { sim: true })) === 'ok')
+await espera(4000)
+const voz2 = await p.evaluate(() => window.chega())
+ok('sem cortar a voz', voz2.total - voz1.total > 150000 && voz2.tampado - voz1.tampado < 2400, JSON.stringify([voz1, voz2]))
+await gasto('jogo na frente, memória solta, com o quadrinho')
 await inv('vigiar_teclas', { teclas: [{ acao: 'mic', vk: 0x76, mods: [] }] })
 await espera(300)
 ps("(New-Object -ComObject WScript.Shell).SendKeys('{F7}')")
@@ -249,6 +286,17 @@ await inv('vigiar_teclas', { teclas: [] })
 await inv('fechar_sobre')
 await espera(800)
 ok('quadrinho fecha', !ctx.pages().some((x) => x.url().includes('sobre')))
+await gasto('jogo na frente, sem o quadrinho')
+await inv('plugin:window|minimize', { label: 'main' })
+await espera(1200)
+ok('minimizada, a janela para de ser desenhada', !(await desenhando()))
+await gasto('minimizada')
+const voz3 = await p.evaluate(() => window.chega())
+ok('a voz continua com a janela minimizada', voz3.total - voz2.total > 150000, JSON.stringify(voz3))
+abrir()
+await espera(2000)
+ok('voltou a ser desenhada', (await desenhando()))
+await inv('aliviar_memoria', { sim: false })
 
 // O motor do navegador não pode mexer no volume do microfone do Windows
 ok('não mexe no volume do microfone', ps(`(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'").CommandLine -match 'disable-features=[^ ]*WebRtcAllowInputVolumeAdjustment' | Select-Object -First 1`).trim().length > 0)
@@ -262,6 +310,7 @@ const filtro = await p.evaluate(async () => {
   const c = new AudioContext({ sampleRate: 48000 })
   for (const codigo of codigos) await c.audioWorklet.addModule(codigo)
   for (const wasm of wasms) await WebAssembly.compile(await (await fetch(wasm)).arrayBuffer())
+  for (const junta of await achar(/juntar\.worklet-[\w-]+\.js/g)) await c.audioWorklet.addModule(junta), new AudioWorkletNode(c, 'juntar', { numberOfInputs: 2 })
   await c.close()
   return `${codigos.length} + ${wasms.length}`
 }).catch((e) => 'erro: ' + e.message.split('\n')[0])
@@ -333,7 +382,7 @@ site.close()
 
 // Atualização de verdade: acha a versão nova, baixa, confere a assinatura, instala e abre de novo
 const versao = () => ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`)
-let assinatura = readFileSync(arquivo('1.9.0_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
+let assinatura = readFileSync(arquivo('1.9.1_x64-setup.exe.sig'), 'utf8') // primeiro com a assinatura errada
 const servidor = createServer((q, r) => {
   if (q.url === '/versao.json') return r.end(JSON.stringify({ version: '9.9.9', platforms: { 'windows-x86_64': { url: 'http://127.0.0.1:8787/novo.exe', signature: assinatura } } }))
   r.end(readFileSync(arquivo('9.9.9_x64-setup.exe')))
@@ -348,7 +397,7 @@ const atualizar = () => p.evaluate(async () => {
     .then(() => 'instalou', (e) => 'erro: ' + e)
 }).catch((e) => 'fechou: ' + e.message.split('\n')[0])
 const recusa = await atualizar()
-ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.9.0'), recusa)
+ok('recusa arquivo com assinatura errada', recusa.startsWith('erro') && versao().startsWith('1.9.1'), recusa)
 assinatura = readFileSync(arquivo('9.9.9_x64-setup.exe.sig'), 'utf8')
 const clicou = Date.now()
 console.log('      atualizar:', await atualizar())

@@ -22,7 +22,10 @@ export function janela(classe, html, { podeFechar = () => true, aoFechar } = {})
     e.preventDefault()
     fechar()
   }
-  el.onpointerdown = (e) => e.target === el && fechar()
+  // chaves de propósito: devolver false aqui cancelaria o clique, e nenhuma lista de opções abriria
+  el.onpointerdown = (e) => {
+    if (e.target === el) fechar()
+  }
   el.showModal()
   return { el, fechar }
 }

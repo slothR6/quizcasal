@@ -2,6 +2,7 @@
 // (quem está online e os toques de ligação). A call em si não passa por aqui.
 import { createClient } from '@supabase/supabase-js'
 import { ler, gravar, apagarSalvos } from './util.js'
+import { noApp } from './nativo.js'
 
 const env = import.meta.env
 export const temServidor = !!(env.VITE_CISCO_URL && env.VITE_CISCO_KEY)
@@ -13,6 +14,8 @@ export const sb = temServidor
       realtime: { worker: true },
     })
   : null
+// Com a janela escondida a biblioteca para de renovar a entrada na conta, e depois de uma hora as ligações não chegariam mais
+if (noApp) sb?.auth.initialize().then(() => sb.auth.startAutoRefresh())
 
 const falha = (msg) => {
   throw new Error(msg)

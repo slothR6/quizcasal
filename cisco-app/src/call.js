@@ -17,14 +17,25 @@ export const PRESETS = {
   nitido: { nome: 'Texto nítido 1080p 30', w: 1920, h: 1080, fps: 30, kbps: 6000, hint: 'detail' },
 }
 
-// Som estéreo e com mais qualidade (vale para o som da tela; o mic continua leve)
+// Som da tela em estéreo. A voz vai em um canal só, com todos os bits nele.
 function ajustarOpus(sdp) {
-  return sdp.replace(/a=fmtp:(\d+) (.*minptime=\d+.*)/g, (linha, pt, params) => {
-    const extra = ['stereo=1', 'sprop-stereo=1', 'maxaveragebitrate=192000', 'useinbandfec=1']
+  let trilho = -1
+  return sdp.replace(/^m=.*|^a=fmtp:(\d+) (.*minptime=\d+.*)/gm, (linha, pt, params) => {
+    if (!pt) return trilho++, linha
+    const extra = [...(trilho === MIC ? [] : ['stereo=1', 'sprop-stereo=1']), `maxaveragebitrate=${trilho === MIC ? 96000 : 192000}`, 'useinbandfec=1']
       .filter((p) => !params.includes(p.split('=')[0] + '='))
       .join(';')
     return extra ? `a=fmtp:${pt} ${params};${extra}` : linha
   })
+}
+
+// Cada pacote de voz leva junto uma cópia dos anteriores: se um se perde no caminho, a fala não picota
+function vozComCopia(transceiver) {
+  const codecs = RTCRtpReceiver.getCapabilities?.('audio')?.codecs ?? []
+  if (!codecs.some((c) => c.mimeType === 'audio/red')) return
+  try {
+    transceiver.setCodecPreferences([...codecs].sort((a, b) => (b.mimeType === 'audio/red') - (a.mimeType === 'audio/red')))
+  } catch {}
 }
 
 // A conexão nasce estimando 0,3 Mbps e leva muitos segundos para descobrir que há mais: a tela começaria borrada.
@@ -122,6 +133,7 @@ export function criarCall({ canalDaCall, contas, eventos }) {
           if (faixas[i]) t.sender.replaceTrack(faixas[i])
         })
         if (ts[TELA]) preferirH264(ts[TELA])
+        if (ts[MIC]) vozComCopia(ts[MIC])
         await usarPendentes()
         const resp = await pc.createAnswer()
         resp.sdp = ajustarOpus(resp.sdp)
@@ -183,7 +195,7 @@ export function criarCall({ canalDaCall, contas, eventos }) {
         }
         else if (m.musica !== undefined) eventos.musica?.(m.musica)
         else if (m.desenho) eventos.desenho?.(m.desenho)
-        else eventos.remoto?.({ mudo: !!m.mudo, tela: !!m.tela, v: m.v || 1 })
+        else eventos.remoto?.({ mudo: !!m.mudo, tela: !!m.tela, limpo: !!m.limpo, v: m.v || 1 })
       } catch {}
     }
     pc.onicecandidate = ({ candidate }) => {
@@ -229,6 +241,7 @@ export function criarCall({ canalDaCall, contas, eventos }) {
       if (faixas[i]) t.sender.replaceTrack(faixas[i])
     }
     preferirH264(pc.getTransceivers()[TELA])
+    vozComCopia(pc.getTransceivers()[MIC])
     await oferecer()
   }
 
@@ -256,7 +269,7 @@ export function criarCall({ canalDaCall, contas, eventos }) {
     if (!pc) return
     const ts = pc.getTransceivers()
     const ajustes = [
-      [MIC, { maxBitrate: 64000, priority: 'high', networkPriority: 'high' }],
+      [MIC, { maxBitrate: 96000, priority: 'high', networkPriority: 'high' }],
       [TELA, { maxBitrate: preset.kbps * 1000, maxFramerate: preset.fps, scaleResolutionDownBy: encolhe, priority: 'medium', networkPriority: 'medium' }],
       [SOM_TELA, { maxBitrate: 192000, priority: 'high', networkPriority: 'high' }],
     ]
@@ -308,6 +321,15 @@ export function criarCall({ canalDaCall, contas, eventos }) {
     setPreset(p) {
       preset = p
       configurarEnvio()
+    },
+    // Só o volume de cada voz, sem levantar todos os números da conexão: é o que roda durante o jogo
+    async niveis() {
+      const t = pc?.connectionState === 'connected' && pc.getTransceivers()[MIC]
+      if (!t) return null
+      const chega = t.receiver.getSynchronizationSources()[0]
+      let nivelMeu = 0
+      ;(await t.sender.getStats()).forEach((s) => s.type === 'media-source' && (nivelMeu = s.audioLevel || 0))
+      return { nivelOutro: chega && performance.timeOrigin + performance.now() - chega.timestamp < 1000 ? chega.audioLevel || 0 : 0, nivelMeu }
     },
     // ping, tipo de rota, e o que está chegando da tela
     async stats() {

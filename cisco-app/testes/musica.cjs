@@ -53,6 +53,16 @@ const YT = `window.YT = { Player: function (id, o) {
     p.setDefaultTimeout(9000)
     p.on('pageerror', (e) => erros.push(nome + ': ' + e.message))
     p.on('console', (m) => m.type() === 'error' && erros.push(nome + ' console: ' + m.text()))
+    // programa de mentira: guarda quem escuta os atalhos, para apertar daqui
+    await p.addInitScript(() => {
+      const retornos = []
+      window.isTauri = true
+      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} }
+      window.__TAURI_INTERNALS__ = { transformCallback: (f) => retornos.push(f) - 1, unregisterCallback() {}, metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } }, invoke: async (c, a) => {
+        if (c === 'plugin:event|listen' && a.event === 'tecla') window.atalho = (payload) => { document.activeElement?.blur(); retornos[a.handler]({ payload }) }
+        return c === 'plugin:app|version' ? '1.0.0' : c.endsWith('is_enabled') ? false : c === 'janelas_abertas' ? [] : null
+      } }
+    })
     await p.goto('http://localhost:4173/')
     for (const [k, v] of Object.entries({ nome, usuario, email: usuario + '@teste.dev', senha: 'senha-teste' })) await p.fill(`[name=${k}]`, v)
     await p.click('.bt.cheio')
@@ -208,6 +218,23 @@ const YT = `window.YT = { Player: function (id, o) {
   await a.click('.m-item[data-n]:has-text("Rio") .m-toca')
   ok('escolher uma lá embaixo procura e toca', await juntos('a'))
   ok('sem mexer na ordem das outras', (await nomes(a)) === 'Mar', await nomes(a))
+  const aperta = (p, qual) => p.evaluate((q) => window.atalho(q), qual)
+  const parada = async (p) => (await tocador(p).evaluate(() => window.fake.s())) === 2
+  await aperta(c, 'musTocar')
+  ok('atalho pausa para os dois', await ate(async () => (await parada(a)) && (await parada(c))))
+  await aperta(c, 'musTocar')
+  ok('e continua no segundo toque', await ate(async () => !(await parada(a)) && !(await parada(c))))
+  const vol = (p) => tocador(p).evaluate(() => window.volume)
+  const antesDeCalar = [await vol(a), await vol(c)]
+  await aperta(c, 'musCalar')
+  ok('atalho tira o som da música só para quem apertou', (await ate(async () => (await vol(c)) === 0)) && (await vol(a)) === antesDeCalar[0], antesDeCalar.join())
+  await aperta(c, 'musCalar')
+  ok('e devolve no mesmo volume', await ate(async () => (await vol(c)) === antesDeCalar[1]))
+  await aperta(a, 'musPular')
+  ok('atalho passa para a próxima', await juntos('8'))
+  await aperta(a, 'musVoltar')
+  ok('atalho volta para a anterior', await juntos('a'))
+
   await a.click('#bSair'); await c.click('#bSair')
   ok('desligar fecha tudo', (await ate(() => a.evaluate(() => !document.querySelector('.sala')))) && (await ate(async () => !tocador(a) && !tocador(c))))
   ok('nenhum erro no console', !erros.length, erros.slice(0, 6).join('\n'))

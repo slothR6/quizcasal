@@ -2,13 +2,13 @@
 // ou botão do mouse, { nome, vk, mods }: aí quem percebe é o src-tauri/src/teclas.rs, sem tomar a tecla do jogo.
 import { ler } from './util.js'
 
-export const PADRAO = { mic: 'Ctrl+Alt+M', som: '', atender: 'Ctrl+Alt+L' }
+export const PADRAO = { mic: 'Ctrl+Alt+M', som: '', atender: 'Ctrl+Alt+L', musTocar: '', musPular: '', musVoltar: '', musCalar: '' }
 // Até a 1.8.3 o padrão era este. Agachar, andar devagar e ir para a direita no jogo dava Ctrl+Shift+D: mutava sozinho
 const ANTIGO = { mic: 'Ctrl+Shift+M', som: 'Ctrl+Shift+D', atender: 'Ctrl+Shift+L' }
 
 export function lerAtalhos() {
   const a = { ...PADRAO, ...ler('atalhos', {}) }
-  for (const k in PADRAO) if (a[k] === ANTIGO[k]) a[k] = PADRAO[k]
+  for (const k in PADRAO) if (ANTIGO[k] && a[k] === ANTIGO[k]) a[k] = PADRAO[k]
   return a
 }
 export const nomeDoAtalho = (a) => (typeof a === 'string' ? a : (a?.nome ?? ''))
@@ -16,6 +16,7 @@ export const nomeDoAtalho = (a) => (typeof a === 'string' ? a : (a?.nome ?? ''))
 const NOMES = {
   ' ': 'Espaço', CapsLock: 'Caps Lock', NumLock: 'Num Lock', ScrollLock: 'Scroll Lock', Tab: 'Tab', Enter: 'Enter', Insert: 'Insert', Delete: 'Delete', Home: 'Home', End: 'End',
   PageUp: 'Page Up', PageDown: 'Page Down', ArrowUp: 'Seta para cima', ArrowDown: 'Seta para baixo', ArrowLeft: 'Seta para a esquerda', ArrowRight: 'Seta para a direita', Pause: 'Pause', ContextMenu: 'Menu', Dead: 'Acento',
+  MediaPlayPause: 'Tocar/pausar do teclado', MediaTrackNext: 'Próxima do teclado', MediaTrackPrevious: 'Anterior do teclado', AudioVolumeMute: 'Mudo do teclado',
 }
 const MODS = { Control: ['Ctrl', 0xa2, 0xa3], Shift: ['Shift', 0xa0, 0xa1], Alt: ['Alt', 0xa4, 0xa5] }
 const MOUSE = { 1: ['Botão do meio do mouse', 4], 3: ['Botão lateral do mouse (voltar)', 5], 4: ['Botão lateral do mouse (avançar)', 6] }

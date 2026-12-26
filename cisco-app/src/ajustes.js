@@ -269,7 +269,7 @@ export function abrirAjustes(abaInicial, ctx) {
       <div class="medidor" aria-hidden="true"><i id="nivel"></i></div>
       <p class="dica">Fale alguma coisa: a barra tem que se mexer.</p>
       <label>Filtro de ruído<select id="ruido">${opcoes(RUIDO, ler('ruido', 'normal'))}</select></label>
-      <p class="dica">O forte tira ventilador, teclado e chiado, e deixa a voz mais nivelada. Bom para microfone simples. Usa um pouco mais do processador e atrasa a voz em 5 centésimos de segundo.</p>
+      <p class="dica">O forte tira ventilador, teclado e chiado, e deixa a voz mais nivelada. Bom para microfone simples. Usa um pouco mais do processador e atrasa a voz em 3 centésimos de segundo.</p>
       <button type="button" class="bt" id="ouvir" style="justify-self:start" aria-pressed="false">${svg('fone')}<span>Me ouvir</span></button>
       </fieldset><fieldset><legend>Som</legend><label>Onde você escuta<select id="saida"></select></label></fieldset></div>`
     let fluxo = null
@@ -364,7 +364,7 @@ export function abrirAjustes(abaInicial, ctx) {
   // ------------------------------------------------------------------ aplicativo
   async function aplicativo(el) {
     const a = lerAtalhos()
-    const linhas = { mic: 'Desligar ou ligar o microfone', som: 'Parar ou voltar a ouvir', atender: 'Atender ou desligar a ligação' }
+    const linhas = { mic: 'Desligar ou ligar o microfone', som: 'Parar ou voltar a ouvir', atender: 'Atender ou desligar a ligação', musTocar: 'Pausar ou continuar a música', musPular: 'Pular para a próxima música', musVoltar: 'Voltar para a música anterior', musCalar: 'Tirar ou voltar o som da música, só para mim' }
     const auto = await abreComWindows()
     const versao = await versaoAtual()
     el.innerHTML = `<div class="coluna"><h1>Aplicativo</h1>
@@ -383,6 +383,7 @@ export function abrirAjustes(abaInicial, ctx) {
         <label>Quem está falando e se o microfone está desligado<select id="sobre">${opcoes(MODOS, modoSobre())}</select></label>
         <label>Lugar na tela<select id="sobreCanto">${opcoes(CANTOS, cantoSobre())}</select></label>
         <label class="chave"><input type="checkbox" id="avisoMudo" ${ler('avisoMudo', true) ? 'checked' : ''}><span>Avisar quando eu falar com o microfone desligado</span></label>
+        <p class="dica">Se o jogo perder FPS, escolha "Só avisar quando eu falar mutado": sem nada por cima, o Windows entrega o jogo direto para o monitor.</p>
         <p class="dica">Aparece durante a ligação, quando outro programa está na frente. Não atrapalha o clique e não sai na transmissão. No jogo, use o modo janela sem bordas: em tela cheia exclusiva o Windows não deixa nada aparecer por cima.</p>
       </fieldset>`}
       <fieldset><legend>Segurança da conta</legend>

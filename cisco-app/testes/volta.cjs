@@ -21,6 +21,18 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
         if (d instanceof AudioDestinationNode) ligar.call(this, (window.escuta = new AnalyserNode(this.context, { fftSize: 8192 })))
         return ligar.call(this, d, ...r)
       }
+      const R = window.RTCPeerConnection
+      window.RTCPeerConnection = class extends R { constructor(...a) { super(...a); window.pc = this } }
+      // cada ouvido, medido no que vai para a caixa de som
+      window.ouvidos = async () => {
+        const separa = new ChannelSplitterNode(window.escuta.context, { numberOfOutputs: 2 })
+        const lados = [0, 1].map((i) => { const l = new AnalyserNode(window.escuta.context, { fftSize: 8192 }); ligar.call(separa, l, i); return l })
+        ligar.call(window.escuta, separa)
+        const s = [0, 0]
+        for (let n = 0; n < 8; n++) { await new Promise((r) => setTimeout(r, 170)); lados.forEach((l, i) => { const d = new Float32Array(8192); l.getFloatTimeDomainData(d); s[i] += Math.sqrt(d.reduce((t, x) => t + x * x, 0) / d.length) / 8 }) }
+        window.escuta.disconnect(separa)
+        return s.map((x) => +x.toFixed(3))
+      }
       window.nivelReal = async (vezes = 8) => {
         const d = new Float32Array(8192)
         let s = 0
@@ -78,6 +90,11 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   ok('quem fala continua acendendo', await ate(a, () => document.querySelector('#tOutro.falando')))
   await a.click('#tOutro [data-limpar]')
   ok('tirar o ruído de quem fala liga sem erro', (await ate(a, () => document.querySelector('#tOutro [data-limpar]').getAttribute('aria-pressed') === 'true')) && !erros.length, erros.join('\n'))
+  await a.waitForTimeout(1500)
+  const lados = await a.evaluate(() => ouvidos())
+  ok('com o filtro, a voz sai igual nos dois ouvidos', lados[0] > 0.01 && Math.abs(lados[0] - lados[1]) < 0.003, lados.join(' e '))
+  const vozVai = await Promise.all([a, c].map((p) => p.evaluate(() => pc.getSenders()[0].getParameters().codecs[0].mimeType + (pc.localDescription.sdp.split('m=')[1].includes('stereo=1') ? ' estéreo' : ''))))
+  ok('a voz vai em um canal e com cópia, para não picotar', vozVai.join() === 'audio/red,audio/red', vozVai.join())
   await foto(a, 'v1-volume')
   await a.click('#bFone')
   ok('parar de ouvir cala tudo', await ate(a, () => document.querySelector('#aVoz').muted && document.querySelector('#tEu').classList.contains('mudo')))
