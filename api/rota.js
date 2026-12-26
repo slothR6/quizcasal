@@ -17,7 +17,11 @@ async function acesso(ttl) {
     body: JSON.stringify({ ttl }),
     signal: AbortSignal.timeout(5000),
   })
-  if (!r.ok) return { estado: 'cloudflare-' + r.status }
+  if (!r.ok) {
+    // O bastante para saber qual das duas foi colada errada, sem mostrar nenhuma: o ID tem 32 letras e o segredo, 64
+    const texto = (await r.text()).replaceAll(id.trim(), 'ID').replaceAll(segredo.trim(), 'SEGREDO').slice(0, 120)
+    return { estado: `cloudflare-${r.status}, ID com ${id.trim().length} letras, segredo com ${segredo.trim().length}: ${texto}` }
+  }
   const { username, credential } = (await r.json()).iceServers.find((s) => s.username)
   return { estado: 'ok', apoio: [{ urls: URLS, username, credential }] }
 }
