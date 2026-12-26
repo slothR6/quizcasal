@@ -255,8 +255,8 @@ pub async fn abrir_risco(app: AppHandle, janela: Option<i64>, tela: Option<u32>)
         let mut antes = None;
         while j.app_handle().get_webview_window("risco").is_some() {
             if valorant_aberto() {
-                let _ = j.app_handle().emit_to("main", "risco-parar", ()); // abriram o jogo com a camada no ar
-                let _ = j.destroy();
+                let _ = j.destroy(); // abriram o jogo com a camada no ar
+                let _ = j.app_handle().emit_to("main", "risco-caiu", ());
                 break;
             }
             let agora = onde();

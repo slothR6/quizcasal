@@ -237,15 +237,19 @@ await p.evaluate(() => document.querySelector('#testeTela').remove())
 await p.evaluate(() => {
   const I = window.__TAURI_INTERNALS__
   window.ouvidos = []
-  I.invoke('plugin:event|listen', { event: 'tecla', target: { kind: 'Any' }, handler: I.transformCallback((e) => window.ouvidos.push(['tecla', e.payload])) })
+  for (const event of ['tecla', 'risco-caiu']) I.invoke('plugin:event|listen', { event, target: { kind: 'Any' }, handler: I.transformCallback((e) => window.ouvidos.push([event, e.payload])) })
 })
-const jogo = spawn('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object Windows.Forms.Form; $f.Text='VALORANT  '; [void]$f.ShowDialog()"], { stdio: 'ignore' })
-await espera(5000)
 const extras = () => ctx.pages().filter((x) => /aviso|risco/.test(x.url())).length
 const manda = (c, a) => p.evaluate(([c, a]) => window.__TAURI_INTERNALS__.invoke(c, a), [c, a])
+const camada = () => manda('abrir_risco', { janela: null, tela: 0 })
+const abriuAntes = await camada()
+const jogo = spawn('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object Windows.Forms.Form; $f.Text='VALORANT  '; [void]$f.ShowDialog()"], { stdio: 'ignore' })
+await espera(5000)
+const caiu = await p.evaluate(() => window.ouvidos.some(([e]) => e === 'risco-caiu'))
+ok('abriu o Valorant com o desenho no ar: a camada fecha', abriuAntes && caiu && extras() === 0, `${abriuAntes} ${caiu} ${extras()}`)
 await manda('mostrar_aviso', { nome: 'Bia', cor: '#9fd14a' })
 await manda('mostrar_recado', recado)
-const camadaNoJogo = await manda('abrir_risco', { janela: null, tela: 0 })
+const camadaNoJogo = await camada()
 await espera(2000)
 ok('com o Valorant aberto, nada fica por cima da tela', extras() === 0 && camadaNoJogo === false, `${extras()} ${camadaNoJogo}`)
 jogo.kill()
@@ -254,6 +258,8 @@ await manda('mostrar_recado', recado)
 await espera(1500)
 ok('fechou o jogo: os avisos voltam', extras() === 1)
 await inv('fechar_recado')
+ok('fechou o jogo: o desenho volta', (await camada()) === true)
+await inv('fechar_risco')
 await espera(500)
 // ligação de mentira dentro do programa (a voz vai e volta por uma conexão de verdade), com o Bloco de Notas na frente
 await p.evaluate(async () => {
