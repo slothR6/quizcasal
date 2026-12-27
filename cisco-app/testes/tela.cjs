@@ -34,6 +34,22 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   await a.click('[data-adicionar]:visible, #btAdicionar:visible'); await a.fill('.adicionar [name=quem]', 'lua' + s); await a.click('.adicionar .cheio'); await c.click('[data-aceita]')
   await a.click('[data-liga]'); await c.click('#sim'); await a.waitForSelector('.status[data-s=conectado]')
 
+  // da menor janela que o programa aceita até a normal, nenhum botão da ligação pode ficar para fora
+  const cortados = async () => {
+    const fora = []
+    for (const width of [820, 900, 1000, 1081, 1100, 1180, 1340]) {
+      await a.setViewportSize({ width, height: 746 }); await a.waitForTimeout(150)
+      fora.push(...(await a.evaluate(() => {
+        const s = document.querySelector('.sala').getBoundingClientRect()
+        return [...document.querySelectorAll('.controles :is(button, select), .tile :is(button, input)')].filter((x) => x.checkVisibility() && !x.closest('.rapida')).filter((x) => { const r = x.getBoundingClientRect(); return r.left < s.left || r.right > s.right || r.right > innerWidth }).map((x) => `${innerWidth} ${x.id || x.className || x.type}`)
+      })))
+      if (width === 820) await foto(a, `t0-estreito-${(await a.isVisible('#bTroca')) ? 'transmitindo' : 'parado'}`)
+    }
+    await a.setViewportSize({ width: 1180, height: 746 })
+    return fora.join(', ')
+  }
+  const semCorte = async (n) => { const f = await cortados(); ok(n, !f, f) }
+  await semCorte('nenhum botão cortado em janela pequena')
   ok('reconhece o que está aberto, na ordem certa', await ate(a, () => [...document.querySelectorAll('#rapida button')].map((x) => x.getAttribute('aria-label').replace('Transmitir ', '')).join() === 'Netflix,Valorant,YouTube'), await a.innerHTML('#rapida'))
   await a.waitForTimeout(700); await foto(a, 't1-rapida')
   await a.click('#bTela')
@@ -42,6 +58,7 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   await a.click('#rapida button >> nth=0')
   ok('um clique transmite', await ate(c, () => document.querySelector('.com-tela #video')?.videoWidth > 0))
   ok('os atalhos somem e aparece trocar', (await a.isHidden('#rapida')) && (await a.isVisible('#bTroca')))
+  await semCorte('nem transmitindo')
   await a.click('#bTroca'); await a.click('.o-que [data-id="2"]'); await a.waitForTimeout(1500)
   ok('trocar não derruba a transmissão', (await c.$('.sala.com-tela')) && (await a.isVisible('#bTroca')))
 

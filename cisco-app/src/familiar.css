@@ -62,6 +62,18 @@ html[style*='color-scheme: light'] body { --lateral: color-mix(in srgb, var(--fu
   .casa > .fantasma, .com-barra .casa > .fantasma { inset: 56px 0 0 264px; }
 }
 
+/* a lista de amigos toma 264px da ligação: em janela menor os botões ficam só com o desenho */
+@media (min-width: 761px) and (max-width: 1080px) and (min-height: 481px) {
+  .controles { gap: 5px; padding: 8px 10px; }
+  .controles .ctl.largo { width: 44px; padding: 0; }
+  .controles .ctl.largo span { display: none; }
+}
+@media (min-width: 761px) and (max-width: 960px) and (min-height: 481px) {
+  .controles .junto select { width: 122px; }
+  .limpa span { display: none; }
+  .controles .desligar { width: 54px; }
+}
+
 /* conversa em lista, sem balões */
 .msg-nome .nome-p { display: inline; }
 .msg-texto { padding: 0; border-radius: 0; background: none; box-shadow: none; }
