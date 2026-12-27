@@ -4,35 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cisco Voice</title>
-<meta name="description" content="Ligação de voz, tela compartilhada e conversa criptografada com seus amigos, num programa de Windows de menos de 3 MB que fica com a sua cara. Grátis.">
+<meta name="description" content="Ligação de voz, tela compartilhada e conversa criptografada com seus amigos, num programa de Windows de uns 3 MB que fica com a sua cara. Grátis.">
 <meta property="og:title" content="Cisco Voice">
 <meta property="og:description" content="Ligação de voz, tela compartilhada e conversa criptografada com seus amigos, num programa leve que fica com a sua cara.">
 <link rel="canonical" href="https://ciscovoice.vercel.app/cisco/">
 <meta property="og:image" content="https://ciscovoice.vercel.app/cisco/previa.jpg">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#16171b">
+<meta name="theme-color" content="#1c1d22">
 <link rel="icon" href="/cisco/icone.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 /* As cores são as dos temas do programa; o script troca pelo tema clicado. */
-:root { --fundo:#16171b; --painel:#22242b; --destaque:#9fd14a; --sobre:#1c1418; --texto:#fff; --texto-fundo:#fff; --raio:18px; }
+:root { --fundo:#1c1d22; --painel:#26282e; --destaque:#7c83f2; --sobre:#1c1418; --texto:#fff; --texto-fundo:#fff; --raio:10px; }
 * { box-sizing:border-box; min-width:0; }
 html { scroll-behavior:smooth; }
-body { margin:0; background:var(--fundo); color:var(--texto-fundo); font:500 17px/1.55 Nunito, "Segoe UI", system-ui, sans-serif; overflow-x:clip; transition:background-color .35s; }
+body { margin:0; background:var(--fundo); color:var(--texto-fundo); font:500 17px/1.55 "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif; overflow-x:clip; transition:background-color .35s; }
 h1, h2, h3, p, ol, figure { margin:0; padding:0; }
-h1, h2 { font-weight:900; line-height:1.05; letter-spacing:-.02em; text-wrap:balance; }
+h1, h2 { font-weight:800; line-height:1.05; letter-spacing:-.02em; text-wrap:balance; }
 h1 { font-size:clamp(38px, 6.2vw, 68px); }
 h2 { font-size:clamp(30px, 4vw, 46px); }
-h3 { font-size:20px; font-weight:900; line-height:1.25; }
+h3 { font-size:20px; font-weight:800; line-height:1.25; }
 img { display:block; width:100%; height:auto; }
 a { color:inherit; }
 :focus-visible { outline:3px solid var(--destaque); outline-offset:3px; }
 .dentro { width:min(1180px, 100% - 40px); margin-inline:auto; }
 .logo { width:44px; height:44px; }
 
-header { display:flex; align-items:center; gap:10px; padding-block:22px; font-weight:900; font-size:19px; }
+header { display:flex; align-items:center; gap:10px; padding-block:22px; font-weight:800; font-size:19px; }
 header nav { margin-left:auto; display:flex; gap:26px; }
 header a { font-size:16px; font-weight:700; min-height:44px; display:flex; align-items:center; text-decoration:none; }
 header a:hover { text-decoration:underline; }
@@ -42,7 +42,7 @@ header a:hover { text-decoration:underline; }
 .abre > * { position:relative; }
 .chamada { display:grid; grid-template-columns:minmax(0, 1.5fr) minmax(0, 1fr); gap:24px 56px; align-items:end; padding-block:clamp(20px, 3.5vw, 48px) clamp(80px, 9vw, 116px); }
 .chamada div { display:grid; gap:16px; justify-items:start; }
-.bt { display:inline-flex; align-items:center; gap:12px; min-height:60px; padding:12px 28px; border-radius:calc(var(--raio) * .75); background:var(--destaque); color:var(--sobre); font-weight:900; font-size:19px; text-decoration:none; }
+.bt { display:inline-flex; align-items:center; gap:12px; min-height:60px; padding:12px 28px; border-radius:calc(var(--raio) * .75); background:var(--destaque); color:var(--sobre); font-weight:800; font-size:19px; text-decoration:none; }
 .bt:hover { filter:brightness(1.08); }
 .bt svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 .mini { font-size:15px; }
@@ -50,7 +50,7 @@ header a:hover { text-decoration:underline; }
 .celular .so-celular { display:inline-flex; }
 .mini a { color:inherit; }
 
-.quadro { display:block; border-radius:18px; box-shadow:0 0 0 1px #fff2, 0 34px 70px -24px #000a; }
+.quadro { display:block; border-radius:12px; box-shadow:0 0 0 1px #fff2, 0 34px 70px -24px #000a; }
 .com-gato { position:relative; }
 .deitado { position:absolute; right:5%; bottom:calc(100% - 4px); width:clamp(130px, 17vw, 210px); z-index:1; }
 .rabo { transform-box:fill-box; transform-origin:0 100%; animation:rabo 2.6s ease-in-out infinite alternate; }
@@ -60,7 +60,7 @@ header a:hover { text-decoration:underline; }
 .vista { aspect-ratio:1180/738; }
 
 .temas { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:26px; }
-.temas p { font-weight:900; margin-right:8px; }
+.temas p { font-weight:800; margin-right:8px; }
 .temas button { display:flex; align-items:center; gap:10px; min-height:46px; padding:6px 18px 6px 8px; border:2px solid transparent; border-radius:99px; background:var(--painel); color:var(--texto); font:inherit; font-size:16px; font-weight:700; cursor:pointer; }
 .temas button[aria-pressed=true] { border-color:var(--destaque); }
 .temas i { width:30px; height:30px; border-radius:50%; background:linear-gradient(135deg, var(--a) 50%, var(--b) 50%); box-shadow:inset 0 0 0 1px #0002; }
@@ -80,7 +80,7 @@ header a:hover { text-decoration:underline; }
 .lado.volta .dentro { grid-template-columns:minmax(0, 1.7fr) minmax(0, 1fr); }
 .lado.volta .texto { order:1; }
 
-.bolso { background:#9fd14a; color:#16171b; padding-top:clamp(56px, 7vw, 90px); overflow:hidden; }
+.bolso { background:#7c83f2; color:#16171b; padding-top:clamp(56px, 7vw, 90px); overflow:hidden; }
 .bolso .dentro { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:40px 64px; align-items:center; }
 .bolso .texto { display:grid; gap:18px; justify-items:start; padding-bottom:clamp(40px, 7vw, 90px); }
 .bolso .bt { background:#16171b; color:#fff; }
@@ -93,7 +93,7 @@ header a:hover { text-decoration:underline; }
 .lista div { display:grid; grid-template-columns:52px minmax(0, 1fr); gap:4px 18px; }
 .lista svg { grid-row:span 2; width:52px; height:52px; padding:13px; border-radius:calc(var(--raio) * .7); background:var(--destaque); fill:none; stroke:var(--sobre); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
 
-.nome { background:#22242b; color:#fff; padding-block:clamp(48px, 6vw, 80px); }
+.nome { background:#26282e; color:#fff; padding-block:clamp(48px, 6vw, 80px); }
 .nome .dentro { display:grid; grid-template-columns:minmax(0, 260px) minmax(0, 560px); justify-content:center; gap:32px 64px; align-items:center; }
 .nome img { border-radius:50%; }
 .nome div div { display:grid; gap:16px; }
@@ -101,7 +101,7 @@ header a:hover { text-decoration:underline; }
 .instalar .dentro { display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr); gap:40px 64px; align-items:center; }
 ol { list-style:none; counter-reset:p; display:grid; gap:20px; margin:28px 0 32px; }
 ol li { counter-increment:p; display:grid; grid-template-columns:38px minmax(0, 1fr); gap:14px; }
-ol li::before { content:counter(p); width:38px; height:38px; display:grid; place-items:center; border-radius:50%; background:var(--painel); color:var(--texto); font-weight:900; }
+ol li::before { content:counter(p); width:38px; height:38px; display:grid; place-items:center; border-radius:50%; background:var(--painel); color:var(--texto); font-weight:800; }
 .aviso { background:#0f5aa6; color:#fff; padding:28px; font-family:"Segoe UI", system-ui, sans-serif; font-size:15px; font-weight:400; display:grid; gap:14px; box-shadow:0 24px 50px -20px #0007; }
 .aviso b.t { font-size:24px; font-weight:400; line-height:1.2; }
 .aviso u { justify-self:start; padding:3px 6px; margin-left:-6px; outline:3px solid #ffd23f; border-radius:3px; }
@@ -143,10 +143,10 @@ footer .dentro { display:flex; flex-wrap:wrap; gap:8px 32px; justify-content:spa
         <a class="bt so-celular" href="/cisco/app/">Abrir no celular</a>
         <p class="mini so-celular">Abre aqui mesmo, sem instalar. No computador, baixe o programa por este mesmo endereço.</p>
         <a class="bt so-pc" href="/cisco/CiscoVoice-Instalador.exe" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Baixar para Windows</a>
-        <p class="mini so-pc">Grátis, menos de 3 MB, para Windows 10 e 11. <a href="#celular">Usar no celular</a></p>
+        <p class="mini so-pc">Grátis, uns 3 MB, para Windows 10 e 11. <a href="#celular">Usar no celular</a></p>
       </div>
     </section>
-    <img class="vista quadro" id="vista" src="/cisco/cisco.webp" width="1770" height="1107" alt="Início do Cisco Voice, com os amigos online, o botão Chamar em cada um e o gato Cisco no meio da mesa">
+    <img class="vista quadro" id="vista" src="/cisco/cisco.webp" width="1770" height="1107" alt="Início do Cisco Voice, com a lista de amigos à esquerda, o botão Chamar em cada um e o gato Cisco no meio da mesa">
     <div class="temas" id="temas"><p>Experimente um tema</p></div>
   </main>
 </div>
@@ -174,7 +174,7 @@ footer .dentro { display:flex; flex-wrap:wrap; gap:8px 32px; justify-content:spa
       <p>Para ter certeza de que ninguém entrou no meio, clique no cadeado e compare o código com o do seu amigo.</p>
       <p>Dá para responder, fixar, editar e buscar, inclusive durante a ligação.</p>
     </div>
-    <img class="quadro" loading="lazy" src="/cisco/conversa.webp" width="1770" height="1107" alt="Conversa entre dois amigos no Cisco Voice, com o escudo de criptografia conferida no topo">
+    <img class="quadro" loading="lazy" src="/cisco/conversa.webp" width="1770" height="1107" alt="Conversa entre dois amigos no Cisco Voice, com nome e hora em cada mensagem e o escudo de criptografia conferida no topo">
   </div>
 </section>
 
@@ -206,7 +206,7 @@ footer .dentro { display:flex; flex-wrap:wrap; gap:8px 32px; justify-content:spa
     <h2>Feito para ficar aberto enquanto você joga</h2>
     <div class="lista">
       <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4ZM10 21h4"/></svg><h3>Toca mesmo minimizado</h3><p>Fechou a janela? Ele fica perto do relógio e avisa no canto da tela quando alguém liga.</p></div>
-      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v11H3ZM7 11h.01M11 11h.01M15 11h.01M8 14.500h8"/></svg><h3>Atalhos por cima do jogo</h3><p>Atenda, desligue ou corte o microfone pelo teclado, sem sair da partida.</p></div>
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v11H3ZM7 11h.01M11 11h.01M15 11h.01M8 14.500h8"/></svg><h3>Atalhos dentro do jogo</h3><p>Atenda, desligue ou corte o microfone pelo teclado, sem sair da partida.</p></div>
       <div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 14 0M19 8v6M16 11h6"/></svg><h3>Só fala com você quem você aceitou</h3><p>Seus amigos te adicionam pelo nome de usuário. Quem não é amigo não te vê nem te liga.</p></div>
       <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500"/></svg><h3>Atualiza com um clique</h3><p>Quando sai versão nova, aparece um botão no programa. Não precisa voltar aqui.</p></div>
       <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a4 4 0 0 1 4 4v2a3 3 0 0 1-5.500 1.500L14.500 14h-5L8.500 15.500A3 3 0 0 1 3 14v-2a4 4 0 0 1 4-4ZM8 10.500v2M7 11.500h2M16 11.500h.01"/></svg><h3>Minigames para dois</h3><p>Um quiz de casal e de amigos e vários jogos rápidos, para jogar no meio da ligação.</p></div>
@@ -217,7 +217,7 @@ footer .dentro { display:flex; flex-wrap:wrap; gap:8px 32px; justify-content:spa
 
 <section class="nome">
   <div class="dentro"><img src="/cisco/rosto.svg" width="400" height="400" loading="lazy" alt="Desenho do Cisco, gato preto e branco com um bigodinho torto">
-    <div><h2>O Cisco existe</h2><p>O nome vem do Francisco, um gato que atende por Cisco. O bigodinho torto é dele mesmo, e na logo virou um microfone. Ele aparece no programa no início, na ligação e em dois temas.</p></div></div>
+    <div><h2>O Cisco existe</h2><p>O nome vem do Francisco, um gato que atende por Cisco. O bigodinho torto é dele mesmo, e na logo virou um microfone. Ele aparece no programa no início, na ligação e na loja.</p></div></div>
 </section>
 
 <section class="instalar" id="instalar">
@@ -228,7 +228,7 @@ footer .dentro { display:flex; flex-wrap:wrap; gap:8px 32px; justify-content:spa
         <li><p>Baixe e abra o instalador. Se o navegador perguntar, escolha <b>Manter</b>.</p></li>
         <li><p>Se aparecer a tela azul do Windows, clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>.</p></li>
         <li><p>Crie a sua conta e escolha o seu nome de usuário.</p></li>
-        <li><p>Clique em <b>Convidar</b> e escreva o usuário da pessoa. Quando a pessoa aceitar, é só ligar ou mandar mensagem.</p></li>
+        <li><p>Clique em <b>Adicionar amigo</b> e escreva o usuário da pessoa. Quando a pessoa aceitar, é só ligar ou mandar mensagem.</p></li>
       </ol>
       <a class="bt" href="/cisco/CiscoVoice-Instalador.exe" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Baixar para Windows</a>
     </div>
@@ -249,13 +249,12 @@ footer .dentro { display:flex; flex-wrap:wrap; gap:8px 32px; justify-content:spa
 <script>
 {
   const laco = '<path d="M11 12C8 7 4 5 2.5 6.5S2 17 3.5 17.5 8 16 11 12ZM13 12c3-5 7-7 8.5-5.500S22 17 20.5 17.5 16 16 13 12Z"/><circle cx="12" cy="12" r="2.6"/>'
-  const pata = '<ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="5.5" cy="11" r="2"/><circle cx="9.5" cy="7" r="2"/><circle cx="14.5" cy="7" r="2"/><circle cx="18.5" cy="11" r="2"/>'
   const estrela = '<path d="m12 3 2.6 6 6.4.6-4.800 4.300 1.400 6.300L12 17l-5.600 3.200 1.400-6.300L3 9.600 9.400 9Z"/>'
   const claro = '#fff', escuro = '#1c1418'
   // fundo, painel, destaque, letra no destaque, letra no painel e no fundo, cantos, desenho
   const temas = {
-    cisco: ['Cisco', '#16171b', '#22242b', '#9fd14a', escuro, claro, 18, pata],
-    ciscoDia: ['Cisco de dia', '#eceee8', '#ffffff', '#4f7a1f', claro, escuro, 18, pata],
+    cisco: ['Cisco', '#1c1d22', '#26282e', '#7c83f2', escuro, claro, 10],
+    ciscoDia: ['Cisco de dia', '#e9eaee', '#ffffff', '#5b62d6', claro, escuro, 10],
     lacinho: ['Lacinho', '#ffd3e2', '#ffffff', '#d9203e', claro, escuro, 24, laco],
     noite: ['Noite', '#12141a', '#1b1e27', '#ff7a66', escuro, claro, 14],
     ceu: ['Céu', '#d8ecfb', '#f6fbff', '#1769aa', claro, escuro, 18, estrela],
