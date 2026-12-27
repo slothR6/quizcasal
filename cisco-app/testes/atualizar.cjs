@@ -28,7 +28,7 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
           location.reload()
           return new Promise(() => {})
         }
-        return c === 'plugin:updater|check' ? (sessionStorage.nova ? null : { rid: 1, currentVersion: '1.9.2', version: '9.9.9' }) : c === 'plugin:updater|download' ? 2 : c === 'plugin:app|version' ? '1.2.0' : c.endsWith('is_enabled') ? false : c === 'janelas_abertas' ? [] : null
+        return c === 'plugin:updater|check' ? (sessionStorage.nova ? null : { rid: 1, currentVersion: '1.10.0', version: '9.9.9' }) : c === 'plugin:updater|download' ? 2 : c === 'plugin:app|version' ? '1.2.0' : c.endsWith('is_enabled') ? false : c === 'janelas_abertas' ? [] : null
       } }
     })
     await p.goto('http://localhost:4173/')
