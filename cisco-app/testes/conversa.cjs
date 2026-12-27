@@ -226,7 +226,7 @@ const ok = (n, v, extra = '') => { if (!v) falhas++; console.log(v ? 'ok   ' : '
   await a.click('#ligar'); await c.click('#sim'); await a.waitForSelector('#status[data-s=conectado]')
   await c.click('#bPapo'); await c.waitForSelector('.na-call .msg'); await escrever(c, 'Falando na ligação')
   ok('na ligação, o botão da conversa mostra o número', await ate(a, () => document.querySelector('#bPapo .novas-n:not([hidden])')?.textContent === '1'))
-  ok('na ligação o dock de amigos sai', await a.isHidden('#pessoas'))
+  ok('na ligação a lista de amigos continua à esquerda', await a.isVisible('#pessoas .amigo'))
   await a.click('#bPapo'); ok('o botão abre a conversa ao lado', await ultima(a, 'Falando na ligação'))
   await foto(a, 'm16-call')
   await a.setViewportSize({ width: 1500, height: 850 }); await c.click('#bTela'); await c.click('.menu button >> nth=0').catch(() => {})

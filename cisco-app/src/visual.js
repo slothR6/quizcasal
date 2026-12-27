@@ -9,8 +9,8 @@ import { ENFEITES, PLACAS_DESENHO } from './enfeites.js'
 
 // ------------------------------------------------------------------ temas
 export const TEMAS = {
-  cisco: { nome: 'Cisco', fundo: '#16171b', painel: '#22242b', destaque: '#9fd14a', padrao: 'cisco', fonte: 'redonda', raio: 18 },
-  ciscoDia: { nome: 'Cisco de dia', fundo: '#eceee8', painel: '#ffffff', destaque: '#4f7a1f', padrao: 'cisco', fonte: 'redonda', raio: 18 },
+  cisco: { nome: 'Cisco', fundo: '#1c1d22', painel: '#26282e', destaque: '#7c83f2', padrao: 'nenhum', fonte: 'moderna', raio: 10 },
+  ciscoDia: { nome: 'Cisco de dia', fundo: '#e9eaee', painel: '#ffffff', destaque: '#5b62d6', padrao: 'nenhum', fonte: 'moderna', raio: 10 },
   noite: { nome: 'Noite', fundo: '#12141a', painel: '#1b1e27', destaque: '#ff7a66', padrao: 'nenhum', fonte: 'sistema', raio: 14 },
   claro: { nome: 'Dia', fundo: '#f1f3f5', painel: '#ffffff', destaque: '#1f7a63', padrao: 'nenhum', fonte: 'sistema', raio: 14 },
   rosa: { nome: 'Rosa', fundo: '#ffe3ee', painel: '#fff5f9', destaque: '#e0387b', padrao: 'coracoes', fonte: 'redonda', raio: 20 },
@@ -36,6 +36,7 @@ export const TEMAS = {
 }
 export const FONTES = {
   sistema: { nome: 'Padrão', css: "'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif" },
+  moderna: { nome: 'Moderna', css: "'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif" },
   redonda: { nome: 'Redondinha', css: "'Nunito Variable', 'Segoe UI', sans-serif" },
   cursiva: { nome: 'Cursiva', css: "'Pacifico', 'Segoe Script', cursive" },
   pixel: { nome: 'Pixel', css: "'Press Start 2P', monospace" },
@@ -105,11 +106,11 @@ function imagemPadrao(chave, cor) {
   return `url("data:image/svg+xml,${encodeURIComponent(s).replaceAll("'", '%27')}")`
 }
 
-// Quem salvou um tema do Cisco na 1.2.0 ficou com as cores antigas gravadas
-const ANTIGAS = { cisco: '#1f1e25#2c2a33#f4a6b5', ciscoDia: '#fbe2ea#ffffff#2c2a33' }
+// Quem salvou um tema do Cisco ficou com as cores antigas gravadas (1.2.0 e o verde de antes da 1.10)
+const ANTIGAS = { cisco: ['#1f1e25#2c2a33#f4a6b5', '#16171b#22242b#9fd14a'], ciscoDia: ['#fbe2ea#ffffff#2c2a33', '#eceee8#ffffff#4f7a1f'] }
 
 export function normalizarTema(t) {
-  if (t && ANTIGAS[t.base] === `${t.fundo}${t.painel}${t.destaque}`) t = { base: t.base, imagem: t.imagem, veu: t.veu }
+  if (t && ANTIGAS[t.base]?.includes(`${t.fundo}${t.painel}${t.destaque}`)) t = { base: t.base, imagem: t.imagem, veu: t.veu }
   const base = TEMAS[t?.base] ?? TEMAS.noite
   return {
     base: TEMAS[t?.base] ? t.base : 'noite',

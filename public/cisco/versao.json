@@ -1,10 +1,10 @@
 {
-  "version": "1.9.2",
-  "notes": "Sem sobreposição: nada do Cisco Voice fica por cima da tela com o Valorant aberto. O verde de quem fala acende na hora.",
-  "pub_date": "2026-12-26T21:36:31.847Z",
+  "version": "1.10.0",
+  "notes": "Visual novo: amigos numa lista à esquerda, conversa em lista e tema Cisco em cinza e lilás",
+  "pub_date": "2026-12-27T17:32:15.478Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN3NFa2orbmZZSlRaR1VDN2U1dm5FYmYrNlFMSlAyQTZTUmpvNjJPY3BhenJCdXIvanJlUzJVNU96YWR4WXZQUnFETXQwd3RvVS9GbUdKcmtUdHFGbEE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzIwOTkxCWZpbGU6Q2lzY28gVm9pY2VfMS45LjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuOS4yCnh1bTNnV3FLQW83eGR2TUpXUjA1dDZDWlUzeHZSMEJRaGljMDdxdWZFSklXR2VhMm5ibitOcW5OWlZ6Mm5PNnBSUExYbW1CV1RyUElhKzNIeHVyaUNBPT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbCtSaVhoclVEN2c4Z3V4aEpibjNxa1QvYVBxL1hwaTYwaEpZTjV3UXB0bDdOcXhCaWl4ekFBTXVOOHJZZVdFUnFVQ2tub1RPcDZkSWNZT2pwMmJETnMzSlp4SUJBZFFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzkyNzM1CWZpbGU6Q2lzY28gVm9pY2VfMS4xMC4wX3g2NC1zZXR1cC5leGUJdmVyc2lvbjoxLjEwLjAKTEExNXBhTjBJNEIrZVc4cVJuMm4rVWwxVnhSMnFLN05NcnhSOER5Z1NBMTV1VnhkcjRrV3FnR0Zuem5FYkJ4dUxiOEg0cWNRM3gxS3JlakJKelhDQlE9PQo=",
       "url": "https://quizcasal.vercel.app/cisco/CiscoVoice-Instalador.exe"
     }
   }

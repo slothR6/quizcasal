@@ -1,0 +1,97 @@
+/* Layout 1.10 "Familiar" (escolhido em 27/12): jeito de Discord, com as cores e o gato do Cisco.
+   No computador: amigos numa lista fixa à esquerda, seu perfil embaixo dela, abas em cima.
+   Conversa em lista (nome e hora em cima do texto), sem balões. Sem letras de painel de jogo.
+   Vem depois do casa.css e do ligacao.css: o que está aqui ganha deles. */
+body {
+  --mono: var(--fonte);
+  --lateral: color-mix(in srgb, var(--fundo) 92%, #000);
+  --rodape: color-mix(in srgb, var(--fundo) 80%, #000);
+  --divisa: color-mix(in srgb, #000 22%, transparent);
+  --luz: none;
+  --brilho: transparent;
+}
+html[style*='color-scheme: light'] body { --lateral: color-mix(in srgb, var(--fundo) 94%, #000); --rodape: color-mix(in srgb, var(--fundo) 88%, #000); --divisa: color-mix(in srgb, #000 8%, transparent); }
+:is(.hud, .rotulo) { letter-spacing: 0.05em; font-weight: 700; }
+.casa::before, .inicio::before { display: none; }
+.bt.cheio, .bt.cheio:hover:not(:disabled) { background: var(--destaque); box-shadow: none; transform: none; }
+.bt.cheio:hover:not(:disabled) { filter: brightness(0.92); }
+.vaga .etiqueta { border-radius: 4px; }
+
+@media (min-width: 761px) and (min-height: 481px) {
+  .casa { grid-template: 56px minmax(0, 1fr) 60px / 264px minmax(0, 1fr); grid-template-areas: 'marca rumo' 'dock centro' 'eu centro'; padding: 0; background: var(--painel); }
+  .marca-casa { align-self: stretch; padding: 0 16px; background: var(--lateral); border-bottom: 1px solid var(--divisa); }
+  #atualiza { justify-self: stretch; padding: 0 10px; }
+  #btAtualizar { width: 100%; border-radius: 8px; box-shadow: none; }
+
+  /* abas no alto da área principal */
+  .rumo { justify-self: stretch; align-self: stretch; gap: 4px; padding: 9px 16px; border: 0; border-bottom: 1px solid var(--divisa); border-radius: 0; background: var(--painel); box-shadow: none; backdrop-filter: none; }
+  .rumo button { min-height: 36px; border-radius: 6px; }
+  .rumo .aqui, .rumo .aqui:hover:not(:disabled) { background: var(--toque); color: var(--texto); }
+
+  /* lista de amigos */
+  .lado > header { grid-area: dock; justify-self: stretch; align-self: start; translate: none; padding: 16px 16px 0; background: var(--lateral); }
+  .lado > header h2 { padding: 0; background: none; border: 0; backdrop-filter: none; font: 700 11.5px/1.2 var(--fonte); letter-spacing: 0.06em; }
+  #pessoas { justify-self: stretch; flex-direction: column; align-items: stretch; gap: 2px; margin: 0 !important; padding: 40px 8px 8px; overflow: hidden auto; scrollbar-width: thin; border: 0; border-radius: 0; background: var(--lateral); box-shadow: none; backdrop-filter: none; }
+  #pessoas h3, #pessoas h3:first-child { display: block; width: auto; height: auto; margin: 14px 8px 4px; background: none; font: 700 11px/1.4 var(--fonte); letter-spacing: 0.05em; text-transform: uppercase; color: var(--fraco); }
+  .amigo { width: 100%; justify-content: flex-start; padding: 6px 8px; border-radius: 8px; }
+  .amigo .avatar, .pedido .avatar { --t: 36px; }
+  .amigo .txt { max-width: none; opacity: 1; margin: 0 0 0 12px; text-align: left; }
+  .amigo:is(:hover, :focus-visible, .aqui) .txt { max-width: none; margin: 0 0 0 12px; }
+  .amigo .placa { opacity: 1; }
+  .amigo .txt small { font: 500 12px/1.4 var(--fonte); letter-spacing: 0; text-transform: none; }
+  .amigo .novas-n { left: auto; right: 10px; top: 50%; translate: 0 -50%; box-shadow: none; }
+  .pedido { padding: 8px; border-radius: 8px; box-shadow: none; }
+  .pedido .txt { flex: 1; max-width: none; text-align: left; }
+  .dock-mais { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 40px; margin: 8px 0 0; border-radius: 8px; border: 1px solid var(--linha); }
+  .dock-mais:hover { transform: none; }
+  .dock-mais::after, #pessoas:not(:has(.amigo, .pedido)) .dock-mais::after { content: 'Adicionar amigo'; font-weight: 600; font-size: 0.9em; }
+  #pessoas:not(:has(.amigo, .pedido)) .dock-mais { width: 100%; }
+  /* na ligação a lista continua ali */
+  body:has(.sala) .casa #pessoas { display: flex !important; }
+  body:has(.sala) .casa .lado > header { display: block !important; }
+
+  /* você, embaixo da lista */
+  .eu { justify-self: stretch; align-self: stretch; display: flex; align-items: center; padding: 0 10px; border: 0; border-radius: 0; background: var(--rodape) !important; box-shadow: none; }
+  #btEu { flex: 1; display: flex; align-items: center; gap: 10px; padding: 4px; border-radius: 8px; }
+  #btEu:hover { background: var(--toque); }
+  #btEu .txt { display: grid; text-align: left; line-height: 1.25; min-width: 0; }
+  #btEu .txt small { font-size: 12px; color: var(--fraco); }
+  .eu .ctl:hover { background: var(--toque); }
+
+  #centro { border-radius: 0; background: var(--painel); }
+  .casa > .fantasma, .com-barra .casa > .fantasma { inset: 56px 0 0 264px; }
+}
+
+/* a lista de amigos toma 264px da ligação: em janela menor os botões ficam só com o desenho */
+@media (min-width: 761px) and (max-width: 1080px) and (min-height: 481px) {
+  .controles { gap: 5px; padding: 8px 10px; }
+  .controles .ctl.largo { width: 44px; padding: 0; }
+  .controles .ctl.largo span { display: none; }
+}
+@media (min-width: 761px) and (max-width: 960px) and (min-height: 481px) {
+  .controles .junto select { width: 122px; }
+  .limpa span { display: none; }
+  .controles .desligar { width: 54px; }
+}
+
+/* conversa em lista, sem balões */
+.msg-nome .nome-p { display: inline; }
+.msg-texto { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.msg.minha { grid-template-columns: 38px minmax(0, 1fr); }
+.msg.minha > .msg-av { display: grid; }
+.msg.minha .msg-corpo { justify-items: start; }
+.msg.minha .msg-texto { background: none; color: inherit; box-shadow: none; }
+.msg.minha .msg-texto a { color: color-mix(in srgb, var(--destaque) 75%, var(--texto)); }
+.msg.minha .msg-texto small { color: var(--fraco); opacity: 1; }
+.msg.minha .msg-cita { flex-direction: row; }
+.msg.minha .msg-acoes { left: auto; right: 18px; }
+.msg { padding-block: 2px; }
+@media (hover: hover) { .msg:hover { background: color-mix(in srgb, #000 7%, transparent); } }
+.msg-escreve form, .msg-grava { border: 0; border-radius: 10px; background: var(--campo); box-shadow: none; backdrop-filter: none; }
+.msg-escreve form:focus-within { box-shadow: none; }
+
+/* celular: os botões da ligação cabem na tela */
+@media (max-width: 760px) {
+  .controles { max-width: 100%; gap: 6px; }
+  .controles .ctl { flex: 1 1 0; min-width: 0; }
+}

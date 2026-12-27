@@ -1,7 +1,7 @@
 {
   "name": "cisco-voice",
   "private": true,
-  "version": "1.9.2",
+  "version": "1.10.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
     "@fontsource/bangers": "^5.3.1",
     "@fontsource/caveat": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
