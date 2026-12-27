@@ -1,10 +1,13 @@
 // Os karts, os personagens e as coisas da pista em 3D, montados com formas simples. Tudo olha pra +z.
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { texturaPinho, texturaPalma, texturaPedra } from './kart-texturas.js'
+import { sorteio } from './subida-mapa.js'
 import { item } from './visual.js'
 
 const PI = Math.PI
-const caixa = (x, y, z) => new T.BoxGeometry(x, y, z), bola = (r, a = 12, b = 9) => new T.SphereGeometry(r, a, b), cone = (r, h, n = 8) => new T.ConeGeometry(r, h, n), cano = (a, b, h, n = 12) => new T.CylinderGeometry(a, b, h, n), rosca = (r, g, arco = PI * 2) => new T.TorusGeometry(r, g, 6, 18, arco)
+const quina = (x, y, z) => new T.BoxGeometry(x, y, z), caixa = (x, y, z) => new RoundedBoxGeometry(x, y, z, 2, Math.min(x, y, z) * 0.28), bola = (r, a = 12, b = 9) => new T.SphereGeometry(r, a, b), cone = (r, h, n = 8) => new T.ConeGeometry(r, h, n), cano = (a, b, h, n = 12) => new T.CylinderGeometry(a, b, h, n), rosca = (r, g, arco = PI * 2) => new T.TorusGeometry(r, g, 6, 18, arco)
 // junta peças [forma, cor, posição, giro, escala] numa malha só, com a cor em cada ponto
 export function junta(pecas) {
   const m = new T.Matrix4(), q = new T.Quaternion(), l = pecas.map(([geo, cor, p = [0, 0, 0], g = [0, 0, 0], e = [1, 1, 1]]) => {
@@ -15,17 +18,17 @@ export function junta(pecas) {
   })
   return mergeGeometries(l)
 }
-export const fosco = (extra) => new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...extra })
-const FOSCO = fosco(), MACIO = fosco({ flatShading: false })
+export const fosco = (extra) => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, ...extra })
+const FOSCO = fosco(), MACIO = fosco({ roughness: 0.6 }), METAL = fosco({ roughness: 0.28, metalness: 0.85 }), BORRACHA = fosco({ roughness: 0.95 })
 const tom = (cor, k) => { const c = new T.Color(cor); return k > 0 ? c.lerp(new T.Color('#fff'), k) : c.multiplyScalar(1 + k) }
 export function desenho(w, h, pinta) { const o = document.createElement('canvas'); o.width = w; o.height = h; pinta(o.getContext('2d'), w, h); const t = new T.CanvasTexture(o); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t }
 
 // ------------------------------------------------------------ pintura da lataria
-const lisas = {}, estampas = {}
+const lisas = {}, estampas = {}, VERNIZ = { roughness: 0.24, metalness: 0.12, envMapIntensity: 1.25 }
 function tinta(visual, corAuto) {
   const p = item('pintura', visual), cor = p.cor || corAuto
-  if (!['chamas', 'listras', 'xadrez', 'onca', 'galaxia'].includes(p.id)) return [(lisas[cor] ||= new T.MeshLambertMaterial({ color: cor, flatShading: true })), cor]
-  estampas[p.id] ||= new T.MeshLambertMaterial({ flatShading: true, map: desenho(128, 128, (g) => {
+  if (!['chamas', 'listras', 'xadrez', 'onca', 'galaxia'].includes(p.id)) return [(lisas[cor] ||= new T.MeshStandardMaterial({ color: cor, ...VERNIZ })), cor]
+  estampas[p.id] ||= new T.MeshStandardMaterial({ ...VERNIZ, map: desenho(128, 128, (g) => {
     const disco = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill() }
     g.fillStyle = cor; g.fillRect(0, 0, 128, 128)
     if (p.id === 'listras') { g.fillStyle = '#c8303f'; g.fillRect(38, 0, 18, 128); g.fillRect(72, 0, 18, 128) }
@@ -76,8 +79,13 @@ export function cabeca(visual, corAuto) {
 }
 
 // ------------------------------------------------------------ kart: rodas soltas, pra girar e virar
-const PNEU = junta([[cano(0.42, 0.42, 0.42, 14), '#1d1a24', [0, 0, 0], [0, 0, PI / 2]], [cano(0.23, 0.23, 0.46, 8), '#c9ced8', [0, 0, 0], [0, 0, PI / 2]], [caixa(0.47, 0.34, 0.08), '#5b5f6e']])
-const FOGO = new T.MeshBasicMaterial({ color: '#ffb02e' }), MIOLO = new T.MeshBasicMaterial({ color: '#fff3b0' })
+const PNEU = junta([[new T.CylinderGeometry(0.42, 0.42, 0.34, 22), '#17161b', [0, 0, 0], [0, 0, PI / 2]], [new T.CylinderGeometry(0.36, 0.36, 0.44, 22), '#1b1a20', [0, 0, 0], [0, 0, PI / 2]],
+  ...Array.from({ length: 32 }, (_, k) => { const a = (Math.floor(k / 2) / 16 + (k % 2) / 32) * PI * 2; return [quina(0.2, 0.07, 0.085), '#1e1d23', [k % 2 ? 0.1 : -0.1, Math.cos(a) * 0.425, Math.sin(a) * 0.425], [a, 0, 0]] })]) // cravos de borracha
+const ARO = junta([[new T.CylinderGeometry(0.25, 0.25, 0.46, 16), '#4b4e59', [0, 0, 0], [0, 0, PI / 2]], ...[0, 1, 2, 3, 4].map((k) => [quina(0.475, 0.42, 0.075), '#d7dbe4', [0, 0, 0], [(k / 5) * PI, 0, 0]]), [new T.CylinderGeometry(0.07, 0.07, 0.5, 10), '#eceff5', [0, 0, 0], [0, 0, PI / 2]]])
+const FAROL = new T.MeshBasicMaterial({ color: new T.Color(5, 4.4, 3.4) }), LANTERNA = new T.MeshBasicMaterial({ color: new T.Color(3.6, 0.18, 0.12) }), LENTE = bola(0.13, 12, 8), FREIO = caixa(0.26, 0.09, 0.06)
+// onde ficam faróis e lanternas em cada modelo
+const LUZES = { classico: [[0.42, 0.62, 1.5], [0.62, 0.62, -1.34]], formula: [[0.36, 0.44, 1.98], [0.5, 1.35, -1.74]], fusca: [[0.52, 0.78, 1.74], [0.62, 0.72, -1.62]], foguete: [[0.4, 0.42, 1.42], [0.5, 0.3, -1.42]] }
+const FOGO = new T.MeshBasicMaterial({ color: new T.Color(4, 1.1, 0.12), transparent: true, opacity: 0.85 }), MIOLO = new T.MeshBasicMaterial({ color: new T.Color(6, 4.6, 2) })
 export function modeloKart(visual, corAuto) {
   const q = item('carro', visual).id, [mat, cor] = tinta(visual, corAuto), escuro = tom(cor, -0.45), claro = tom(cor, 0.35), grupo = new T.Group(), caro = new T.Group()
   const lata = [], resto = [], casco = (geo, p, g, e) => lata.push([geo, '#fff', p, g, e]), peca = (geo, c, p, g, e) => resto.push([geo, c, p, g, e])
@@ -102,16 +110,19 @@ export function modeloKart(visual, corAuto) {
     peca(caixa(1.6, 0.2, 0.28), escuro, [0, 0.36, 1.45]); peca(caixa(0.9, 0.42, 0.5), '#33303d', [0, 0.72, -1.02]); for (const s of [-1, 1]) peca(caixa(0.09, 0.45, 0.36), escuro, [s * 0.78, 0.86, -1.38])
     peca(caixa(0.8, 0.75, 0.16), '#26232c', [0, 0.95, -0.72], [-0.16, 0, 0])
   }
-  for (const [x, y, z] of canos) if (q !== 'foguete') peca(cano(0.13, 0.13, 0.4, 8), '#8d93a3', [x, y, z], [PI / 2, 0, 0])
+  for (const [x, y, z] of canos) if (q !== 'foguete') peca(cano(0.12, 0.12, 0.4, 14), '#4a4c56', [x, y, z], [PI / 2, 0, 0]), peca(cano(0.085, 0.085, 0.41, 12), '#0c0b0f', [x, y, z], [PI / 2, 0, 0])
   if (q !== 'foguete') peca(rosca(0.24, 0.045), '#1d1a24', [0, alto - 0.42, 0.42], [-0.6, 0, 0])
   caro.add(new T.Mesh(junta(lata), mat), new T.Mesh(junta(resto), FOSCO))
   const rosto = cabeca(visual, corAuto); rosto.scale.setScalar(0.56); rosto.position.set(0, alto + 0.1, atras); caro.add(rosto)
   const rodas = []
-  eixos.forEach(([x, y, z, e], k) => { for (const s of [-1, 1]) { const vira = new T.Group(), r = new T.Mesh(PNEU, FOSCO); vira.position.set(s * x, y * 0.98, z); r.scale.setScalar(e); vira.add(r); grupo.add(vira); rodas.push({ vira, r, frente: k === 0 }) } })
+  eixos.forEach(([x, y, z, e], k) => { for (const s of [-1, 1]) { const vira = new T.Group(), r = new T.Group(); r.add(new T.Mesh(PNEU, BORRACHA), new T.Mesh(ARO, METAL)); vira.position.set(s * x, y * 0.98, z); r.scale.setScalar(e); vira.add(r); grupo.add(vira); rodas.push({ vira, r, frente: k === 0 }) } })
   const chamas = canos.map(([x, y, z]) => { const f = new T.Group(), a = new T.Mesh(cone(0.2, 1, 7), FOGO), b = new T.Mesh(cone(0.11, 0.6, 6), MIOLO); a.rotation.x = b.rotation.x = -PI / 2; a.position.z = -0.5; b.position.z = -0.32; f.add(a, b); f.position.set(x, y, z - 0.1); f.visible = false; caro.add(f); return f })
-  const bolha = new T.Mesh(bola(1.8, 20, 14), new T.MeshLambertMaterial({ color: '#7fd6ff', transparent: true, opacity: 0.17, depthWrite: false, emissive: '#2fa8d8', emissiveIntensity: 0.4 })); bolha.position.y = 0.9; bolha.visible = false
+  const luz = LUZES[q] || LUZES.classico, farois = []
+  for (const s of [-1, 1]) { const [[a, b, c], [d, e, f]] = luz, lente = new T.Mesh(LENTE, FAROL), freio = new T.Mesh(FREIO, LANTERNA); lente.position.set(s * a, b, c); lente.scale.z = 0.5; freio.position.set(s * d, e, f); caro.add(lente, freio); farois.push([s * a, b, c]) }
+  const bolha = new T.Mesh(bola(1.8, 20, 14), new T.MeshStandardMaterial({ color: '#7fd6ff', roughness: 0.05, transparent: true, opacity: 0.2, depthWrite: false, emissive: '#2fa8d8', emissiveIntensity: 0.4 })); bolha.position.y = 0.9; bolha.visible = false
   grupo.add(caro, bolha)
-  return { grupo, caro, rosto, rodas, chamas, bolha, chama }
+  grupo.traverse((o) => { if (o.isMesh) o.castShadow = o !== bolha && !o.material.isMeshBasicMaterial; if (o.isMesh && o !== bolha) o.receiveShadow = true })
+  return { grupo, caro, rosto, rodas, chamas, bolha, chama, farois }
 }
 // põe o kart na posição do momento. s = { v, vira, desvio, turbo, roda, escudo, t, dt }
 export function mexeKart(m, s) {
@@ -124,8 +135,14 @@ export function mexeKart(m, s) {
 }
 
 // ------------------------------------------------------------ coisas da pista
-const interroga = (cor, fundo, vira) => new T.MeshLambertMaterial({ transparent: true, opacity: 0.93, map: desenho(96, 96, (g) => { g.fillStyle = fundo; g.fillRect(0, 0, 96, 96); g.strokeStyle = cor; g.lineWidth = 8; g.strokeRect(6, 6, 84, 84); g.translate(48, 50); if (vira) g.rotate(PI); g.fillStyle = cor; g.font = '700 70px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 2) }), emissive: '#fff', emissiveIntensity: 0.12 })
+const interroga = (cor, fundo, vira) => new T.MeshStandardMaterial({ roughness: 0.18, map: desenho(96, 96, (g) => { g.fillStyle = fundo; g.fillRect(0, 0, 96, 96); g.strokeStyle = cor; g.lineWidth = 8; g.strokeRect(6, 6, 84, 84); g.translate(48, 50); if (vira) g.rotate(PI); g.fillStyle = cor; g.font = '700 70px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 2) }), emissive: cor === '#fff8e0' && !vira ? '#7a4a00' : '#6a1400', emissiveIntensity: 0.35 })
 export const setas = (fundo, cor) => desenho(128, 128, (g) => { g.fillStyle = fundo; g.fillRect(0, 0, 128, 128); g.strokeStyle = cor; g.lineWidth = 17; g.lineJoin = 'miter'; for (const y of [-22, 42, 106]) { g.beginPath(); g.moveTo(14, y + 46); g.lineTo(64, y); g.lineTo(114, y + 46); g.stroke() } })
+// rampa de tábuas pintadas, já bem gastas de tanto pneu
+const rampada = () => desenho(256, 256, (g) => {
+  const r = sorteio(81); for (let k = 0; k < 8; k++) { g.fillStyle = `rgb(${[150, 112, 76].map((v) => v * (0.8 + r() * 0.35)).join(' ')})`; g.fillRect(0, k * 32, 256, 32); for (let q = 0; q < 14; q++) { g.fillStyle = 'rgb(50 30 16 / 0.16)'; g.fillRect(r() * 200, k * 32 + r() * 30, 40 + r() * 90, 1.5) } g.fillStyle = 'rgb(20 12 8 / 0.75)'; g.fillRect(0, k * 32, 256, 2) }
+  g.strokeStyle = '#e2572a'; g.lineWidth = 30; g.globalAlpha = 0.9; for (const y of [30, 120, 210]) { g.beginPath(); g.moveTo(24, y + 62); g.lineTo(128, y - 14); g.lineTo(232, y + 62); g.stroke() }
+  g.globalAlpha = 1; for (const x of [78, 178]) for (let q = 0; q < 60; q++) { g.fillStyle = `rgb(24 20 20 / ${0.04 + r() * 0.1})`; g.fillRect(x - 22 + r() * 30, r() * 256, 5 + r() * 14, 30 + r() * 60) }
+})
 let formas
 function pecas() {
   if (formas) return formas
@@ -136,35 +153,63 @@ function pecas() {
   const mancha = (r) => { const s = new T.Shape(); for (let k = 0; k <= 26; k++) { const an = (k / 26) * 6.283, q = r * (0.85 + 0.13 * Math.sin(an * 4) + 0.07 * Math.sin(an * 7)); k ? s.lineTo(Math.cos(an) * q, Math.sin(an) * q) : s.moveTo(Math.cos(an) * q, Math.sin(an) * q) } return deita(new T.ShapeGeometry(s)) }
   const plano = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }
   return (formas = {
-    caixa: [caixa(1.5, 1.5, 1.5), interroga('#fff8e0', '#e8a21c')], ruim: [caixa(1.5, 1.5, 1.5), interroga('#fff8e0', '#d3543a', true)],
-    turbo: [deita(new T.PlaneGeometry(3.4, 4.2)), new T.MeshBasicMaterial({ map: seta, side: T.DoubleSide, ...plano })], rampa: [rampa, new T.MeshLambertMaterial({ map: setas('#3b56a8', '#ffd166'), side: T.DoubleSide })],
-    cone: [junta([[caixa(0.95, 0.12, 0.95), '#26232c', [0, 0.06, 0]], [cone(0.4, 1.2, 10), '#ff7a2c', [0, 0.7, 0]], [cano(0.2, 0.28, 0.26, 10), '#fff', [0, 0.66, 0]]]), FOSCO],
-    oleo: [mancha(1.9), new T.MeshPhongMaterial({ color: '#17121f', shininess: 120, specular: '#8a7fd0', ...plano })], gelo: [mancha(2.8), new T.MeshPhongMaterial({ color: '#a9e2ff', shininess: 140, specular: '#fff', transparent: true, opacity: 0.85, ...plano })],
+    caixa: [new RoundedBoxGeometry(1.5, 1.5, 1.5, 3, 0.14), interroga('#fff8e0', '#e8a21c')], ruim: [new RoundedBoxGeometry(1.5, 1.5, 1.5, 3, 0.14), interroga('#fff8e0', '#d3543a', true)],
+    turbo: [deita(new T.PlaneGeometry(3.4, 4.2)), new T.MeshBasicMaterial({ map: seta, color: new T.Color(1.7, 1.5, 1.4), side: T.DoubleSide, ...plano })], rampa: [rampa, new T.MeshStandardMaterial({ map: rampada(), roughness: 0.6, side: T.DoubleSide })],
+    cone: [junta([[caixa(0.95, 0.12, 0.95), '#26232c', [0, 0.06, 0]], [cone(0.4, 1.2, 18), '#ff7a2c', [0, 0.7, 0]], [cano(0.2, 0.28, 0.26, 18), '#fff', [0, 0.66, 0]]]), FOSCO],
+    oleo: [mancha(1.9), new T.MeshStandardMaterial({ color: '#0d0b12', roughness: 0.06, metalness: 0.4, ...plano })], gelo: [mancha(2.8), new T.MeshStandardMaterial({ color: '#8fc4e6', roughness: 0.04, transparent: true, opacity: 0.82, envMapIntensity: 1.4, ...plano })],
   })
 }
 const BICHOS = [
   () => [[bola(0.8, 12, 8), '#e8543f', [0, 0.75, 0], [0, 0, 0], [1.25, 0.7, 0.9]], ...[-1, 1].flatMap((s) => [[bola(0.16, 8, 6), '#fff', [s * 0.3, 1.5, 0.3]], [bola(0.09, 7, 5), '#1d1a24', [s * 0.3, 1.52, 0.43]], [cano(0.05, 0.05, 0.4, 5), '#c9402f', [s * 0.3, 1.25, 0.25]], [bola(0.38, 8, 6), '#e8543f', [s * 1.25, 1.35, 0.4], [0, 0, s * 0.5], [0.8, 1.1, 0.6]], [cano(0.09, 0.09, 0.8, 5), '#c9402f', [s * 1.05, 0.95, 0.2], [0, 0, -s * 0.5]], ...[-0.4, 0, 0.4].map((z) => [cano(0.07, 0.05, 0.9, 5), '#c9402f', [s * 1.1, 0.4, z], [0, 0, s * 0.8]])])],
-  () => [[new T.IcosahedronGeometry(1.15, 1), '#f4f9ff', [0, 1.1, 0]], [new T.IcosahedronGeometry(0.3, 0), '#a9c3e2', [0.8, 1.5, 0.4]], [new T.IcosahedronGeometry(0.26, 0), '#a9c3e2', [-0.6, 0.5, 0.8]]],
+  () => [[new T.IcosahedronGeometry(1.15, 3), '#f4f9ff', [0, 1.1, 0]], [new T.IcosahedronGeometry(0.3, 0), '#a9c3e2', [0.8, 1.5, 0.4]], [new T.IcosahedronGeometry(0.26, 0), '#a9c3e2', [-0.6, 0.5, 0.8]]],
   () => [[caixa(2.9, 0.62, 1.3), '#ffc52e', [0, 0.68, 0]], [caixa(1.6, 0.58, 1.12), '#26355c', [-0.1, 1.22, 0]], [caixa(1.5, 0.1, 1.14), '#ffc52e', [-0.1, 1.54, 0]], [caixa(0.55, 0.22, 0.3), '#fff3c4', [-0.1, 1.7, 0]], ...[-1, 1].flatMap((s) => [[caixa(2.92, 0.14, 0.02), '#1d1a24', [0, 0.72, s * 0.66]], ...[-0.9, 0.9].map((x) => [cano(0.34, 0.34, 0.24, 10), '#17151d', [x, 0.36, s * 0.6], [PI / 2, 0, 0]])]), [caixa(0.06, 0.2, 1), '#fffbe0', [1.46, 0.75, 0]]],
 ]
 export function modeloCoisa(que, fase) {
-  if (que === 'bicho') return new T.Mesh(junta(BICHOS[fase % 3]()), FOSCO)
-  const [geo, mat] = pecas()[que]; return new T.Mesh(geo, mat)
+  const [geo, mat] = que === 'bicho' ? [junta(BICHOS[fase % 3]()), FOSCO] : pecas()[que], m = new T.Mesh(geo, mat)
+  m.castShadow = !['turbo', 'oleo', 'gelo'].includes(que); m.receiveShadow = true; return m
 }
 
-// ------------------------------------------------------------ enfeites da beira da pista: [forma, altura de referência]
+// ------------------------------------------------------------ enfeites da beira da pista: cada um é uma lista de [forma, material]
+let materiais
+const mats = () => (materiais ||= (() => {
+  // folha contra o sol fica acesa por dentro
+  const folha = (map, k) => { const m = new T.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.4, alphaToCoverage: true, side: T.DoubleSide, roughness: 0.85, envMapIntensity: 0.7 }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * pow(max(0.0, dot(-geometryViewDir, directionalLights[0].direction)), 3.0) * ${k};`) }; return m }
+  return { pinho: folha(texturaPinho(), '0.16'), palma: folha(texturaPalma(), '0.3'), pedra: fosco({ ...texturaPedra(), roughness: 1 }), tronco: fosco({ roughness: 0.95 }), liso: FOSCO, neve: fosco({ roughness: 0.8 }), metal: METAL }
+})())
+function pedra(semente, corA, corB) { // bola amassada com ruído; o lado de cima pega a segunda cor (neve ou areia)
+  const r = sorteio(semente), g = new T.IcosahedronGeometry(1.3, 4), p = g.attributes.position, f = Array.from({ length: 9 }, () => [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1, r() * 6.28]), v = new T.Vector3(), a = new T.Color(corA), b = new T.Color(corB), c = new T.Color(), cores = []
+  for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k); let e = 1; f.forEach(([x, y, z, o], n) => { const q = 1.6 + n * 0.75; e += Math.abs(Math.sin((v.x * x + v.y * y + v.z * z) * q + o)) * (0.42 / (1 + n * 0.55)) }); v.multiplyScalar(e * 0.72); p.setXYZ(k, v.x * 1.25, v.y * 0.86 + 0.35, v.z) }
+  g.computeVertexNormals(); const n = g.attributes.normal
+  for (let k = 0; k < p.count; k++) { c.copy(a).multiplyScalar(0.55 + 0.45 * Math.min(1, Math.max(0, p.getY(k) + 0.1))).lerp(b, Math.min(1, Math.max(0, (n.getY(k) - 0.45) * 3))); cores.push(c.r, c.g, c.b) }
+  g.setAttribute('color', new T.Float32BufferAttribute(cores, 3)); return g
+}
+function pinheiro(semente) { // andares de galhos em saias recortadas, mais escuros por dentro e embaixo
+  const r = sorteio(semente), l = [], alto = 7.6, n = 8
+  for (let k = 0; k < n; k++) { const f = k / (n - 1), raio = 2.25 * (1 - f) ** 0.85 + 0.42, h = 2.1 - f * 0.5; const g = new T.CylinderGeometry(0.03, raio, h, 11, 1, true); const p = g.attributes.position, uv = g.attributes.uv; for (let q = 0; q < p.count; q++) { if (p.getY(q) < 0) { const a = Math.atan2(p.getZ(q), p.getX(q)), e = 1 + 0.16 * Math.sin(a * 3 + k * 2) + 0.1 * Math.sin(a * 5 + k); p.setX(q, p.getX(q) * e); p.setZ(q, p.getZ(q) * e); p.setY(q, p.getY(q) - 0.18 * Math.sin(a * 4 + k)) } uv.setX(q, uv.getX(q) * (f < 0.6 ? 2 : 1) + k * 0.37) } g.computeVertexNormals(); l.push([g, new T.Color().setScalar(0.72 + f * 0.36), [(r() - 0.5) * 0.12, 1.15 + f * (alto - 2) + h / 2 - 0.35, (r() - 0.5) * 0.12], [0, r() * 6.28, 0]]) }
+  return junta(l)
+}
+function palmeira(semente) {
+  const r = sorteio(semente), cai = 1 + r() * 0.9, tronco = [], folhas = [], alto = 7
+  for (let k = 0; k < 9; k++) { const f = k / 8, x = f * f * cai; tronco.push([cano(0.17 + (1 - f) * 0.1, 0.2 + (1 - f) * 0.13, alto / 8.6, 9), k % 2 ? '#8b7358' : '#7a644b', [x, 0.35 + f * alto * 0.94, 0], [0, 0, -f * 0.26 * cai]]) }
+  for (let k = 0; k < 13; k++) { const a = (k / 13) * 6.283 + r() * 0.3, sobe = 0.75 - (k % 3) * 0.42 + r() * 0.2, comp = 3.1 + r() * 0.7, g = new T.PlaneGeometry(1.5, comp, 2, 7), p = g.attributes.position; for (let q = 0; q < p.count; q++) { const v = 0.5 + p.getY(q) / comp, l = p.getX(q); p.setXYZ(q, l * (1 - v * 0.1), v * comp * sobe - v * v * (1.5 + sobe * 1.4) - Math.abs(l) * 0.32, v * comp * (1 - v * 0.22)) } g.computeVertexNormals(); folhas.push([g, new T.Color().setScalar(0.85 + r() * 0.4), [cai, alto + 0.25, 0], [0, a, 0]]) }
+  for (let k = 0; k < 4; k++) tronco.push([bola(0.19, 9, 7), '#5e4a2a', [cai + Math.cos(k * 1.7) * 0.3, alto - 0.05, Math.sin(k * 1.7) * 0.3]])
+  return [[junta(tronco), 'tronco'], [junta(folhas), 'palma']]
+}
+const TRONCO = () => junta([[cano(0.13, 0.27, 3, 8), '#4a3526', [0, 1.4, 0]]])
+const monta = (l) => l.map(([g, m]) => [g, mats()[m]])
 export const ENFEITES = [
   [ // praia
-    () => junta([...[0, 1, 2, 3, 4].map((k) => [cano(0.26 - k * 0.025, 0.32 - k * 0.025, 1.7, 6), k % 2 ? '#a97444' : '#8f5f38', [k * k * 0.07, 0.8 + k * 1.55, 0], [0, 0, -k * 0.05]]), ...Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * 6.283; return [cone(0.55, 3.6, 4), k % 2 ? '#2f9458' : '#46b870', [1.12 + Math.cos(a) * 1.55, 7.25, Math.sin(a) * 1.55], [Math.sin(a) * 1.95, 0, -Math.cos(a) * 1.95], [1, 1, 0.35]] }), [bola(0.28, 6, 5), '#6b4023', [1, 6.95, 0.3]], [bola(0.28, 6, 5), '#6b4023', [1.3, 6.9, -0.2]]]),
-    () => junta([[cano(0.07, 0.07, 3.4, 5), '#f4f1ea', [0, 1.7, 0]], ...Array.from({ length: 8 }, (_, k) => [new T.ConeGeometry(2, 0.95, 2, 1, true, (k / 8) * 6.283, 6.283 / 8), k % 2 ? '#f4f1ea' : '#e2504c', [0, 3.2, 0]]), [caixa(0.9, 0.2, 2.2), '#4fb3d8', [1.6, 0.35, 0]]]),
-    () => junta([[new T.IcosahedronGeometry(1.3, 0), '#b9a78c', [0, 0.5, 0], [0.3, 0.5, 0], [1.3, 0.9, 1]], [new T.IcosahedronGeometry(0.8, 0), '#cbb99c', [1.4, 0.3, 0.5]]]),
+    () => monta(palmeira(3)),
+    () => monta([[junta([[cano(0.045, 0.045, 3.3, 8), '#e9e4d8', [0, 1.65, 0]], ...Array.from({ length: 8 }, (_, k) => [new T.ConeGeometry(1.9, 0.8, 3, 1, true, (k / 8) * 6.283, 6.283 / 8), k % 2 ? '#efe8da' : '#c4463f', [0, 3.05, 0]]), ...Array.from({ length: 8 }, (_, k) => [new T.ConeGeometry(1.88, 0.78, 3, 1, true, (k / 8) * 6.283, 6.283 / 8), '#8d5a4c', [0, 3.03, 0], [0, 0, 0], [-1, 1, 1]]), [caixa(0.85, 0.1, 1.9), '#3f8ea8', [1.6, 0.4, 0]], [caixa(0.85, 0.1, 0.8), '#3f8ea8', [1.6, 0.7, -1.2], [0.7, 0, 0]], ...[-0.8, 0.8].map((z) => [quina(0.7, 0.35, 0.05), '#d9d3c4', [1.6, 0.2, z]])]), 'liso']]),
+    () => monta([[pedra(5, '#8d7a63', '#d9bd8c'), 'pedra']]),
   ], [ // serra nevada
-    () => junta([[cano(0.28, 0.36, 1.6, 6), '#6b4a30', [0, 0.8, 0]], ...[[2.3, 2.1, 2.6], [1.75, 3.7, 2.3], [1.15, 5.2, 2]].flatMap(([r, y, h]) => [[cone(r, h, 7), '#2d6a5a', [0, y, 0]], [cone(r * 0.66, h * 0.6, 7), '#f6fbff', [0, y + h * 0.24, 0]]])]),
-    () => junta([[bola(1.15, 9, 7), '#f8fbff', [0, 0.9, 0]], [bola(0.82, 9, 7), '#fff', [0, 2.35, 0]], [bola(0.58, 9, 7), '#fff', [0, 3.4, 0]], [cano(0.66, 0.66, 0.24, 9), '#c23b50', [0, 2.95, 0]], [cano(0.72, 0.72, 0.1, 9), '#26232c', [0, 3.8, 0]], [cano(0.42, 0.42, 0.7, 9), '#26232c', [0, 4.15, 0]], [cone(0.12, 0.7, 5), '#f08a3c', [0, 3.4, 0.8], [PI / 2, 0, 0]], [bola(0.08, 5, 4), '#26232c', [0.2, 3.6, 0.53]], [bola(0.08, 5, 4), '#26232c', [-0.2, 3.6, 0.53]]]),
-    () => junta([[new T.IcosahedronGeometry(1.4, 0), '#8296ad', [0, 0.5, 0], [0.3, 0.5, 0], [1.3, 0.9, 1]], [new T.IcosahedronGeometry(1.1, 0), '#f6fbff', [0, 1.15, 0], [0.3, 0.5, 0], [1.3, 0.5, 1]]]),
+    () => monta([[TRONCO(), 'tronco'], [pinheiro(4), 'pinho']]),
+    () => monta([[junta([[bola(1.15, 20, 14), '#f4f8fd', [0, 0.9, 0]], [bola(0.82, 18, 13), '#f8fafd', [0, 2.35, 0]], [bola(0.58, 18, 12), '#fbfcfe', [0, 3.4, 0]], [rosca(0.56, 0.15), '#a92c3b', [0, 2.95, 0], [PI / 2, 0, 0]], [cano(0.72, 0.72, 0.07, 18), '#1d1b22', [0, 3.8, 0]], [cano(0.42, 0.42, 0.7, 18), '#1d1b22', [0, 4.15, 0]], [cone(0.1, 0.7, 9), '#e07a2c', [0, 3.4, 0.8], [PI / 2, 0, 0]], ...[0.2, -0.2].map((x) => [bola(0.07, 8, 6), '#17151a', [x, 3.6, 0.53]]), ...[2.1, 2.5].map((y) => [bola(0.07, 8, 6), '#17151a', [0, y, 0.8]])]), 'neve']]),
+    () => monta([[pedra(9, '#6c7078', '#f4f8fd'), 'pedra']]),
   ], [ // cidade à noite: o prédio é feito à parte, com janelas
-    () => junta([[cano(0.09, 0.13, 6, 6), '#8f8bc0', [0, 3, 0]], [caixa(0.12, 0.12, 1.8), '#8f8bc0', [0, 6, 0.8]], [caixa(0.4, 0.14, 0.8), '#fff3c4', [0, 5.9, 1.6]]]),
-    () => junta([[cano(0.35, 0.45, 1.1, 8), '#4d487e', [0, 0.55, 0]], [bola(1.15, 8, 6), '#2f9d78', [0, 1.9, 0]], [bola(0.75, 7, 5), '#45c294', [0.35, 2.7, 0.1]]]),
-    () => junta([[caixa(1.7, 2.8, 1.4), '#e2404c', [0, 1.4, 0]], [caixa(1.4, 1.7, 0.06), '#8ff0ff', [0, 1.65, 0.72]], [caixa(1.5, 0.35, 0.08), '#ffd166', [0, 2.62, 0.72]]]),
+    () => monta([[junta([[cano(0.07, 0.12, 6.2, 10), '#3a3d48', [0, 3.1, 0]], [cano(0.05, 0.05, 5.4, 8), '#3a3d48', [0, 6.1, 2.6], [PI / 2 - 0.08, 0, 0]], [caixa(0.36, 0.13, 0.9), '#2d303a', [0, 6.27, 5.4]]]), 'metal']]),
+    () => monta([[junta([[cano(0.55, 0.45, 0.8, 14), '#6a6772', [0, 0.4, 0]], ...[[0, 1.5, 0, 0.85], [0.45, 1.25, 0.2, 0.6], [-0.4, 1.3, -0.25, 0.62], [0.1, 1.2, -0.5, 0.55], [0, 1.25, 0.5, 0.55]].map(([x, y, z, q], k) => [new T.IcosahedronGeometry(q, 1), k % 2 ? '#1f4a3a' : '#28573f', [x, y, z]])]), 'liso']]),
+    () => monta([[junta([[caixa(1.5, 2.7, 1.2), '#26262f', [0, 1.35, 0]]]), 'metal']]),
   ],
 ]

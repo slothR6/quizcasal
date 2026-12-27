@@ -150,11 +150,11 @@ export class Kart extends AoVivo {
   desenha(t, dt, r, m) {
     const g = this.g, { W, H, e, rival: R, mundo: M } = this
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height); g.setTransform(this.z, 0, 0, this.z, 0, 0)
-    if (!M) {
+    if (!M?.pronto) {
       g.fillStyle = '#241f2b'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `600 16px ${LETRA}`
       g.fillText(this.erro3d ? 'Não deu pra abrir o 3D neste aparelho' : 'Montando a pista...', W / 2, H / 2); this.contagem(t); return
     }
-    const md = `${W}x${H}`; if (this.medida3d !== md) { this.medida3d = md; M.tamanho(W, H, Math.min(devicePixelRatio || 1, W * H > 7e5 ? 1.25 : 1.75)) }
+    const md = `${W}x${H}`; if (this.medida3d !== md) { this.medida3d = md; M.tamanho(W, H, Math.min(devicePixelRatio || 1, W * H > 7e5 ? 1.25 : 1.5)) }
     // posição entre um passo e outro da conta, pra não andar aos soquinhos
     const s = this.sobra || 0, fora = (k) => Math.abs(k.lado) > 7.2 && k.y < 0.2
     const eu = { x: e.x + Math.sin(e.ang) * e.v * s, z: e.z + Math.cos(e.ang) * e.v * s, ang: e.ang, y: e.y, v: e.v, vira: this.mira, desvio: e.desvio, nivel: e.nivel, turbo: e.turbo > 0, roda: e.roda > 0, escudo: e.escudo, fora: fora(e) }

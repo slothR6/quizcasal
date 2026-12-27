@@ -17,7 +17,7 @@ export function corrida(el, tipo) {
   return (atual = c)
 }
 // adianta o pedaço do 3D enquanto a pessoa lê as regras
-export const preparaKart = () => buscar3d().catch(() => {})
+export const preparaKart = () => buscar3d().then((m) => m.adianta()).catch(() => {})
 export const chegouCorrida = (m) => { if (atual?.cv.isConnected && m?.i === atual.i) atual.chegou(m) }
 addEventListener('keydown', (ev) => { if (atual?.cv.isConnected && !ev.target.closest?.('input, textarea, dialog') && atual.tecla(ev.code, true, ev.repeat)) ev.preventDefault() })
 addEventListener('keyup', (ev) => { if (atual?.cv.isConnected) atual.tecla(ev.code, false) })
