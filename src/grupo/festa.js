@@ -223,7 +223,7 @@ const quem = {
 const lados = (jog, a) => [0, 1].map((k) => jog.filter((j) => a[j]?.v === k))
 const dilema = {
   ...votou, dur: 20,
-  html: (c) => `<section class="tela"><p class="faixa"><b>O que você prefere?</b></p><div class="duelo">${c.f.op.map((t, k) => `<button type="button" class="opcao grande ${c.minha?.v === k ? 'on' : ''}" data-acao="voto" data-v="${k}">${esc(t)}</button>`).join('')}</div></section>`,
+  html: (c) => `<section class="tela"><p class="faixa"><b>O que você prefere?</b></p><div class="duelo">${c.f.op.map((t, k) => `<button type="button" class="opcao grande ${c.minha?.v === k ? 'on' : ''}" data-acao="voto" data-v="${k}">${esc(t)}</button>`).join('<span class="ou">ou</span>')}</div></section>`,
   chave: (c) => `|${c.minha?.v ?? ''}`,
   pontos(f, i, st) { const l = lados(st.jog, st.resp[i] || {}), m = l[0].length === l[1].length ? null : l[0].length > l[1].length ? 0 : 1; return Object.fromEntries(st.jog.map((j) => [j, m != null && l[m].includes(j) ? 1 : 0])) },
   revela(c) {
@@ -322,7 +322,7 @@ const ultima = {
   revela(c) {
     const foi = pego(c.f, c.st), r = c.resp[c.f.quem], v = c.de(c.f.acusa), n = contar(v.jog, v.resp)
     if (semImpostor(c.f, c.st)) return `<h1 class="pergunta">O impostor saiu da sala.</h1><p class="contexto">A palavra era ${esc(c.f.w)}.</p>`
-    return `<h1 class="pergunta"><em style="color:${cor(c.f.quem)}">${c.nome(c.f.quem)}</em> ${foi ? 'era o impostor.' : 'enganou todo mundo.'}</h1><p class="contexto">A palavra era <b>${esc(c.f.w)}</b>.${foi ? (r?.ok ? ' E o impostor acertou!' : r?.t ? ` O impostor chutou ${esc(r.t)}.` : '') : ''}</p>${urnas(v, n, (j) => j === c.f.quem)}${linhas(c, Object.entries(ultima.pontos(c.f, c.i, c.st)).map(([j, pts]) => ({ j: Number(j), pts })).sort((a, b) => b.pts - a.pts))}`
+    return `<h1 class="pergunta"><em style="color:${cor(c.f.quem)}">${c.nome(c.f.quem)}</em> ${foi ? 'era o impostor.' : 'enganou a turma.'}</h1><p class="contexto">A palavra era <b>${esc(c.f.w)}</b>.${foi ? (r?.ok ? ' E o impostor acertou!' : r?.t ? ` O impostor chutou ${esc(r.t)}.` : '') : ''}</p>${urnas(v, n, (j) => j === c.f.quem)}${linhas(c, Object.entries(ultima.pontos(c.f, c.i, c.st)).map(([j, pts]) => ({ j: Number(j), pts })).sort((a, b) => b.pts - a.pts))}`
   },
 }
 

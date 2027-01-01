@@ -46,7 +46,7 @@ function juntar(tipo, chave, n) {
   const l = [], usados = {}
   for (let t = 0; l.length < n && t < 12; t++) {
     const c = gerarConteudo(tipo, 'amigos')
-    for (const x of c[chave].flatMap((r) => (r[1] ? [r[1], r[2]] : [r]))) if (!l.some((y) => textoDoItem(y) === textoDoItem(x))) l.push(x)
+    for (const x of c[chave].flatMap((r) => (tipo === 'emoji' ? [r[1], r[2]] : [r]))) if (!l.some((y) => textoDoItem(y) === textoDoItem(x))) l.push(x)
     for (const b in c.usados) usados[b] = [...new Set([...(usados[b] || []), ...c.usados[b]])]
   }
   return { l: l.slice(0, n), usados }

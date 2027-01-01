@@ -118,7 +118,7 @@ function regrasZerou(c) {
 const zerado = (c) => guarda(c, () => regrasZerou(c))
 const VEZ_Z = 25
 const zerou = {
-  dur: 900, cheio: 'cena', semTique: false, assiste: true, pausa: 2200,
+  dur: 900, cheio: 'cena', semFita: true, assiste: true, pausa: 2200,
   html: (c) => `<section class="tela mesa m-zerou g-zerou"><div class="folha"><div class="tampo zerou"><div class="z-rivais"></div><div class="z-cartas"></div><button class="z-monte" data-acao="z" data-z="compra" aria-label="Comprar carta"></button><p class="z-pena" hidden></p><div class="z-botoes"></div><div class="z-cores" hidden><p>Qual cor?</p>${NAIPES.map((n, k) => `<button data-acao="z" data-z="cor" data-cor="${k}" style="--c:${n.cor};--z:${n.tinta}">${simbolo(k)}<b>${n.nome}</b></button>`).join('')}</div><p class="grito-mar z-grito"></p></div></div>${aviso}</section>`,
   pinta(c, main) { const t = zerado(c); vigiaVez(c, t, VEZ_Z); pintaZerou(c, main.querySelector('.zerou'), t) },
   relogio: relogioDaVez(VEZ_Z, zerado),

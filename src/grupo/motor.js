@@ -428,7 +428,7 @@ export function criarGrupo({ app, chat, aoEntrar, aoSair, folha }) {
     if (chave === 'lobby') return `<header class="topo"><span class="logo">Valendo<span class="ponto">.</span></span>${botoes()}</header>`
     if (!c?.f) return '<header class="topo"><span class="logo">Valendo<span class="ponto">.</span></span></header>'
     const { f } = c, T = TIPOS[f.tipo], rel = f.dur && !T?.semRelogio && !['regras', 'contagem', 'final', 'revela'].includes(f.tipo) ? '<div class="relogio pergunta" style="--p:1"><i></i><b></b></div>' : ''
-    const fita = ['regras', 'contagem', 'final'].includes(f.tipo) ? '' : '<div class="g-fita" data-fita></div>'
+    const fita = T?.semFita || ['regras', 'contagem', 'final'].includes(f.tipo) ? '' : '<div class="g-fita" data-fita></div>'
     if (cheio) return `<header class="hud">${rel}${fita || '<span></span>'}${botoes()}</header>`
     return `<header class="topo"><p class="onde"><b>${JOGOS_GRUPO[c.st.inicio.jogo.tipo].nome}</b>${f.n ? `<span>${f.n}/${f.de}</span>` : ''}</p>${botoes()}</header>${rel}${fita}`
   }

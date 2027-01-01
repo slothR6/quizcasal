@@ -20,14 +20,16 @@
 .deitado .g-fita { padding: 2px; } .deitado .g-p .cara-g { width: 24px; height: 24px; } .deitado .g-p b { font-size: 15px; }
 .teclado .g-fita { padding: 2px; }
 .em-grupo .topo .onde { flex: 1; }
-.em-grupo.imerso .hud .relogio b { right: 50%; }
+.imerso:is(.em-grupo, :has(.cores)) .hud .relogio b { right: 12px; transform: none; }
+.hud .g-p { padding-right: 7px; gap: 3px; } .cel .hud .g-fita { gap: 3px; } .cel .hud .g-p .cara-g { width: 24px; height: 24px; } .cel .hud .g-p b { font-size: 15px; } .cel .hud .g-p.feito::after { left: 15px; width: 11px; height: 11px; }
+.puxador:disabled { color: #fff !important; } .puxador:disabled span { opacity: 0.6; }
 
 /* ---------- sala */
 .g-lobby { gap: 4px; }
 .g-codigo { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 14px; padding: 14px 16px; background: #1c5a45; color: #f5f9f3; }
 .g-codigo p { margin: 0; font-size: 14px; } .g-codigo b { grid-row: 2; font: 400 clamp(40px, 13vw, 60px)/1 var(--serif); letter-spacing: 0.06em; }
 .g-codigo .btn { grid-row: 1 / 3; grid-column: 2; background: #f5f9f3; border-color: #f5f9f3; color: #14382c; }
-.g-gente { list-style: none; margin: 16px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; }
+.g-gente { list-style: none; margin: 16px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 12px 6px; }
 .g-gente li { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; animation: salta-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
 @keyframes salta-in { from { transform: scale(0.4); opacity: 0; } }
 .g-gente .cara-g { width: 58px; height: 58px; }
@@ -96,9 +98,11 @@
 .imerso .puxa .g-times, .imerso .puxa .arena { width: min(100%, 980px); margin-inline: auto; }
 .em-grupo .puxador { width: min(100%, 980px); margin-inline: auto; }
 .m-dardos .aviso-vez.conta, .m-arco .aviso-vez.conta, .m-subida .aviso-vez.conta { animation: none; background: rgb(18 14 22 / 0.6); }
+.cel:not(.deitado) .m-dardos .aviso-vez.conta { left: 10px; transform: none; top: calc(var(--hud) + 2px); }
 .m-subida .aviso-vez b { font: 600 20px/1 var(--sans); }
 
 /* ---------- Zerou com a mesa cheia */
+.g-zerou .aviso-vez, .pc .g-zerou .aviso-vez { top: calc(var(--hud) + 104px); } .g-zerou .aviso-vez.dele { display: none; } .pc .g-zerou .aviso-vez { top: calc(var(--hud) + 130px); } .deitado .g-zerou .aviso-vez { top: 5px; }
 .g-zerou .zerou::before { top: var(--meio); }
 .g-zerou .zerou .z-grito, .g-zerou .z-cores { top: max(var(--meio), 150px); }
 .z-rivais { position: absolute; z-index: 30; top: 2px; left: 6px; right: 6px; display: flex; justify-content: space-evenly; gap: 2px; }
