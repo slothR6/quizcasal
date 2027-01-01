@@ -21,7 +21,7 @@ import { meuVisual, limpo } from '../visual.js'
 import { abrirLoja, provaDoJogo, pintarProvas } from '../loja.js'
 import { anotarUsados } from '../jogos.js'
 import { botoesDoTopo, podeEncher, cheia, encher, esvaziar } from '../hud.js'
-import { LUGARES, cor, esc, rosto, classificar, caraDe, plural } from './base.js'
+import { LUGARES, cor, esc, rosto, classificar, caraDe, plural, juntos } from './base.js'
 import { JOGOS_GRUPO, SECOES, TIPOS, VELOZ, gerarGrupo } from './catalogo.js'
 import { festejarGrupo } from './festejo.js'
 import './grupo.css'
@@ -536,7 +536,7 @@ export function criarGrupo({ app, chat, aoEntrar, aoSair, folha }) {
   function telaFinal(c) {
     const { st } = c, l = classificar(st.jog, st.pts), id = st.inicio.jogo.tipo, j = JOGOS_GRUPO[id], um = l.filter((x) => x.pos === 1)
     const podio = l.slice(0, 3), dono = anfitriao(st) === s.slot, un = j.unidade || ['ponto', 'pontos']
-    const titulo = um.length === l.length ? 'Empate geral' : um.length > 1 ? `${um.map((x) => c.nome(x.j)).join(' e ')} empataram` : `${c.nome(um[0].j)} venceu`
+    const titulo = um.length === l.length ? 'Empate geral' : um.length > 1 ? `${juntos(um.map((x) => c.nome(x.j)))} empataram` : `${c.nome(um[0].j)} venceu`
     return `<section class="tela g-final"><p class="sobretitulo">${j.nome}</p><h1>${titulo}</h1>
       <div class="g-podio">${[podio[1], podio[0], podio[2]].filter(Boolean).map((x) => `<div class="p${x.pos}" style="--j:${cor(x.j)}">${caraDe(c, x.j)}<b>${c.nome(x.j)}</b><span><i>${x.pos}º</i>${plural(x.pts, ...un)}</span></div>`).join('')}</div>
       ${l.length > 3 ? `<ol class="g-linhas" start="4">${l.slice(3).map((x) => `<li class="${x.j === s.slot ? 'sou' : ''}" style="--j:${cor(x.j)}"><em>${x.pos}º</em>${caraDe(c, x.j)}<b>${c.nome(x.j)}</b><span></span><i>${x.pts}</i></li>`).join('')}</ol>` : ''}

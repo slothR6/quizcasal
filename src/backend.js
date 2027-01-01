@@ -24,7 +24,7 @@ function decidirEntrada(sala, nome) {
   if (!sala) throw new Error('Não achei nenhuma sala com esse código.')
   if (mesmoNome(sala.jogador1, nome)) return 1
   if (!sala.jogador2 || mesmoNome(sala.jogador2, nome)) return 2
-  throw new Error('Essa sala já tem dois jogadores. Se você é um deles, use o mesmo apelido de antes.')
+  throw new Error('Essa sala é pra dois e já está cheia. Se você é um deles, use o mesmo apelido. Pra jogar com mais gente, criem uma sala em grupo.')
 }
 
 // Mensagens do chat ficam na mesma tabela, com passo abaixo deste número

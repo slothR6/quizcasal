@@ -49,3 +49,6 @@ export const esperando = (texto = 'Esperando o resto da turma') => `<p class="es
 export const guardado = (titulo, sub = '') => `<section class="tela g-guardado"><h1 class="pergunta">${titulo}</h1>${sub}${esperando()}</section>`
 export const campo = (nome, texto, botao, extra = '') => `<form data-envio="${nome}" autocomplete="off" class="chute pe"><input name="t" enterkeyhint="send" placeholder="${texto}" aria-label="${texto}" ${extra}><button class="btn">${botao}</button></form>`
 export function treme(el) { if (!el) return; el.classList.remove('treme'); void el.offsetWidth; el.classList.add('treme') }
+
+// "Ana, Beto e Carol"
+export const juntos = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`)

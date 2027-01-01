@@ -1,10 +1,12 @@
 # Valendo
 
-Jogos ao vivo pra duas pessoas, cada uma no seu celular ou computador. Quem cria a sala escolhe o modo **casal** ou **amigos**; cada modo tem 27 jogos e o próprio conteúdo.
+Jogos ao vivo pra duas pessoas ou pra turma toda, cada um no seu celular ou computador. Quem cria a sala escolhe **casal**, **dois amigos** (27 jogos cada, com o próprio conteúdo), **em grupo** (de 2 a 8 pessoas, 20 jogos) ou **contra o robô**.
 
-Fluxo: os dois votam na galeria (voto dos dois entra, sem voto sai), combinam os jogos que só um escolheu, tocam em "Começar" e jogam na ordem. No fim de cada jogo dá pra seguir pro próximo, jogar de novo, repetir a sequência ou escolher outros, sempre com o ok dos dois. A conversa continua entre um jogo e outro.
+Fluxo a dois: os dois votam na galeria (voto dos dois entra, sem voto sai), combinam os jogos que só um escolheu, tocam em "Começar" e jogam na ordem. No fim de cada jogo dá pra seguir pro próximo, jogar de novo, repetir a sequência ou escolher outros, sempre com o ok dos dois. A conversa continua entre um jogo e outro.
 
-Cores: azul é sempre você; o outro é vinho no modo casal (papel creme) e laranja no modo amigos (papel verde). A faixa no alto da tela diz de quem é a vez ou sobre quem é a pergunta.
+Em grupo: quem criou a sala manda o link, cada um entra com um apelido e pede o jogo que quer; quem comanda começa. Se essa pessoa cair, o comando passa pra outra e a partida continua. Quem chega no meio entra na hora ou assiste até a próxima partida.
+
+Cores (a dois): azul é sempre você; o outro é vinho no modo casal (papel creme) e laranja no modo amigos (papel verde). A faixa no alto da tela diz de quem é a vez ou sobre quem é a pergunta.
 
 ## Onde fica cada coisa
 - `src/conteudo.js`: todas as perguntas, palavras e cartas. `c|` no começo é só do modo casal, `a|` só do modo amigos, sem marca vale pros dois.
@@ -17,6 +19,7 @@ Cores: azul é sempre você; o outro é vinho no modo casal (papel creme) e lara
 - `src/hud.js`: o que fica por cima dos jogos de disputa (placar pequeno, botões do canto, aviso "Sua vez") e a tela cheia do navegador. `bordas()` diz às cenas quanto espaço deixar pro placar e pro entalhe do celular.
 - `src/loja.js`: a loja, separada por jogo. `abrirLoja(jogo)` abre direto na página de um jogo; é o que faz o "Trocar visual" da explicação. `src/visual.js` tem o catálogo (`LOJA`, cada item com `preco`), as escolhas da pessoa e as do outro, que chegam pela sala no passo -7. `src/boneco.js` desenha o personagem.
 - `src/robo.js`: modo contra o robô. A sala fica só no aparelho (código `ROBO-`, `solo` em `src/backend.js`) e o robô é o jogador 2. `JOGOS_ROBO` diz em quais jogos ele entra; `src/robo-pilotos.js` dirige na Subida e no Kart com as mesmas regras da tela.
+- `src/grupo/`: a sala em grupo, separada do jogo a dois. `motor.js` é a sala, a sincronia e o relógio (o mapa de como tudo é guardado nas mesmas duas tabelas está no começo do arquivo); `catalogo.js` lista os jogos e as fases; `rapidos.js`, `festa.js`, `mesa.js` e `cena.js` são os tipos de fase; `frases.js` tem o conteúdo próprio de grupo. Kart, Batalha naval, Velha e Quatro em linha continuam só a dois.
 - `src/festa.js`: comemoração do resultado final.
 - `src/entrada.js`: tela inicial e os dois modos. `src/presenca.js`: aviso de quem saiu, trocou de app ou ficou sem sinal.
 - `src/votacao.js`: votação, com os jogos separados por tipo (`TIPOS` em `src/jogos.js`). `src/chat.js`: conversa. `src/tela.js`: tamanho da tela, teclado do celular e o layout do computador (`.pc`, e `.largo` quando cabe em duas colunas).

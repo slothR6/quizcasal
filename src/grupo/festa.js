@@ -3,7 +3,7 @@ import { som } from '../som.js'
 import { mesma, normalizar, parecida } from '../jogos.js'
 import { pintar, CORES } from '../novos.js'
 import { soEmoji } from '../mais.js'
-import { porOrdem, cor, esc, linhas, caraDe, campo, treme, faixa, guardado, seg, plural, igualTexto, esperando } from './base.js'
+import { porOrdem, cor, esc, linhas, caraDe, campo, treme, faixa, guardado, seg, plural, igualTexto, esperando, juntos } from './base.js'
 
 const agoraMs = (c) => Math.max(0, Math.round(c.agora() - c.desde))
 const zero = (st) => Object.fromEntries(st.jog.map((j) => [j, 0]))
@@ -200,7 +200,7 @@ const sintonia = {
 
 // ---------- votar em alguém (Quem do grupo e Impostor)
 const contar = (jog, a) => { const n = {}; for (const j of jog) { const v = a[j]?.v; if (v != null) n[v] = (n[v] || 0) + 1 } return n }
-const opcoesGente = (c, fora) => `<ul class="g-votar">${c.jog.filter((j) => !fora?.includes(j) && !sumiu(c.st, j)).map((j) => `<li><button type="button" class="${c.minha?.v === j ? 'on' : ''}" data-acao="voto" data-v="${j}" style="--j:${cor(j)}" ${c.espectador ? 'disabled' : ''}>${caraDe(c, j)}<b>${c.nome(j)}</b></button></li>`).join('')}</ul>`
+const opcoesGente = (c, fora, sub = () => '') => `<ul class="g-votar">${c.jog.filter((j) => !fora?.includes(j) && !sumiu(c.st, j)).map((j) => `<li><button type="button" class="${c.minha?.v === j ? 'on' : ''}" data-acao="voto" data-v="${j}" style="--j:${cor(j)}" ${c.espectador ? 'disabled' : ''}>${caraDe(c, j)}<b>${c.nome(j)}${sub(j)}</b></button></li>`).join('')}</ul>`
 const urnas = (c, n, marca) => `<ul class="g-urnas">${[...c.jog].filter((j) => n[j]).sort((a, b) => n[b] - n[a]).map((j) => `<li class="${marca(j) ? 'topo' : ''}" style="--j:${cor(j)}">${caraDe(c, j)}<b>${c.nome(j)}</b><span>${c.jog.filter((x) => c.resp[x]?.v === j).map((x) => caraDe(c, x)).join('')}</span></li>`).join('')}</ul>`
 const votou = { // dá pra trocar o voto até todo mundo votar
   toque(c, el) { if (el.dataset.acao !== 'voto') return; const v = Number(el.dataset.v); if (c.minha?.v === v) return; som('marca'); c.gravar({ v }) },
@@ -215,7 +215,7 @@ const quem = {
   pontos(f, i, st) { const a = st.resp[i] || {}, t = quem.tops(st.jog, a), n = contar(st.jog, a), vale = t.length && n[t[0]] > 1; return Object.fromEntries(st.jog.map((j) => [j, vale && t.includes(a[j]?.v) ? 1 : 0])) },
   revela(c) {
     const t = quem.tops(c.jog, c.resp), n = contar(c.jog, c.resp)
-    return `<p class="contexto">Quem do grupo ${esc(c.f.t)}</p><h1 class="pergunta">${!t.length ? 'Ninguém votou.' : n[t[0]] < 2 ? 'Cada um foi pra um lado.' : t.length > 1 ? `Deu empate: ${t.map(c.nome).join(' e ')}.` : `<em style="color:${cor(t[0])}">${c.nome(t[0])}</em>, sem dúvida.`}</h1>${urnas(c, n, (j) => t.includes(j) && n[j] > 1)}`
+    return `<p class="contexto">Quem do grupo ${esc(c.f.t)}</p><h1 class="pergunta">${!t.length ? 'Ninguém votou.' : n[t[0]] < 2 ? 'Cada um foi pra um lado.' : t.length > 1 ? `Deu empate: ${juntos(t.map(c.nome))}.` : `<em style="color:${cor(t[0])}">${c.nome(t[0])}</em>, sem dúvida.`}</h1>${urnas(c, n, (j) => t.includes(j) && n[j] > 1)}`
   },
 }
 
@@ -297,7 +297,7 @@ const dica = {
 }
 const acusa = {
   ...votou, dur: 50,
-  html: (c) => `<section class="tela">${faixa('Quem é o impostor?', c.eu === c.f.quem ? 'Disfarce e vote em alguém.' : '')}${listaDicas(c, c.f.dicas)}${opcoesGente(c, [c.eu])}</section>`,
+  html: (c) => `<section class="tela">${faixa('Quem é o impostor?', c.eu === c.f.quem ? 'Disfarce e vote em alguém.' : '')}${opcoesGente(c, [c.eu], (j) => `<small>${ditas(c, c.f.dicas).filter((x) => x.j === j).map((x) => esc(x.t) || '(nada a tempo)').join('<br>')}</small>`)}</section>`,
   pula: semImpostor,
 }
 // pego = o mais votado, sem empate

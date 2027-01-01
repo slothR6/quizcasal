@@ -17,7 +17,7 @@
 .hud .g-fita { flex: 1 1 auto; padding: 0; margin: 0; pointer-events: auto; }
 .em-cena .g-p { background: rgb(18 14 22 / 0.5); color: #fff; } .em-cena .g-p.vez { background: var(--j); } .em-cena .g-p.sou { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.8); }
 .pc .g-p { padding-right: 13px; gap: 7px; } .pc .g-p .cara-g { width: 36px; height: 36px; } .pc .g-p b { font-size: 21px; } .pc .g-p.feito::after { left: 27px; width: 15px; height: 15px; }
-.deitado .g-fita { padding: 2px; } .deitado .g-p .cara-g { width: 24px; height: 24px; } .deitado .g-p b { font-size: 15px; }
+.deitado .g-fita { padding: 2px; } .deitado .g-p .cara-g { width: 24px; height: 24px; } .deitado .g-p b { font-size: 15px; } .deitado .g-p.feito::after { left: 15px; width: 11px; height: 11px; }
 .teclado .g-fita { padding: 2px; }
 .em-grupo .topo .onde { flex: 1; }
 .imerso:is(.em-grupo, :has(.cores)) .hud .relogio b { right: 12px; transform: none; }
@@ -45,7 +45,7 @@
 .largo .g-sala { grid-row: 1 / 3; align-self: start; position: sticky; top: 0; } .largo .g-jogos h2:first-child { margin-top: 0; }
 .largo .g-lobby .pe { grid-column: 2; position: sticky; bottom: -20px; padding: 14px 0; display: flex; align-items: center; gap: 24px; background: var(--papel); } .largo .g-lobby .pe > * { flex: 1; margin: 0; }
 .largo .g-gente { grid-template-columns: repeat(3, 1fr); } .pc .g-gente b { font-size: 17px; } .pc .g-gente small { font-size: 14px; }
-.deitado .g-gente { grid-template-columns: repeat(8, 1fr); } .deitado .g-gente .cara-g { width: 44px; height: 44px; } .deitado .g-codigo b { font-size: 34px; }
+.deitado .g-lobby { display: grid; grid-template-columns: 250px 1fr; column-gap: 20px; align-content: start; } .deitado .g-lobby .pe { grid-column: 1 / -1; } .deitado .g-lobby h2:first-child { margin-top: 0; } .deitado .g-gente { grid-template-columns: repeat(4, 1fr); } .deitado .g-gente .cara-g { width: 44px; height: 44px; } .deitado .g-codigo b { font-size: 34px; }
 
 /* ---------- regras */
 .g-prontos { display: flex; justify-content: center; gap: 6px; margin-bottom: 10px; } .g-prontos span { opacity: 0.35; transition: opacity 0.2s, transform 0.2s; } .g-prontos .foi { opacity: 1; transform: translateY(-3px); } .g-prontos .cara-g { width: 36px; height: 36px; }
@@ -114,3 +114,9 @@
 .pc .z-rival { max-width: 150px; } .pc .z-rival .cara-g { width: 58px; height: 58px; } .pc .z-rival small { font-size: 15px; } .pc .z-rival b { left: calc(50% + 16px); font-size: 16px; }
 .deitado .z-rivais { right: 30%; left: 30%; } .deitado .z-rival { padding: 1px; } .deitado .z-rival .cara-g { width: 28px; height: 28px; } .deitado .z-rival small, .deitado .z-leque { display: none; }
 .em-grupo .cartas .achada { --peca-2: var(--peca); }
+.g-votar small { display: block; margin-top: 3px; font: 400 18px/1.2 var(--serif); overflow-wrap: anywhere; }
+.deitado .g-lobby .pe { display: flex; align-items: center; gap: 16px; padding: 7px 0; } .deitado .g-lobby .pe .situacao { flex: 1; margin: 0; } .deitado .g-lobby .pe .btn { width: auto; flex: 1; min-height: 42px; }
+.deitado .g-codigo { padding: 8px 14px; }
+.pc.em-grupo .revela .pe, .pc.em-grupo .tela.g-corrige .pe { background: var(--papel); position: sticky; bottom: -20px; padding: 12px 0; }
+.largo .revela:has(.g-obra) { max-width: 1100px; } .largo .g-obra { grid-template-columns: minmax(0, 46vh) minmax(340px, 1fr); } .largo .g-obra .quadro { width: 100%; }
+.cel .g-fita:has(:nth-child(6)) { gap: 2px; } .cel .g-fita:has(:nth-child(6)) .g-p { padding: 1px 6px 1px 1px; gap: 3px; } .cel .g-fita:has(:nth-child(6)) .cara-g { width: 22px; height: 22px; } .cel .g-fita:has(:nth-child(6)) b { font-size: 14px; } .cel .g-fita:has(:nth-child(6)) .feito::after { left: 14px; width: 11px; height: 11px; }
