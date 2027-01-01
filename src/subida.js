@@ -281,12 +281,22 @@ export class Subida extends AoVivo {
   personagem(x, y, c, j, v, t, alfa = 1) {
     const g = this.g, R = BOLA * this.u * 1.75, est = limita(Math.abs(v) / 60, 0, 0.12), cor = CORES[c]
     g.save(); g.globalAlpha = alfa
-    boneco(g, x, y + R * 0.05, R * 0.7, this.visuais?.[j], j === this.eu ? AZUL : corDele(), { v, t: t + j * 900 })
+    boneco(g, x, y + R * 0.05, R * 0.7, this.visuais?.[j], this.corDe(j), { v, t: t + j * 900 })
     g.translate(x, y); g.scale(1 - est, 1 + est)
     const b = g.createRadialGradient(0, 0, R * 0.55, 0, 0, R); b.addColorStop(0, `${cor}00`); b.addColorStop(0.7, `${cor}55`); b.addColorStop(1, `${cor}dd`); disco(g, 0, 0, R, b)
     g.strokeStyle = cor; g.lineWidth = Math.max(2, R * 0.15); g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke()
     g.strokeStyle = 'rgb(255 255 255 / 0.85)'; g.lineWidth = Math.max(1.4, R * 0.1); g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, R * 0.78, -2.6, -1.9); g.stroke()
     g.restore()
+  }
+  // o adversário, meio transparente, na mesma torre. Devolve onde ele está, pro painel do lado
+  desenhaRivais(t) {
+    const g = this.g, { W, H, u, e } = this, x = W / 2
+    const d = this.posDele(), dy = this.tela(d.y), cor = corDele()
+    if (this.nomes[1]) {
+      if (dy > -30 && dy < H + 30) { this.personagem(x, dy, d.c || 0, this.outro, d.v || 0, t, d.m ? 0.12 : 0.42); this.etiqueta(this.nomes[1], x + BOLA * u * 1.7 + 34, dy, cor, 0.7) }
+      else { const cima = dy < 0, yy = cima ? this.margem.topo + 26 : H - 26 - this.margem.base; this.etiqueta(`${this.nomes[1]} ${cima ? '+' : '-'}${Math.round(Math.abs(d.y - e.y))} m`, x, yy, cor, 0.85); g.fillStyle = cor; caminho(g, cima ? [x - 7, yy - 14, x + 7, yy - 14, x, yy - 22] : [x - 7, yy + 13, x + 7, yy + 13, x, yy + 21]); g.fill() }
+    }
+    return d
   }
   desenha(t, dt) {
     if (!this.fundo) this.pintaFundo()
@@ -299,12 +309,7 @@ export class Subida extends AoVivo {
     for (const o of this.mapa.obs) this.obstaculo(o, r, t)
     for (let n = e.est; n < this.mapa.estrelas.length; n++) this.estrela(n, t)
     for (const it of this.mapa.itens) if (!this.pegou.has(it)) this.item(it, t)
-    // o adversário, meio transparente, na mesma torre
-    const d = this.posDele(), dy = this.tela(d.y), cor = corDele()
-    if (this.nomes[1]) {
-      if (dy > -30 && dy < H + 30) { this.personagem(x, dy, d.c || 0, this.outro, d.v || 0, t, d.m ? 0.12 : 0.42); this.etiqueta(this.nomes[1], x + BOLA * u * 1.7 + 34, dy, cor, 0.7) }
-      else { const cima = dy < 0, yy = cima ? this.margem.topo + 26 : H - 26 - this.margem.base; this.etiqueta(`${this.nomes[1]} ${cima ? '+' : '-'}${Math.round(Math.abs(d.y - e.y))} m`, x, yy, cor, 0.85); g.fillStyle = cor; caminho(g, cima ? [x - 7, yy - 14, x + 7, yy - 14, x, yy - 22] : [x - 7, yy + 13, x + 7, yy + 13, x, yy + 21]); g.fill() }
-    }
+    const d = this.desenhaRivais(t)
     const by = this.tela(this.yLiso)
     if (this.morto <= 0) {
       this.pintaRastro(x, t, CORES[c])
@@ -333,13 +338,14 @@ export class Subida extends AoVivo {
     if (it.tipo === 'tinta') { g.beginPath(); g.moveTo(x, y - R * 0.62); g.quadraticCurveTo(x + R * 0.62, y + R * 0.1, x, y + R * 0.55); g.quadraticCurveTo(x - R * 0.62, y + R * 0.1, x, y - R * 0.62); g.fill() }
     else { g.beginPath(); g.moveTo(x, y - R * 0.55); g.lineTo(x + R * 0.5, y - R * 0.32); g.quadraticCurveTo(x + R * 0.45, y + R * 0.35, x, y + R * 0.6); g.quadraticCurveTo(x - R * 0.45, y + R * 0.35, x - R * 0.5, y - R * 0.32); g.fill() }
   }
+  bolinhas(x, em, d) { const g = this.g; disco(g, x, em(d.y), 7, corDele()); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke() }
   painel(d, c, t) {
     const g = this.g, { W, H } = this, x = W - 20, y0 = this.margem.topo + 18, h = H - y0 - 26 - this.margem.base, topo = this.mapa.topo
     pilula(g, x - 4, y0, 8, h, 4, 'rgb(20 18 40 / 0.4)')
     for (const p of this.mapa.pisos.slice(1)) { g.fillStyle = 'rgb(255 255 255 / 0.8)'; g.fillRect(x - 6, y0 + h * (1 - p / topo) - 1, 12, 2) }
     g.fillStyle = '#fff'; g.fillRect(x - 1, y0 - 13, 2, 13); g.fillStyle = '#ffd166'; caminho(g, [x + 1, y0 - 13, x + 11, y0 - 9, x + 1, y0 - 5]); g.fill()
     const em = (y) => y0 + h * (1 - limita(y / topo, 0, 1))
-    disco(g, x, em(d.y), 7, corDele()); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); disco(g, x, em(this.e.y), 8, AZUL); g.lineWidth = 2; g.stroke()
+    this.bolinhas(x, em, d); g.strokeStyle = '#fff'; disco(g, x, em(this.e.y), 8, this.corDe(this.eu)); g.lineWidth = 2; g.stroke()
     const r = this.relogio; if (r > -3.4 && r < 9 && this.f.fase === 0 && !this.acabou) {
       const pc = document.documentElement.classList.contains('pc'), s = r < 1.5 && !this.pulou ? (pc ? 'Clique ou aperte espaço' : 'Toque pra pular') : 'Passe só pela sua cor'
       g.textAlign = 'center'; g.font = '600 16px "Instrument Sans", sans-serif'; const w = g.measureText(s).width + 28; pilula(g, W / 2 - w / 2, H - 58 - this.margem.base, w, 34, 17, 'rgb(10 10 30 / 0.75)'); g.fillStyle = '#fff'; g.fillText(s, W / 2, H - 40 - this.margem.base)

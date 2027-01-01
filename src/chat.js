@@ -21,16 +21,20 @@ export function criarChat({ esc, aoMudarTamanho, aoContar }) {
   const $ = (s) => raiz.querySelector(s)
   const painel = $('.chat-painel'), lista = $('.chat-lista'), previa = $('.chat-previa'), campo = $('form input')
 
-  let sala = null, jogador = 1, nomes = () => '', canal = null
+  let sala = null, jogador = 1, grupo = false, cores = null, nomes = () => '', canal = null
   let msgs = [], vistas = new Set(), carregou = false, timerPrevia = 0
   const aberto = () => !painel.hidden
   const novas = () => msgs.filter((m) => m.jogador !== jogador && !vistas.has(m.passo)).length
 
+  // no grupo todas as linhas são do "jogador 1" e quem falou vai dentro da mensagem
+  const deQuem = (m) => (m.valor?.j == null ? m : { ...m, jogador: m.valor.j })
+  const noBanco = (m) => ({ passo: m.passo, jogador: m.valor.j == null ? m.jogador : 1, valor: m.valor })
+
   function mostrar(proFim) {
     const noFim = proFim || lista.scrollHeight - lista.scrollTop - lista.clientHeight < 80
     lista.innerHTML = msgs.length
-      ? msgs.map((m, k) => `<p class="${m.jogador === jogador ? 'minha' : ''} ${m.falhou ? 'falhou' : ''}">${m.jogador === jogador || msgs[k - 1]?.jogador === m.jogador ? '' : `<small>${esc(nomes(m.jogador))}</small>`}<span>${esc(m.valor.m)}</span>${m.falhou ? `<button type="button" data-de-novo="${m.passo}">Não foi. Tentar de novo</button>` : ''}</p>`).join('')
-      : '<p class="chat-vazio">Só vocês dois leem. A conversa continua quando trocam de jogo.</p>'
+      ? msgs.map((m, k) => `<p class="${m.jogador === jogador ? 'minha' : ''} ${m.falhou ? 'falhou' : ''}">${m.jogador === jogador || msgs[k - 1]?.jogador === m.jogador ? '' : `<small${cores ? ` style="color:${cores(m.jogador)};font-weight:600"` : ''}>${esc(nomes(m.jogador))}</small>`}<span>${esc(m.valor.m)}</span>${m.falhou ? `<button type="button" data-de-novo="${m.passo}">Não foi. Tentar de novo</button>` : ''}</p>`).join('')
+      : `<p class="chat-vazio">${grupo ? 'Só quem está na sala lê.' : 'Só vocês dois leem. A conversa continua quando trocam de jogo.'}</p>`
     if (noFim) lista.scrollTop = lista.scrollHeight
     if (aberto()) for (const m of msgs) vistas.add(m.passo)
     aoContar(novas())
@@ -47,6 +51,7 @@ export function criarChat({ esc, aoMudarTamanho, aoContar }) {
   }
 
   function chegou(m) {
+    m = m && deQuem(m)
     if (!m?.valor?.m || msgs.some((x) => x.passo === m.passo)) return
     msgs.push(m)
     mostrar()
@@ -57,7 +62,7 @@ export function criarChat({ esc, aoMudarTamanho, aoContar }) {
     const s = sala
     if (!s) return
     try {
-      const doBanco = await backend.mensagens(s)
+      const doBanco = (await backend.mensagens(s)).map(deQuem)
       if (s !== sala) return
       const ids = new Set(doBanco.map((m) => m.passo)), tinha = new Set(msgs.map((m) => m.passo))
       const inedita = doBanco.filter((m) => m.jogador !== jogador && !tinha.has(m.passo)).at(-1)
@@ -85,9 +90,9 @@ export function criarChat({ esc, aoMudarTamanho, aoContar }) {
   async function entregar(m) {
     const s = sala
     m.falhou = false
-    canal?.transmitir({ passo: m.passo, jogador: m.jogador, valor: m.valor })
+    canal?.transmitir(noBanco(m))
     for (let t = 0; t < 4; t++) {
-      try { return await backend.mandarMensagem(s, m) } catch { await new Promise((ok) => setTimeout(ok, 700 * (t + 1))) }
+      try { return await backend.mandarMensagem(s, noBanco(m)) } catch { await new Promise((ok) => setTimeout(ok, 700 * (t + 1))) }
     }
     m.falhou = true
     if (s === sala) mostrar()
@@ -96,7 +101,7 @@ export function criarChat({ esc, aoMudarTamanho, aoContar }) {
   function mandar(texto) {
     texto = texto.trim()
     if (!texto || !sala) return
-    const m = { passo: passoDeChat(), jogador, valor: { m: texto } }
+    const m = { passo: passoDeChat(), jogador, valor: grupo ? { m: texto, j: jogador } : { m: texto } }
     msgs.push(m)
     mostrar(true)
     entregar(m)
@@ -119,8 +124,10 @@ export function criarChat({ esc, aoMudarTamanho, aoContar }) {
   return {
     aberto, abrir, novas,
     proFim() { lista.scrollTop = lista.scrollHeight },
-    ligar(novaSala, j, fnNomes, modo) {
+    ligar(novaSala, j, fnNomes, modo, fnCores = null) {
       jogador = j
+      grupo = !!fnCores
+      cores = fnCores
       nomes = fnNomes
       if (sala === novaSala) return
       canal?.parar()
@@ -128,7 +135,7 @@ export function criarChat({ esc, aoMudarTamanho, aoContar }) {
       sala = novaSala
       msgs = []; vistas = new Set(); carregou = false
       $('.chat-rapidas').innerHTML = (RAPIDAS[modo] || RAPIDAS.casal).map((r) => `<button type="button">${r}</button>`).join('')
-      canal = backend.assinarChat(sala, { aoMudar: carregar, aoMensagem: chegou })
+      canal = backend.assinarChat(sala, { aoMudar: carregar, aoMensagem: chegou, grupo })
       carregar()
     },
     desligar() {

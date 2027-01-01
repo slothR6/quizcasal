@@ -262,8 +262,23 @@ const CONVES = {
 }
 const casco = (n) => { const L = n * 100; return `M10 36Q12 20 32 20H${L - 84}Q${L - 30} 22 ${L - 6} 50Q${L - 30} 78 ${L - 84} 80H32Q12 80 10 64Z` }
 export const desenhoNavio = (n, d) => { const L = n * 100; return `<svg viewBox="0 0 ${d ? L : 100} ${d ? 100 : L}"><g${d ? '' : ' transform="translate(100 0) rotate(90)"'}><path class="casco" d="${casco(n)}"/><path class="conves" d="M22 40Q24 30 38 30H${L - 86}Q${L - 48} 33 ${L - 28} 50Q${L - 48} 67 ${L - 86} 70H38Q24 70 22 60Z"/>${CONVES[n]}</g></svg>` }
-const TINTAS = [['vermelho', '#c0392b'], ['azul', '#2f6fb0'], ['verde', '#2f8f5b'], ['amarelo', '#d99a1c']]
+export const TINTAS = [['vermelho', '#c0392b'], ['azul', '#2f6fb0'], ['verde', '#2f8f5b'], ['amarelo', '#d99a1c']]
 const calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// ---------- mesas que o modo em grupo também usa
+export const montaPontinhos = () => {
+  const p = (n) => 30 + n * 100, L = 60 + LADO * 100
+  let quadrados = '', tracos = '', pontos = ''
+  for (let q = 0; q < LADO * LADO; q++) { const x = p(q % LADO), y = p(Math.floor(q / LADO)); quadrados += `<g data-q="${q}"><rect x="${x + 7}" y="${y + 7}" width="86" height="86"/><text x="${x + 50}" y="${y + 66}"></text></g>` }
+  for (let k = 0; k < DEITADOS * 2; k++) {
+    const h = k < DEITADOS, n = h ? k : k - DEITADOS, w = h ? LADO : LADO + 1, x = p(n % w), y = p(Math.floor(n / w))
+    const m = h ? `${x},${y} ${x + 50},${y - 46} ${x + 100},${y} ${x + 50},${y + 46}` : `${x},${y} ${x + 46},${y + 50} ${x},${y + 100} ${x - 46},${y + 50}`
+    tracos += `<g data-t="${k}"><line x1="${x}" y1="${y}" x2="${h ? x + 100 : x}" y2="${h ? y : y + 100}"/><polygon points="${m}" role="button" aria-label="Traço ${k + 1}" data-acao="lance" data-k="${k}"/></g>`
+  }
+  for (let y = 0; y <= LADO; y++) for (let x = 0; x <= LADO; x++) pontos += `<circle cx="${p(x)}" cy="${p(y)}" r="9"/>`
+  return `<div class="tampo pontinhos" style="--r:1"><svg viewBox="0 0 ${L} ${L}">${quadrados}${tracos}<g class="pontos">${pontos}</g></svg></div>`
+}
+export const montaPares = (f) => `<div class="tampo cartas" style="--r:.8">${f.cartas.map((s, k) => `<button data-mudo data-acao="lance" data-k="${k}" aria-label="Carta ${k + 1}"><span class="vira"><i class="costas"></i><i class="cara"><svg viewBox="0 0 64 64">${FIGURAS[s]}</svg></i></span></button>`).join('')}</div>`
 
 export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, rascunho, meu, umaVez }) {
   const O = () => esc(nome(outro()))
@@ -275,19 +290,8 @@ export function criarDisputa({ app, esc, nome, eu, outro, gravar, transmitir, ra
     ligue: () => `<div class="tampo quatro" style="--r:1.12"><div class="pecas"></div><div class="furos"></div><div class="colunas-mesa">${Array.from({ length: COL }, (_, x) => `<button data-mudo data-acao="lance" data-k="${x}" aria-label="Coluna ${x + 1}"></button>`).join('')}</div></div>`,
     zerou: montaZerou,
     velha: () => `<div class="tampo velha" style="--r:1"><svg class="grade" viewBox="0 0 300 300"><path d="M100 12v276M200 12v276M12 100h276M12 200h276"/><path class="risco" d=""/></svg>${Array.from({ length: 9 }, (_, k) => `<button data-mudo data-acao="lance" data-k="${k}" aria-label="Casa ${k + 1}"></button>`).join('')}</div>`,
-    pontinhos: () => {
-      const p = (n) => 30 + n * 100, L = 60 + LADO * 100
-      let quadrados = '', tracos = '', pontos = ''
-      for (let q = 0; q < LADO * LADO; q++) { const x = p(q % LADO), y = p(Math.floor(q / LADO)); quadrados += `<g data-q="${q}"><rect x="${x + 7}" y="${y + 7}" width="86" height="86"/><text x="${x + 50}" y="${y + 66}"></text></g>` }
-      for (let k = 0; k < DEITADOS * 2; k++) {
-        const h = k < DEITADOS, n = h ? k : k - DEITADOS, w = h ? LADO : LADO + 1, x = p(n % w), y = p(Math.floor(n / w))
-        const m = h ? `${x},${y} ${x + 50},${y - 46} ${x + 100},${y} ${x + 50},${y + 46}` : `${x},${y} ${x + 46},${y + 50} ${x},${y + 100} ${x - 46},${y + 50}`
-        tracos += `<g data-t="${k}"><line x1="${x}" y1="${y}" x2="${h ? x + 100 : x}" y2="${h ? y : y + 100}"/><polygon points="${m}" role="button" aria-label="Traço ${k + 1}" data-acao="lance" data-k="${k}"/></g>`
-      }
-      for (let y = 0; y <= LADO; y++) for (let x = 0; x <= LADO; x++) pontos += `<circle cx="${p(x)}" cy="${p(y)}" r="9"/>`
-      return `<div class="tampo pontinhos" style="--r:1"><svg viewBox="0 0 ${L} ${L}">${quadrados}${tracos}<g class="pontos">${pontos}</g></svg></div>`
-    },
-    pares: (f) => `<div class="tampo cartas" style="--r:.8">${f.cartas.map((s, k) => `<button data-mudo data-acao="lance" data-k="${k}" aria-label="Carta ${k + 1}"><span class="vira"><i class="costas"></i><i class="cara"><svg viewBox="0 0 64 64">${FIGURAS[s]}</svg></i></span></button>`).join('')}</div>`,
+    pontinhos: montaPontinhos,
+    pares: montaPares,
     batalha: () => `<div class="mares">${ladoMar(false)}${ladoMar(true)}</div>`,
   }
   const mar = (toca) => `<div class="navios"></div>${Array.from({ length: MAR * MAR }, (_, k) => (toca ? `<button data-mudo data-acao="lance" data-k="${k}" data-casa="${k}" aria-label="Casa ${k + 1}"></button>` : `<span data-casa="${k}"></span>`)).join('')}`
