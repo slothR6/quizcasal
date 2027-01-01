@@ -357,7 +357,7 @@ export function criarGrupo({ app, chat, aoEntrar, aoSair, folha }) {
     const c = contexto(st), { f } = c, T = TIPOS[f?.tipo]
     if (!f) return
     if (f.tipo === 'final') {
-      if (!linhas.has(P_PLACAR + st.p) && Date.now() - (acabouEm.final ||= Date.now()) > minhaFila(st) * 1500) trava(P_PLACAR + st.p, { ids: Object.fromEntries(classificar(st.jog, st.pts).map((x) => [st.membros[x.j]?.id, x.pos])), tipo: st.inicio.jogo.tipo })
+      if (!linhas.has(P_PLACAR + st.p) && Date.now() - (acabouEm.final ||= Date.now()) > minhaFila(st) * 1500) trava(P_PLACAR + st.p, { ids: Object.fromEntries(colocar(st).map((x) => [st.membros[x.j]?.id, x.pos])), tipo: st.inicio.jogo.tipo })
       if (verLobby) pintarLobby(st)
       return
     }
@@ -414,6 +414,7 @@ export function criarGrupo({ app, chat, aoEntrar, aoSair, folha }) {
     raiz.classList.add('em-grupo'); raiz.classList.toggle('imerso', !!cheio); raiz.classList.toggle('em-cena', cheio === 'cena')
     document.querySelector('meta[name=theme-color]').content = getComputedStyle(raiz).getPropertyValue('--papel').trim()
     if (!c || c.f?.tipo === 'final') esvaziar()
+    if (T?.semConversa && !c.espectador && chat.aberto()) chat.abrir(false) // a conversa de fora entregaria o jogo
     const rolagem = app.querySelector('main')?.scrollTop || 0
     app.innerHTML = cabecalho(c, cheio, chave) + `<main class="${mudou ? '' : 'parado'}">${fn()}</main>`
     const main = app.querySelector('main')
@@ -421,16 +422,16 @@ export function criarGrupo({ app, chat, aoEntrar, aoSair, folha }) {
     if (mudou) soar(c, antes, chave, st)
     if (c?.f) { T?.depois?.(c, main); pintar(c) } else if (st && chave === 'lobby') pintarLobby(st)
     pintarProvas(app)
-    if (c?.f && !(chat.aberto() && celular()) && !document.activeElement?.closest?.('#chat')) main.querySelector('form input:not([type=range]), textarea')?.focus({ preventScroll: true })
+    if (c?.f && !(chat.aberto() && celular()) && !document.activeElement?.closest?.('#chat')) main.querySelector('form:not([data-quieto]) input:not([type=range]), textarea')?.focus({ preventScroll: true })
     musica('amigos')
   }
   function cabecalho(c, cheio, chave) {
     if (chave === 'lobby') return `<header class="topo"><span class="logo">Valendo<span class="ponto">.</span></span>${botoes()}</header>`
     if (!c?.f) return '<header class="topo"><span class="logo">Valendo<span class="ponto">.</span></span></header>'
-    const { f } = c, T = TIPOS[f.tipo], rel = f.dur && !T?.semRelogio && !['regras', 'contagem', 'final', 'revela'].includes(f.tipo) ? '<div class="relogio pergunta" style="--p:1"><i></i><b></b></div>' : ''
+    const { f } = c, T = TIPOS[f.tipo], cantos = botoesDoTopo(chat.novas(), !!T?.semConversa && !c.espectador), rel = f.dur && !T?.semRelogio && !['regras', 'contagem', 'final', 'revela'].includes(f.tipo) ? '<div class="relogio pergunta" style="--p:1"><i></i><b></b></div>' : ''
     const fita = T?.semFita || ['regras', 'contagem', 'final'].includes(f.tipo) ? '' : '<div class="g-fita" data-fita></div>'
-    if (cheio) return `<header class="hud">${rel}${fita || '<span></span>'}${botoes()}</header>`
-    return `<header class="topo"><p class="onde"><b>${JOGOS_GRUPO[c.st.inicio.jogo.tipo].nome}</b>${f.n ? `<span>${f.n}/${f.de}</span>` : ''}</p>${botoes()}</header>${rel}${fita}`
+    if (cheio) return `<header class="hud">${rel}${fita || '<span></span>'}${cantos}</header>`
+    return `<header class="topo"><p class="onde"><b>${JOGOS_GRUPO[c.st.inicio.jogo.tipo].nome}</b>${f.n ? `<span>${f.n}/${f.de}</span>` : ''}</p>${cantos}</header>${rel}${fita}`
   }
   let tocado = ''
   function soar(c, antes, chave, st) {
@@ -440,7 +441,7 @@ export function criarGrupo({ app, chat, aoEntrar, aoSair, folha }) {
     if (tocado === k) return
     tocado = k
     if (c.f.tipo === 'final') {
-      const l = classificar(st.jog, st.pts), venceram = l.filter((x) => x.pos === 1).map((x) => x.j), ganhei = venceram.includes(s.slot)
+      const l = colocar(st), venceram = l.filter((x) => x.pos === 1).map((x) => x.j), ganhei = venceram.includes(s.slot)
       const todos = venceram.length === st.jog.length
       if (jaFinalizei !== st.inicio.id) { jaFinalizei = st.inicio.id; festejarGrupo(venceram.map((j) => cor(j)), st.membros[venceram[0]]?.visual) }
       return som(todos ? 'empate' : ganhei ? 'vitoria' : 'derrota')
@@ -476,6 +477,8 @@ export function criarGrupo({ app, chat, aoEntrar, aoSair, folha }) {
   }
 
   // ---------- sala
+  // quem ganhou: por pontos, ou o lado que venceu quando o jogo é de lados
+  const colocar = (st) => { const l = classificar(st.jog, st.pts), v = JOGOS_GRUPO[st.inicio.jogo.tipo].fim?.venceram(st); return v ? l.map((x) => ({ ...x, pos: v.includes(x.j) ? 1 : 2 })).sort((a, b) => a.pos - b.pos || b.pts - a.pts) : l }
   const vitorias = (st) => { const v = {}; for (const r of st.pos) for (const [id, p] of Object.entries(r.ids || {})) if (p === 1) v[id] = (v[id] || 0) + 1; return v }
   const votoDe = (st, j) => { const v = st.votos[j]; return v && v.p === st.p + 1 && JOGOS_GRUPO[v.jogo] ? v.jogo : null }
   function escolhido(st) { // o que quem comanda marcou; senão, o mais pedido
@@ -533,13 +536,14 @@ export function criarGrupo({ app, chat, aoEntrar, aoSair, folha }) {
   }
 
   // ---------- fim
+  const ladosHtml = (c, l) => `<ol class="g-linhas">${l.map((x) => `<li class="${x.j === s.slot ? 'sou' : ''}" style="--j:${cor(x.j)}">${caraDe(c, x.j)}<b>${c.nome(x.j)}</b><span>${x.pos === 1 ? 'venceu' : ''}</span><i class="${x.pts ? 'ganhou' : ''}">${x.pts}</i></li>`).join('')}</ol>`
   function telaFinal(c) {
-    const { st } = c, l = classificar(st.jog, st.pts), id = st.inicio.jogo.tipo, j = JOGOS_GRUPO[id], um = l.filter((x) => x.pos === 1)
+    const { st } = c, l = colocar(st), id = st.inicio.jogo.tipo, j = JOGOS_GRUPO[id], um = l.filter((x) => x.pos === 1)
     const podio = l.slice(0, 3), dono = anfitriao(st) === s.slot, un = j.unidade || ['ponto', 'pontos']
-    const titulo = um.length === l.length ? 'Empate geral' : um.length > 1 ? `${juntos(um.map((x) => c.nome(x.j)))} empataram` : `${c.nome(um[0].j)} venceu`
-    return `<section class="tela g-final"><p class="sobretitulo">${j.nome}</p><h1>${titulo}</h1>
-      <div class="g-podio">${[podio[1], podio[0], podio[2]].filter(Boolean).map((x) => `<div class="p${x.pos}" style="--j:${cor(x.j)}">${caraDe(c, x.j)}<b>${c.nome(x.j)}</b><span><i>${x.pos}º</i>${plural(x.pts, ...un)}</span></div>`).join('')}</div>
-      ${l.length > 3 ? `<ol class="g-linhas" start="4">${l.slice(3).map((x) => `<li class="${x.j === s.slot ? 'sou' : ''}" style="--j:${cor(x.j)}"><em>${x.pos}º</em>${caraDe(c, x.j)}<b>${c.nome(x.j)}</b><span></span><i>${x.pts}</i></li>`).join('')}</ol>` : ''}
+    const titulo = j.fim ? j.fim.titulo(c) : um.length === l.length ? 'Empate geral' : um.length > 1 ? `${juntos(um.map((x) => c.nome(x.j)))} empataram` : `${c.nome(um[0].j)} venceu`
+    return `<section class="tela g-final"><p class="sobretitulo">${j.nome}</p><h1>${titulo}</h1>${j.fim ? `<p class="contexto">${j.fim.sub(c)}</p>${ladosHtml(c, l)}` : ''}
+      <div class="g-podio" ${j.fim ? 'hidden' : ''}>${[podio[1], podio[0], podio[2]].filter(Boolean).map((x) => `<div class="p${x.pos}" style="--j:${cor(x.j)}">${caraDe(c, x.j)}<b>${c.nome(x.j)}</b><span><i>${x.pos}º</i>${plural(x.pts, ...un)}</span></div>`).join('')}</div>
+      ${l.length > 3 && !j.fim ? `<ol class="g-linhas" start="4">${l.slice(3).map((x) => `<li class="${x.j === s.slot ? 'sou' : ''}" style="--j:${cor(x.j)}"><em>${x.pos}º</em>${caraDe(c, x.j)}<b>${c.nome(x.j)}</b><span></span><i>${x.pts}</i></li>`).join('')}</ol>` : ''}
       <div class="pe"><div class="${dono ? 'par' : ''}"><button class="btn ${dono ? '' : 'largo'}" data-gg="lobby">${dono ? 'Escolher outro jogo' : 'Ver os jogos'}</button>${dono ? '<button class="btn fantasma" data-gg="denovo">Jogar de novo</button>' : ''}</div></div></section>`
   }
 
