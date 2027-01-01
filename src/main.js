@@ -15,6 +15,7 @@ import { abrirLoja, provaDoJogo, pintarProvas, pintarVitrine, lojaAberta, fechar
 import { MODOS, arteModo, telaEntrada } from './entrada.js'
 import { criarRobo, JOGOS_ROBO, mudarNivel } from './robo.js'
 import { criarPresenca } from './presenca.js'
+import { criarGrupo } from './grupo/motor.js'
 import { som, musica, controlesDeSom, ligarControles, estadoDoSom } from './som.js'
 
 // Tempo de cada parte, em segundos
@@ -64,8 +65,16 @@ const ehTermo = (tipo) => tipo in TERMO // termômetro do ciúme ou da treta
 // o Supabase manda microssegundos; alguns navegadores (Safari antigo) não leem isso
 const lerData = (t) => Date.parse(String(t).replace(/(\.\d{3})\d+/, '$1').replace(' ', 'T'))
 
+// já entrou: o convite sai do endereço, senão recarregar a página voltaria pra sala do link e não pra de agora
+function limparConvite() {
+  const u = new URL(location.href)
+  if (!u.searchParams.has('sala')) return
+  u.searchParams.delete('sala'); u.searchParams.delete('modo')
+  history.replaceState(history.state, '', u)
+}
 function salvarSessao(s) {
   sessao = s
+  if (s) limparConvite()
   if (s) store.setItem('quiz-casal:sessao', JSON.stringify(s))
   else store.removeItem('quiz-casal:sessao')
 }
@@ -495,7 +504,7 @@ function roboCombina(st) {
 
 // ------------------------------------------------------------ relógio do jogo
 function tique() {
-  if (!sessao || !dados?.sala) return
+  if (grupo?.ativo() || !sessao || !dados?.sala) return
   const st = estado()
   if (st.nova) return irParaNovaSala(st.nova)
   if (contraRobo() && roboCombina(st)) return
@@ -716,12 +725,12 @@ function cabecalho(f, st) {
 
 let passoInicio = new URLSearchParams(location.search).get('sala') ? 'entrar' : ''
 const lerUltima = () => { try { const u = JSON.parse(localStorage.getItem('quiz-casal:ultima')); return u && Date.now() - u.em < 12 * 3600e3 ? u : null } catch { return null } }
-const convite = () => { const p = new URLSearchParams(location.search), m = p.get('modo'); return { cod: p.get('sala') || '', modoConvite: MODOS[m] ? m : '' } }
+const convite = () => { const p = new URLSearchParams(location.search), m = p.get('modo'); return { cod: p.get('sala') || '', modoConvite: MODOS[m] || m === 'grupo' ? m : '' } }
 const telaInicio = () => telaEntrada(passoInicio, { esc, ...convite(), apelido: localStorage.getItem('quiz-casal:nome') || '', ultima: lerUltima(), modoLocal })
 
 // cada modo tem as próprias cores, da entrada até o fim
 function vestir() {
-  const m = sessao ? modo() : passoInicio === 'robo' ? 'amigos' : MODOS[passoInicio] ? passoInicio : (passoInicio && convite().modoConvite) || 'casal'
+  const m = sessao ? modo() : ['robo', 'grupo'].includes(passoInicio) ? 'amigos' : MODOS[passoInicio] ? passoInicio : (passoInicio && convite().modoConvite.replace('grupo', 'amigos')) || 'casal'
   if (sessao && !dados?.sala) return
   if (document.documentElement.dataset.modo === m) return
   document.documentElement.dataset.modo = m
@@ -1263,14 +1272,14 @@ function irNoInicio(passo) {
   desenhar(true)
   app.querySelector('main input:not([type=hidden])')?.focus()
 }
-function segurarVolta() { if (sessao && !history.state?.jogo) history.pushState({ jogo: 1 }, '', location.href) }
+function segurarVolta() { if ((sessao || grupo.ativo()) && !history.state?.jogo) history.pushState({ jogo: 1 }, '', location.href) }
 addEventListener('popstate', () => {
-  if (!sessao) { passoInicio = history.state?.ir || ''; return desenhar(true) }
+  if (!sessao && !grupo.ativo()) { passoInicio = history.state?.ir || ''; return desenhar(true) }
   history.pushState({ jogo: 1 }, '', location.href)
   if (lojaAberta()) fecharLoja()
   else if (folha.open) folha.close()
   else if (chat.aberto()) chat.abrir(false)
-  else abrirMenu()
+  else (grupo.ativo() ? grupo : { abrirMenu }).abrirMenu()
 })
 
 // ------------------------------------------------------------ desenho
@@ -1337,6 +1346,7 @@ let soou = -1
 
 let anotadas = new Set() // cartas do termômetro que já apareceram de verdade
 function desenhar(forcar = false) {
+  if (grupo?.ativo()) return // a sala em grupo cuida da própria tela
   const [chave, f, fn] = decidirTela()
   const st = dados?.sala ? estado() : null
   vestir()
@@ -1392,6 +1402,7 @@ const criarSala = (nomeLimpo, m) => backend.criarSala(nomeLimpo, m === 'robo' ? 
 
 app.addEventListener('submit', async (ev) => {
   ev.preventDefault()
+  if (grupo.ativo()) return
   const f = ev.target
   const d = Object.fromEntries(new FormData(f))
   const btn = f.querySelector('.btn')
@@ -1401,11 +1412,13 @@ app.addEventListener('submit', async (ev) => {
     if (f.dataset.form === 'criar') {
       const nomeLimpo = d.nome.trim()
       if (!nomeLimpo) return
+      if (d.modo === 'grupo') return await grupo.criar(nomeLimpo)
       await conectar({ ...(await criarSala(nomeLimpo, d.modo)), nome: nomeLimpo })
     } else if (f.dataset.form === 'entrar') {
       const codigo = d.codigo.trim().toUpperCase()
       const nomeLimpo = d.nome.trim()
       if (!codigo || !nomeLimpo) return
+      if ((await backend.olharSala(codigo))?.perguntas?.grupo) return await entrarNoGrupo(codigo, nomeLimpo)
       await conectar({ ...(await backend.entrarSala(codigo, nomeLimpo)), nome: nomeLimpo })
     } else if (['cinco', 'chute', 'chutepalavra', 'fatos', 'palavra', 'dica', 'emoji', 'lista'].includes(f.dataset.form)) {
       novos.submeter(f, d)
@@ -1434,11 +1447,19 @@ app.addEventListener('submit', async (ev) => {
   }
 })
 
+// o apelido já está na sala em outro aparelho: pode ser a mesma pessoa, que trocou de celular ou de navegador
+async function entrarNoGrupo(codigo, nomeLimpo, souEu) {
+  const { repetido } = await grupo.entrar(codigo, nomeLimpo, souEu)
+  const el = app.querySelector('.erro')
+  if (!repetido || !el) return
+  el.innerHTML = `Já tem alguém com o apelido ${esc(nomeLimpo)} nessa sala. Se não for você, escolha outro. <button type="button" class="link" data-acao="sou-eu" data-codigo="${esc(codigo)}" data-nome="${esc(nomeLimpo)}">Sou eu, quero voltar</button>`
+}
+
 // tocar em Chutar ou Mandar não pode fechar o teclado
 app.addEventListener('mousedown', (ev) => { if (ev.target.closest('.chute .btn')) ev.preventDefault() })
 
 app.addEventListener('click', async (ev) => {
-  const el = ev.target.closest('[data-acao], [data-escolha]')
+  const el = grupo.ativo() ? null : ev.target.closest('[data-acao], [data-escolha]')
   if (!el) return
   ev.preventDefault()
   const acao = el.dataset.acao
@@ -1464,10 +1485,11 @@ app.addEventListener('click', async (ev) => {
     const u = lerUltima()
     if (!u) return desenhar(true)
     el.disabled = true
-    try { await conectar({ ...(await backend.entrarSala(u.codigo, u.nome)), nome: u.nome }) }
+    try { u.modo === 'grupo' ? await entrarNoGrupo(u.codigo, u.nome, true) : await conectar({ ...(await backend.entrarSala(u.codigo, u.nome)), nome: u.nome }) }
     catch (e) { localStorage.removeItem('quiz-casal:ultima'); desenhar(true); mostrarErro(e.message) }
     return
   }
+  if (acao === 'sou-eu') { el.disabled = true; try { await entrarNoGrupo(el.dataset.codigo, el.dataset.nome, true) } catch (e) { mostrarErro(e.message) } return }
   if (acao === 'conversa') { esvaziar(); return chat.abrir(!chat.aberto()) }
   if (acao === 'menu') return abrirMenu()
   if (acao === 'escolher' || acao === 'fechar-voto' || acao === 'reabrir-voto') {
@@ -1518,6 +1540,7 @@ app.addEventListener('click', async (ev) => {
 })
 
 app.addEventListener('input', (ev) => {
+  if (grupo.ativo()) return
   const inp = ev.target
   novos.digitou(inp)
   const form = inp.closest('[data-form=stop]')
@@ -1531,7 +1554,7 @@ app.addEventListener('input', (ev) => {
 // mão rápida: pointerdown responde mais rápido que click
 app.addEventListener('pointerdown', (ev) => {
   const alvo = ev.target.closest('.alvo')
-  if (!alvo || alvo.dataset.feito) return
+  if (grupo.ativo() || !alvo || alvo.dataset.feito) return
   ev.preventDefault()
   alvo.dataset.feito = '1'
   const ja = alvo.classList.contains('ja')
@@ -1558,7 +1581,7 @@ app.addEventListener('keydown', (ev) => {
 // não deixa a tela do celular apagar no meio do jogo
 let trava = null
 async function telaAcesa() {
-  if (!sessao || document.visibilityState !== 'visible' || (trava && !trava.released)) return
+  if ((!sessao && !grupo.ativo()) || document.visibilityState !== 'visible' || (trava && !trava.released)) return
   try { trava = await navigator.wakeLock?.request('screen') } catch {}
 }
 document.addEventListener('visibilitychange', () => { telaAcesa(); if (document.visibilityState === 'visible') recarregar() })
@@ -1574,6 +1597,9 @@ const novos = criarNovos({ app, esc, nome, eu, outro, gravar, faixa, comNome, tr
 novos.ligarCanvas()
 
 // ------------------------------------------------------------ início
-if (sessao) conectar(sessao)
-else desenhar(true)
+const grupo = criarGrupo({ app, chat, folha, aoEntrar: limparConvite, aoSair() { passoInicio = ''; history.replaceState(null, '', location.pathname); chaveTela = ''; desenhar(true) } })
+// abriu um convite de outra sala: o convite vale mais do que a sala em que este aparelho estava
+const chamado = convite().cod.toUpperCase()
+if (chamado && sessao && sessao.codigo !== chamado) salvarSessao(null)
+if (!grupo.retomar(chamado)) sessao ? conectar(sessao) : desenhar(true)
 if (modoLocal) window.__som = estadoDoSom // só pros testes

@@ -6,7 +6,7 @@ import { TEMPO_MAIS, REGRAS_MAIS, fasesMais, pontosMais, completoMais, acabouMai
 
 export const TEMPO_NOVOS = { cinco: 80, chuta: 80, confere: 30, aovivo: 75, fatos: 100, achafalso: 35, palavra: 25, ...TEMPO_MAIS }
 export const TIPOS_NOVOS = Object.keys(TEMPO_NOVOS)
-const CORES = ['#1f1a17', '#7b2330', '#2f5d8a', '#c98a1b']
+export const CORES = ['#1f1a17', '#7b2330', '#2f5d8a', '#c98a1b']
 const MAX_PONTOS = 4000
 
 const ehMais = (f) => f.tipo in TEMPO_MAIS
@@ -82,7 +82,7 @@ export function completoNovo(f, a) {
 export const acabouNovo = (f, a) => (ehMais(f) ? acabouMais(f, a) : f.tipo === 'aovivo' ? !!a[contra(f.artista)]?.fim : completoNovo(f, a[1]) && completoNovo(f, a[2]))
 
 // ------------------------------------------------------------ desenho no canvas
-function pintar(cv, tracos) {
+export function pintar(cv, tracos) {
   const lado = cv.width
   const g = cv.getContext('2d')
   g.clearRect(0, 0, lado, lado)

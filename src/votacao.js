@@ -7,6 +7,8 @@ import { vitrine } from './loja.js'
 import { JOGOS, TIPOS } from './jogos.js'
 
 const DESENHOS = {
+  quem: '<circle cx="16" cy="24" r="7"/><path d="M4 50c0-16 24-16 24 0"/><circle cx="48" cy="24" r="7"/><path d="M36 50c0-16 24-16 24 0"/><path class="cor" d="M26 12c0-9 12-9 12-1 0 6-6 6-6 12"/><circle class="cor cheio" cx="32" cy="32" r="2.500"/>',
+  impostor: '<path d="M10 28h44L46 10H18z"/><path d="M4 28h56"/><path class="cor cheio" d="M12 36h17v6a8 8 0 0 1-17 0zM35 36h17v6a8 8 0 0 1-17 0z"/><path d="M29 38h6M22 56h20"/>',
   cinco: '<path d="M10 12h4M10 22h4M10 32h4M10 42h4M10 52h4M22 12h32M22 22h20M22 32h28M22 42h16"/><path class="cor" d="M22 52h24"/>',
   desenho: '<path d="M44 8l12 12-30 30-15 3 3-15z"/><path d="M38 14l12 12"/><path class="cor" d="M10 58c8-6 12 4 20-1s12 3 24-1"/>',
   mentira: '<rect x="6" y="18" width="20" height="30"/><rect x="38" y="18" width="20" height="30"/><rect class="cor cheio" x="22" y="10" width="20" height="30"/>',

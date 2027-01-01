@@ -24,7 +24,7 @@ function decidirEntrada(sala, nome) {
   if (!sala) throw new Error('Não achei nenhuma sala com esse código.')
   if (mesmoNome(sala.jogador1, nome)) return 1
   if (!sala.jogador2 || mesmoNome(sala.jogador2, nome)) return 2
-  throw new Error('Essa sala já tem dois jogadores. Se você é um deles, use o mesmo apelido de antes.')
+  throw new Error('Essa sala é pra dois e já está cheia. Se você é um deles, use o mesmo apelido. Pra jogar com mais gente, criem uma sala em grupo.')
 }
 
 // Mensagens do chat ficam na mesma tabela, com passo abaixo deste número
@@ -109,6 +109,31 @@ function backendSupabase() {
       }
     },
 
+    // ---------- sala em grupo: as linhas usam faixas de `passo` (ver grupo/motor.js), então dá pra pedir só o que importa
+    async olharSala(codigo) {
+      const { data, error } = await sb.from('quiz_salas').select('*').eq('codigo', codigo).maybeSingle()
+      if (error) throw new Error(error.message)
+      return data
+    },
+    async faixas(codigo, lista) {
+      const { data, error } = await sb.from('quiz_respostas').select('passo, valor, criada_em').eq('sala', codigo)
+        .or(lista.map(([a, b]) => `and(passo.gte.${a},passo.lt.${b})`).join(',')).order('passo').limit(1000)
+      if (error) throw new Error(error.message)
+      return data || []
+    },
+    // só transmissão direta e conferência de tempos em tempos: com muita gente, o aviso do banco dobraria as mensagens
+    assinarGrupo(codigo, eventos) {
+      let vivo = false, desde = 0
+      const canal = sb.channel('grupo-' + codigo, { config: { broadcast: { self: false } } })
+      for (const ev of ['linha', 'vivo', 'traco', 'corrida']) canal.on('broadcast', { event: ev }, ({ payload }) => eventos[ev]?.(payload))
+      canal.subscribe((s) => { const era = vivo; vivo = s === 'SUBSCRIBED'; desde = vivo ? desde || Date.now() : 0; if (vivo && !era) eventos.ligou?.() })
+      return {
+        parar() { sb.removeChannel(canal) },
+        desde: () => desde,
+        transmitir(evento, dados) { if (vivo) canal.send({ type: 'broadcast', event: evento, payload: dados }) },
+      }
+    },
+
     async mensagens(codigo) {
       const { data, error } = await sb.from('quiz_respostas').select('passo, jogador, valor, criada_em')
         .eq('sala', codigo).lte('passo', P_CHAT).order('criada_em', { ascending: false }).limit(200)
@@ -119,13 +144,14 @@ function backendSupabase() {
       const { error } = await sb.from('quiz_respostas').insert({ sala: codigo, passo: m.passo, jogador: m.jogador, valor: m.valor })
       if (error && error.code !== '23505') throw new Error(error.message)
     },
-    assinarChat(codigo, { aoMudar, aoMensagem }) {
+    assinarChat(codigo, { aoMudar, aoMensagem, grupo }) {
       let vivo = false
       const canal = sb
         .channel('chat-' + codigo, { config: { broadcast: { self: false } } })
         .on('broadcast', { event: 'msg' }, ({ payload }) => aoMensagem(payload))
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'quiz_respostas', filter: 'sala=eq.' + codigo }, (p) => { if (p.new?.passo <= P_CHAT) aoMensagem(p.new) })
-        .subscribe((s) => { vivo = s === 'SUBSCRIBED'; if (vivo) aoMudar() })
+      // no grupo o aviso do banco traria também cada jogada de cada pessoa
+      if (!grupo) canal.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'quiz_respostas', filter: 'sala=eq.' + codigo }, (p) => { if (p.new?.passo <= P_CHAT) aoMensagem(p.new) })
+      canal.subscribe((s) => { vivo = s === 'SUBSCRIBED'; if (vivo) aoMudar() })
       const timer = setInterval(aoMudar, 8000)
       return {
         parar() { clearInterval(timer); sb.removeChannel(canal) },
@@ -189,11 +215,13 @@ function backendLocal(solo = false) {
     },
     async responder(codigo, passo, jogador, valor) {
       await demora()
-      const d = ler(codigo)
-      const ja = d.respostas.find((r) => r.passo === passo && r.jogador === jogador)
-      if (ja) ja.valor = valor
-      else d.respostas.push({ passo, jogador, valor, criada_em: new Date().toISOString() })
-      gravar(codigo, d)
+      return comTrava(codigo, () => { // várias abas ao mesmo tempo não podem apagar a linha uma da outra
+        const d = ler(codigo)
+        const ja = d.respostas.find((r) => r.passo === passo && r.jogador === jogador)
+        if (ja) ja.valor = valor
+        else d.respostas.push({ passo, jogador, valor, criada_em: new Date().toISOString() })
+        gravar(codigo, d)
+      })
     },
     async inserir(codigo, passo, jogador, valor) {
       await demora()
@@ -209,15 +237,27 @@ function backendLocal(solo = false) {
       })
     },
     assinar(codigo, { aoMudar, aoLinha, aoTraco, aoVivo, aoCorrida, aoTransmitir }) { return escutar(codigo, aoMudar, { linha: aoLinha, traco: aoTraco, vivo: aoVivo, corrida: aoCorrida }, aoTransmitir) },
+    async olharSala(codigo) { await demora(); return ler(codigo)?.sala || null },
+    async faixas(codigo, lista) {
+      await demora()
+      return (ler(codigo)?.respostas || []).filter((r) => lista.some(([a, b]) => r.passo >= a && r.passo < b)).sort((a, b) => a.passo - b.passo)
+    },
+    assinarGrupo(codigo, eventos) {
+      const e = escutar(codigo, () => {}, eventos, null)
+      setTimeout(() => eventos.ligou?.(), 20)
+      return e
+    },
     async mensagens(codigo) {
       await demora()
       return (ler(codigo)?.respostas || []).filter((r) => r.passo <= P_CHAT)
     },
     async mandarMensagem(codigo, m) {
       await demora()
-      const d = ler(codigo)
-      d.respostas.push({ ...m, criada_em: new Date().toISOString() })
-      gravar(codigo, d)
+      return comTrava(codigo, () => {
+        const d = ler(codigo)
+        d.respostas.push({ ...m, criada_em: new Date().toISOString() })
+        gravar(codigo, d)
+      })
     },
     assinarChat(codigo, { aoMudar, aoMensagem }) {
       const e = escutar(codigo, aoMudar, { msg: aoMensagem })

@@ -32,7 +32,7 @@ export function baralho(semente) {
   baralhos.set(semente, l)
   return l
 }
-function mistura(l, r) { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]] } return l }
+export function mistura(l, r) { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]] } return l }
 
 export function serve(c, t, k) {
   if (t.pena || (t.comprou != null && k !== t.comprou)) return false // depois de comprar, só a carta comprada pode sair
@@ -134,7 +134,7 @@ const FIGURA = { // caixa de 60 x 60, no centro
   mais4: '<rect x="-29" y="-20" width="20" height="32" rx="3" transform="rotate(-16)"/><rect x="-16" y="-24" width="20" height="32" rx="3" transform="rotate(-5)" class="z-vazada"/><rect x="-3" y="-24" width="20" height="32" rx="3" transform="rotate(6)"/><rect x="10" y="-20" width="20" height="32" rx="3" transform="rotate(17)" class="z-vazada"/>',
 }
 export const simbolo = (n) => `<svg viewBox="-21 -21 42 42" aria-hidden="true">${SIMBOLO[NAIPES[n].id]}</svg>`
-function frente(c, cor = -1) {
+export function frente(c, cor = -1) {
   const n = NAIPES[c.n], tinta = n?.tinta || '#fff8ea', canto = c.q === 'num' ? c.v : { mais2: '+2', mais4: '+4' }[c.q] || ''
   const fundo = n
     ? `<rect width="100" height="146" fill="${n.cor}"/><path d="M0 0H26L74 146H46Z" fill="${n.escuro}" opacity=".55"/>`
@@ -230,8 +230,8 @@ export function pintaZerou(el, t, viu, { eu, nomeDele, calmo }) {
   if (frase) grito(el, frase, t.fim || u.avisou || ['pegou', 'duvidou'].includes(u.q) ? 1700 : 1050)
   if (u.k != null && !calmo) el.querySelector('.z-cartas').animate([{ transform: 'none' }, { transform: 'translateY(3px)' }, { transform: 'none' }], { duration: 130, delay: 260 })
 }
-const ordem = (c) => (c.n < 0 ? 900 : c.n * 100) + (c.q === 'num' ? c.v : { pula: 20, inverte: 21, mais2: 22 }[c.q] || 0)
-const nomeCarta = (c) => (c.q === 'num' ? `${c.v} de ${NAIPES[c.n].nome}` : NOME[c.q] + (c.n >= 0 ? ` de ${NAIPES[c.n].nome}` : ''))
+export const ordem = (c) => (c.n < 0 ? 900 : c.n * 100) + (c.q === 'num' ? c.v : { pula: 20, inverte: 21, mais2: 22 }[c.q] || 0)
+export const nomeCarta = (c) => (c.q === 'num' ? `${c.v} de ${NAIPES[c.n].nome}` : NOME[c.q] + (c.n >= 0 ? ` de ${NAIPES[c.n].nome}` : ''))
 function grito(el, texto, dura) {
   const g = el.querySelector('.z-grito'); g.textContent = texto; g.classList.toggle('longo', texto.length > 13)
   g.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.4)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.1)', offset: 0.18 }, { opacity: 1, transform: 'translate(-50%,-50%)', offset: 0.75 }, { opacity: 0, transform: 'translate(-50%,-80%)' }], { duration: dura, easing: 'ease-out' })

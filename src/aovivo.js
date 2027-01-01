@@ -68,19 +68,23 @@ export class AoVivo {
     else if (Math.abs(erro) > 15) this.t0 += erro * 0.06 // acerta aos poucos: um pulo no relógio apareceria na tela
     if (novo) { this.meuFim = a?.[this.eu]?.t ?? null; this.comeca(a?.[this.eu]?.p || 0); this.contou = null }
     if (recomeca) this.contou = null
-    if (!this.acabou && placarCorrida(a).fim) {
+    if (!this.acabou && this.terminou(a)) {
       this.acabou = true
+      if (this.fimDoGrupo) { motor(null); return this.fimDoGrupo(a) }
       const v = placarCorrida(a).venceu
       this.grita(v === this.eu ? 'Você chegou!' : `${this.nomes[1]} chegou!`, v === this.eu, 4000)
       if (v === this.eu) for (let n = 0; n < 70; n++) this.faiscas.push({ x: this.W / 2, y: this.H * 0.45, vx: (Math.random() - 0.5) * 620, vy: -Math.random() * 560, cor: ['#ffd166', AZUL, corDele(), '#fff'][n % 4], t: 2, s: 4 + Math.random() * 5 })
       motor(null)
     }
   }
+  terminou(a) { return placarCorrida(a).fim }
+  // a cor de cada um na pista: azul sou eu. No grupo cada pessoa tem a sua
+  corDe(j) { return j === this.eu ? AZUL : corDele() }
   get relogio() { return (performance.now() - this.t0) / 1000 - LARGADA }
   avanco(p) { p = Math.round(limita(p, 0, 1) * 1000); if (p <= (this.salvo || 0)) return; this.salvo = p; this.gravar({ p }) }
   chegada() { if (this.meuFim != null) return; this.meuFim = Math.round(this.relogio * 1000); this.salvo = 1000; this.gravar({ p: 1000, t: this.meuFim }); som('certo'); navigator.vibrate?.([30, 40, 60]) }
   grita(texto, alto, dura = 1100) { this.gritos = this.gritos.slice(-1); this.gritos.push({ texto, alto, t: performance.now(), dura }) }
-  manda(t, dados) { if (t - (this.mandou || 0) < 95) return; this.mandou = t; this.enviar({ i: this.i, j: this.eu, ...dados }) }
+  manda(t, dados) { if (t - (this.mandou || 0) < (this.ritmo || 95)) return; this.mandou = t; this.enviar({ i: this.i, j: this.eu, ...dados }) }
   estilhaca(x, y, cor, n = 16, f = 260) { for (let k = 0; k < n; k++) { const a = Math.random() * 6.3, v = f * (0.3 + Math.random()); this.faiscas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, cor, t: 0.7, s: 2 + Math.random() * 4 }) } }
   desenhaFaiscas(dt) {
     const g = this.g

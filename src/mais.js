@@ -262,4 +262,4 @@ export function criarMais({ app, esc, nome, eu, outro, gravar, transmitir, faixa
     },
   }
 }
-const soEmoji = (t) => !!t?.trim() && !/[\p{L}]|[0-9](?!\uFE0F?\u20E3)/u.test(t)
+export const soEmoji = (t) => !!t?.trim() && !/[\p{L}]|[0-9](?!\uFE0F?\u20E3)/u.test(t)
