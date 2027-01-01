@@ -5,6 +5,8 @@ import { rapidos } from './rapidos.js'
 import { festa } from './festa.js'
 import { mesas } from './mesa.js'
 import { cenas } from './cena.js'
+import { pragas, fasesDaPraga, fimDaPraga } from './praga.js'
+import { TAREFAS, quantasPragas } from './praga-mapa.js'
 
 export const VELOZ = new URLSearchParams(location.search).has('teste-rapido')
 
@@ -12,6 +14,7 @@ export const VELOZ = new URLSearchParams(location.search).has('teste-rapido')
 export const JOGOS_GRUPO = {
   desenho: { nome: 'Desenha aí', curta: 'Um desenha, a turma corre pra adivinhar.', livre: true, regras: ['Cada um desenha na sua vez.', 'Quem adivinha antes ganha mais pontos.', 'Quem desenha ganha quando alguém acerta.'] },
   impostor: { nome: 'Impostor', min: 3, curta: 'Todos sabem a palavra, menos um. Descubram quem.', regras: ['Todo mundo recebe a mesma palavra, menos o impostor.', 'Na sua vez, dê uma pista curta, sem entregar demais.', 'Depois a turma vota em quem está fingindo.'] },
+  praga: { nome: 'Praga na estufa', min: 4, curta: 'Cuidem da estufa e descubram quem é a praga.', cheio: true, loja: 'subida', fim: fimDaPraga, regras: ['Ande pela estufa e faça suas tarefas.', 'Uma pessoa é a praga: murcha os outros e sabota.', 'Achou alguém murcho? Avise, conversem e votem.'] },
   zerou: { nome: 'Zerou', curta: 'Combine cor ou número e fique sem cartas primeiro.', cheio: true, loja: 'zerou', regras: ['Jogue uma carta da mesma cor, número ou símbolo.', 'Não tem? Compre uma.', 'Com duas na mão, toque em "Última!" antes de jogar.'] },
   subida: { nome: 'Subida', curta: 'Todos na mesma torre. Chegue primeiro no topo.', cheio: true, livre: true, loja: 'subida', regras: ['Toque pra pular.', 'Só passe pela cor da sua bolha.', 'Quem chega antes ganha mais pontos.'] },
   quem: { nome: 'Quem do grupo?', min: 3, curta: 'Votem em quem combina mais com a frase.', livre: true, regras: ['Aparece uma frase. Vote em alguém da turma.', 'Pode votar em você.', 'Votou igual à maioria, ganha ponto.'] },
@@ -32,7 +35,7 @@ export const JOGOS_GRUPO = {
   pontinhos: { nome: 'Pontinhos', curta: 'Ligue os pontos e feche mais quadrados.', cheio: true, unidade: ['quadrado', 'quadrados'], regras: ['Na sua vez, ligue dois pontos vizinhos.', 'Fechou um quadrado? É seu, e joga de novo.', 'Ganha quem fechar mais.'] },
 }
 export const SECOES = [
-  ['Pra rir', ['desenho', 'impostor', 'quem', 'mentira', 'emoji', 'sintonia', 'dilema']],
+  ['Pra rir', ['praga', 'desenho', 'impostor', 'quem', 'mentira', 'emoji', 'sintonia', 'dilema']],
   ['Disputa', ['zerou', 'subida', 'dardos', 'arco', 'puxa', 'reflexo', 'pares', 'pontinhos', 'cores', 'genius']],
   ['De palavra', ['stop', 'lista', 'anagrama']],
 ]
@@ -63,6 +66,7 @@ export function gerarGrupo(tipo, slots) {
     zerou: () => ({ rodadas: variar((_, n) => ({ semente: Math.floor(Math.random() * 1e9), ordem: [...slots.slice(n % N), ...slots.slice(0, n % N)] }), N <= 3 ? 2 : 1) }),
     pares: () => ({ ...gerarConteudo('pares', 'amigos'), ordem }),
     pontinhos: () => ({ ordem }),
+    praga: () => ({ pragas: embaralhar(slots).slice(0, quantasPragas(N)), lista: Object.fromEntries(slots.map((j) => [j, embaralhar(TAREFAS.map((_, n) => n)).slice(0, 5)])) }),
   }[tipo]
   const c = proprio ? proprio() : gerarConteudo(tipo, 'amigos')
   return c
@@ -73,6 +77,7 @@ export function gerarGrupo(tipo, slots) {
 const par = (add, tipo, base, dur) => { const ref = add({ tipo, ...base }); add({ tipo: 'revela', ref, n: base.n, de: base.de, dur }); return ref }
 const cada = (add, tipo, lista, dur, faz) => lista.forEach((x, n) => par(add, tipo, { n: n + 1, de: lista.length, ...faz(x, n) }, dur))
 const FASES = {
+  praga: fasesDaPraga,
   desenho: (c, add) => cada(add, 'desenho', c.vez, 8, (v) => v),
   impostor: (c, add, slots) => c.rodadas.forEach((r, n) => {
     const base = { n: n + 1, de: c.rodadas.length, ...r }
@@ -103,7 +108,7 @@ const FASES = {
 for (const id in JOGOS_GRUPO) JOGOS_GRUPO[id].fases = FASES[id]
 
 export const TIPOS = {
-  ...rapidos, ...festa, ...mesas, ...cenas,
+  ...rapidos, ...festa, ...mesas, ...cenas, ...pragas,
   regras: { completo: (c, j) => !!c.resp[j]?.ok },
   contagem: { semRelogio: true },
   final: {},
